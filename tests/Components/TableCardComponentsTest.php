@@ -280,6 +280,12 @@ class TableCardComponentsTest extends TestCase
         $this->assertHasClass('tedi-collapse-button--neutral', $html, 'tedi-collapse-button');
         $this->assertStringContainsString('x-bind:hidden="! tediTableCardOpen"', $html);
         $this->assertDoesNotMatchRegularExpression('/id="tc-body"[^>]*\shidden\s/s', $html);
+        // React 21.0.0-rc.33: role-based controls keep their own clicks, and the default arrow is small.
+        $this->assertStringContainsString('[role=button], [role=combobox], [role=link]', $html);
+        $this->assertHasClass('tedi-collapse-button--small', $html, 'tedi-collapse-button');
+
+        $secondary = $this->card('title="Hambaarst" :collapsible="true" arrow-type="secondary"');
+        $this->assertMissingClass('tedi-collapse-button--small', $secondary, 'tedi-collapse-button');
     }
 
     public function test_collapsible_closed_hides_the_body_and_drops_the_header_separator(): void

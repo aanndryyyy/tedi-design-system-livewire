@@ -229,7 +229,7 @@
             @if ($collapsible)
                 <div
                     class="tedi-table-card__collapse-row"
-                    x-on:click="if (! $event.target.closest('a, button, input, select, textarea, label')) tediTableCardOpen = ! tediTableCardOpen"
+                    x-on:click="if (! $event.target.closest('a, button, input, select, textarea, label, [role=button], [role=combobox], [role=link]')) tediTableCardOpen = ! tediTableCardOpen"
                 >
                     <span class="tedi-table-card__title-group">
                         @if ($hasTitle)
@@ -245,6 +245,7 @@
                     <tedi:collapse-button
                         :hide-text="true"
                         :arrow-type="$arrowType"
+                        :size="$arrowType === 'secondary' ? 'default' : 'small'"
                         :open="$isOpen"
                         state="tediTableCardOpen"
                         :aria-controls="$bodyId"

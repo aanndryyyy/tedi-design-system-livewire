@@ -4260,7 +4260,9 @@
     var targetRect = target.getBoundingClientRect();
     var margin = 8;
     var behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-    if (targetRect.top < scrollerRect.top + margin) {
+    if (target === host.querySelector(".tedi-table-of-contents__row")) {
+      scroller.scrollTo({ top: 0, behavior });
+    } else if (targetRect.top < scrollerRect.top + margin) {
       scroller.scrollBy({ top: targetRect.top - scrollerRect.top - margin, behavior });
     } else if (targetRect.bottom > scrollerRect.bottom - margin) {
       scroller.scrollBy({ top: targetRect.bottom - scrollerRect.bottom + margin, behavior });
