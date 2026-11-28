@@ -21,7 +21,9 @@
 //       `findScrollParent()`, verbatim: after `activeId` changes (and once on
 //       init, as `afterRenderEffect` does), scroll the TOC's own scroll region
 //       just enough to reveal the active row, 8px margin, smooth unless the
-//       user prefers reduced motion.
+//       user prefers reduced motion; for the first row it scrolls back to the
+//       top. Since Angular 10.0.0-rc.29 the scroll region is the whole sticky
+//       card, heading included, not the `nav`.
 //
 //   tableOfContentsCollapsible(config)
 //     - everything above, plus the bottom sheet: `open`, `close()`, Escape,
@@ -51,7 +53,10 @@ function revealActiveItem(host) {
     var margin = 8;
     var behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 
-    if (targetRect.top < scrollerRect.top + margin) {
+    // The first item scrolls back to the top, so the heading shows too (Angular 10.0.0-rc.29).
+    if (target === host.querySelector('.tedi-table-of-contents__row')) {
+        scroller.scrollTo({ top: 0, behavior: behavior });
+    } else if (targetRect.top < scrollerRect.top + margin) {
         scroller.scrollBy({ top: targetRect.top - scrollerRect.top - margin, behavior: behavior });
     } else if (targetRect.bottom > scrollerRect.bottom - margin) {
         scroller.scrollBy({ top: targetRect.bottom - scrollerRect.bottom + margin, behavior: behavior });
