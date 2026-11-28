@@ -993,7 +993,10 @@ mechanical overwrite.
 
 Sometimes a React-only component is built on a React primitive whose stylesheet
 **collides** with the Angular one this package already ships under the same
-class names. `content/table-card` is the case: its rows are React's
+class names. `content/table-card` was the case until Angular 10.0.0 shipped its
+own table card, which this package now ports instead (§13: Angular wins where
+both exist). **No component uses scoped vendoring today**; the rule and the
+worked example below are kept for the next one. The table card's rows were React's
 `TextGroupList`, styled by React's `text-group.module.scss`, which also styles
 `.tedi-text-group` and `.tedi-text-group--horizontal`, the classes Angular's
 `<tedi:text-group>` uses. A global `@use` would restyle every Angular text group

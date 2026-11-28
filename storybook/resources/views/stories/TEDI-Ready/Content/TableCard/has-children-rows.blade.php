@@ -2,113 +2,53 @@
     'name' => 'Has Children Rows',
     'order' => 5,
     'status' => 'subset',
-    'design' => 'https://www.figma.com/design/jWiRIXhHRxwVdMSimKX2FF/TEDI-READY-2.68.85?node-id=53155-151142&m=dev',
+    'design' => 'https://www.figma.com/design/jWiRIXhHRxwVdMSimKX2FF/TEDI-READY-2.75.91?node-id=53155-150281&m=dev',
     'args' => [],
 ])
 
 @php
-    use Illuminate\Support\Facades\Blade;
-    use Illuminate\Support\HtmlString;
-
-    $certificates = ['Puukentsefaliidi vaktsiin', 'COVID-19'];
-    $validBadge = new HtmlString(Blade::render('<tedi:status-badge color="success" variant="filled-bordered" text="Kehtiv" />'));
-    $mainRows = [
-        ['label' => 'Vanus', 'value' => '25'],
-        ['label' => 'Külastuste arv', 'value' => '6'],
+    // [card layout props, the status row's label, whether each group has its own "Vaata" action]
+    $cards = [
+        [['label-align' => 'left', 'value-align' => 'left'], 'Tõendi staatus', true],
+        [['label-align' => 'left', 'value-align' => 'left'], 'Olek', false],
+        [['layout' => 'vertical', 'columns' => 2], 'Olek', false],
     ];
 @endphp
 
-{{--
-    Upstream's children are `Card.Content hasSeparator` + `TextGroup.List`:
-    here <tedi:card-content> carrying React's separator class, and
-    <tedi:text-group-list>, which is styled inside a table card only.
---}}
 <div style="max-width: 360px">
     <tedi:vertical-spacing :size="1">
-        <tedi:table-card
-            title="Kadri Kaasik"
-            :collapsible="true"
-            layout="horizontal"
-            label-align="left"
-            value-align="left"
-            label-width="var(--text-group-label-width-sm)"
-            :rows="$mainRows"
-        >
-            @foreach ($certificates as $name)
-                <tedi:card-content :padding="1" background="tertiary" class="tedi-card__content--separator">
-                    <tedi:vertical-spacing :size="0.5">
-                        <tedi:text-group-list
-                            type="horizontal"
-                            label-align="left"
-                            value-align="left"
-                            label-width="var(--text-group-label-width-sm)"
-                            :items="[
-                                ['label' => 'Tõend', 'value' => $name],
-                                ['label' => 'Tõendi staatus', 'value' => $validBadge],
-                            ]"
-                        />
-                        <div style="display: flex; justify-content: center;">
-                            <tedi:button variant="neutral" style="width: 100%;">Vaata</tedi:button>
-                        </div>
-                    </tedi:vertical-spacing>
-                </tedi:card-content>
-            @endforeach
-            <x-slot:actions>
-                <tedi:button variant="neutral" icon-start="edit" style="width: 100%;">Muuda</tedi:button>
-            </x-slot:actions>
-        </tedi:table-card>
+        @foreach ($cards as [$layout, $statusLabel, $groupActions])
+            <tedi:table-card
+                title="Kadri Kaasik"
+                :collapsible="true"
+                :layout="$layout['layout'] ?? 'horizontal'"
+                :columns="$layout['columns'] ?? 1"
+                :label-align="$layout['label-align'] ?? null"
+                :value-align="$layout['value-align'] ?? null"
+            >
+                <tedi:table-card-row label="Vanus" value="25" />
+                <tedi:table-card-row label="Külastuste arv" value="6" />
 
-        <tedi:table-card
-            title="Kadri Kaasik"
-            :collapsible="true"
-            layout="horizontal"
-            label-align="left"
-            value-align="left"
-            label-width="var(--text-group-label-width-sm)"
-            :rows="$mainRows"
-        >
-            @foreach ($certificates as $name)
-                <tedi:card-content :padding="1" background="tertiary" class="tedi-card__content--separator">
-                    <tedi:text-group-list
-                        type="horizontal"
-                        label-align="left"
-                        value-align="left"
-                        label-width="var(--text-group-label-width-sm)"
-                        :items="[
-                            ['label' => 'Tõend', 'value' => $name],
-                            ['label' => 'Olek', 'value' => $validBadge],
-                        ]"
-                    />
-                </tedi:card-content>
-            @endforeach
-            <x-slot:actions>
-                <tedi:button variant="neutral" icon-start="edit" style="width: 100%;">Muuda</tedi:button>
-            </x-slot:actions>
-        </tedi:table-card>
+                <x-slot:groups>
+                    @foreach (['Puukentsefaliidi vaktsiin', 'COVID-19'] as $certificate)
+                        <tedi:table-card-group>
+                            <tedi:table-card-row label="Tõend" :value="$certificate" />
+                            <tedi:table-card-row :label="$statusLabel">
+                                <tedi:status-badge color="success" variant="filled-bordered" text="Kehtiv" />
+                            </tedi:table-card-row>
+                            @if ($groupActions)
+                                <x-slot:actions>
+                                    <tedi:button variant="neutral">Vaata</tedi:button>
+                                </x-slot:actions>
+                            @endif
+                        </tedi:table-card-group>
+                    @endforeach
+                </x-slot:groups>
 
-        <tedi:table-card
-            title="Kadri Kaasik"
-            :collapsible="true"
-            layout="vertical"
-            :columns="2"
-            :rows="$mainRows"
-        >
-            @foreach ($certificates as $name)
-                <tedi:card-content :padding="1" background="tertiary" class="tedi-card__content--separator">
-                    <tedi:text-group-list
-                        type="vertical"
-                        :columns="2"
-                        row-gap="var(--layout-grid-gutters-16)"
-                        :items="[
-                            ['label' => 'Tõend', 'value' => $name],
-                            ['label' => 'Olek', 'value' => $validBadge],
-                        ]"
-                    />
-                </tedi:card-content>
-            @endforeach
-            <x-slot:actions>
-                <tedi:button variant="neutral" icon-start="edit" style="width: 100%;">Muuda</tedi:button>
-            </x-slot:actions>
-        </tedi:table-card>
+                <x-slot:actions>
+                    <tedi:button variant="neutral" icon-start="edit">Muuda</tedi:button>
+                </x-slot:actions>
+            </tedi:table-card>
+        @endforeach
     </tedi:vertical-spacing>
 </div>

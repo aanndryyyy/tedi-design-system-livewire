@@ -122,9 +122,28 @@ Dependencies
 
 `table-card`
 
+- **BREAKING** Ported from Angular's new `content/table-card` instead of
+  React's (CONVENTIONS.md §13), with the parts `tedi:table-card-row`,
+  `tedi:table-card-group`, `tedi:table-card-summary` and
+  `tedi:table-card-actions`. The default slot now holds the rows; groups,
+  the summary, the footer and the end slot are the `groups`, `summary`,
+  `actions` and `end-slot` slots. The host is `<tedi-table-card>` around the
+  card, the class names are Angular's (`tedi-table-card-rows`,
+  `tedi-table-card-row`, `tedi-table-card-actions`, …), a numeric
+  `label-width` is pixels, and the title labels the checkbox even with a
+  subtitle. README → "Upgrading" lists every change.
+- **BREAKING** `tedi:text-group-list` is removed, with React's
+  `text-group.module.scss`, the scoped glue file and the restated card
+  separator rule. Re-vendored Angular's table-card, -group, -summary and
+  -actions SCSS.
+- `rows`, an array `summary`, `default-open` and `default-selected` are kept
+  as deprecated aliases. New: `label-for` / `label-id` on rows, groups with
+  their own layout and actions, `padding` and `row-gap` on groups.
 - A click on a `[role=button|combobox|link]` in the collapsible header no
   longer toggles it; the collapse arrow is small unless `arrow-type="secondary"`
-  (React #1197).
+  (React #1197; Angular has the same guard and sizes).
+- Stories follow Angular's: Default, Simple Card, With Actions, Is Accordion,
+  Has Children Rows. With Responsive Layout is skipped (breakpoint props).
 
 `attachment`
 

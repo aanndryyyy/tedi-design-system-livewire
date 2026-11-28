@@ -1,3 +1,3 @@
-Collapsible cards (`collapsible`) — the header toggles the body. Combine with a `subtitle`,
-a header `endSlot`, an `actions` footer, or multiple `columns`. The toggle is a `CollapseButton`;
-set `arrowType="secondary"` (as on the "Mari Maasikas" card) for the circular, outlined arrow.
+Enable `collapsible` to expand and collapse the body from the header.
+Provide a title so the collapsed card retains a visible heading. The card's
+footer remains visible when collapsed; actions wrap when they no longer fit.

@@ -1048,4 +1048,66 @@ class AwareTest extends TestCase
         $this->assertSame($li($renders[1]), $li($renders[0]));
         $this->assertSame(trim($renders[2]), trim(substr($li($renders[0]), 0, strrpos($li($renders[0]), '</ol>'))));
     }
+
+    // -- table-card -> table-card-row / -group / -summary: the card's layout,
+    //    labelSize, columns and padding through the @aware lookup
+
+    public function test_table_card_parts_read_the_explicit_card_values(): void
+    {
+        $html = Blade::render(
+            '<tedi:table-card layout="vertical" :columns="2" label-size="small" :padding="2">'
+            .'<tedi:table-card-row label="A" value="1" :col-span="2" />'
+            .'<x-slot:groups><tedi:table-card-group><tedi:table-card-row label="B" value="2" /></tedi:table-card-group></x-slot:groups>'
+            .'<x-slot:summary><tedi:table-card-summary label="C">3</tedi:table-card-summary></x-slot:summary>'
+            .'</tedi:table-card>'
+        );
+
+        $this->assertStringContainsString('style="grid-column: span 2;"', $html);
+        $this->assertSame(3, substr_count($html, 'tedi-label--small'));
+        $this->assertHasClass('tedi-table-card-rows--columns', substr($html, strpos($html, '<tedi-table-card-group')), 'tedi-table-card-rows');
+        $this->assertSame(3, substr_count($html, '--card-content-padding-top: 2rem'));
+    }
+
+    public function test_table_card_part_fallbacks_match_the_card_defaults_when_omitted(): void
+    {
+        // tedi:table-card defaults: layout horizontal, columns 1, labelSize
+        // default, padding 1 — the parts' fallbacks. Omitted, explicit and
+        // parentless renders of a part therefore agree.
+        // [the part, the slot it goes in, where its markup starts and ends]
+        $parts = [
+            ['<tedi:table-card-row label="A" value="1" :col-span="2" />', null, '<div tedi-table-card-row', '</dd>'],
+            ['<tedi:table-card-group><tedi:table-card-row label="B" value="2" /></tedi:table-card-group>', 'groups', '<tedi-table-card-group', '</tedi-table-card-group>'],
+            ['<tedi:table-card-summary label="C">3</tedi:table-card-summary>', 'summary', '<tedi-table-card-summary', '</tedi-table-card-summary>'],
+        ];
+
+        foreach ($parts as [$part, $slot, $start, $end]) {
+            $body = $slot ? '<x-slot:'.$slot.'>'.$part.'</x-slot:'.$slot.'>' : $part;
+            $extract = function (string $html) use ($start, $end): string {
+                $from = strpos($html, $start);
+
+                return preg_replace('/\s+/', ' ', substr($html, $from, strpos($html, $end, $from) - $from));
+            };
+
+            $omitted = $extract(Blade::render('<tedi:table-card>'.$body.'</tedi:table-card>'));
+            $explicit = $extract(Blade::render('<tedi:table-card layout="horizontal" :columns="1" label-size="default" :padding="1">'.$body.'</tedi:table-card>'));
+            $standalone = $extract(Blade::render($part));
+
+            $this->assertSame($explicit, $omitted, $start);
+            $this->assertSame($omitted, $standalone, $start);
+        }
+    }
+
+    /** A `padding` card-content cannot take, found on an outer component, falls back to the card's 1. */
+    public function test_table_card_parts_ignore_a_non_card_padding_from_an_outer_component(): void
+    {
+        $html = Blade::render(
+            '<tedi:sheet-body padding="none"><tedi:table-card>'
+            .'<x-slot:groups><tedi:table-card-group><tedi:table-card-row label="B" value="2" /></tedi:table-card-group></x-slot:groups>'
+            .'<x-slot:summary><tedi:table-card-summary label="C">3</tedi:table-card-summary></x-slot:summary>'
+            .'</tedi:table-card></tedi:sheet-body>'
+        );
+
+        // The rows content, the group and the summary.
+        $this->assertSame(3, substr_count($html, '--card-content-padding-top: 1rem'));
+    }
 }

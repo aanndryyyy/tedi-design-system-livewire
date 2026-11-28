@@ -284,6 +284,37 @@ block already *is* the primary appearance).
   keep the old component, or move to the new one. A published override of
   `components/file-dropzone.blade.php` now overrides the TEDI-Ready one; move
   it to `components/community-file-dropzone.blade.php`.
+- **`table-card`** is now ported from Angular's `content/table-card`, not
+  React's. Markup that only passes props and `rows` still renders, but:
+  - **The default slot holds the rows.** Write each pair as a
+    `<tedi:table-card-row label="…" value="…">` (the value, or rich content in
+    its slot). Child row-groups move from the default slot to `<x-slot:groups>`
+    as `<tedi:table-card-group>`s, each with its own rows and an optional
+    `<x-slot:actions>`. `<tedi:text-group-list>` is removed, together with
+    React's text-group stylesheet and the restated `tedi-card__content--separator`
+    rule. `rows`, a `summary` array, `default-open` and `default-selected`
+    still work but are deprecated: use row tags, `<x-slot:summary>` with a
+    `<tedi:table-card-summary label="…">`, `open` and `selected`.
+  - **The root is the host `<tedi-table-card class="tedi-table-card">`**,
+    and the card is a `tedi-table-card__card` inside it. Your `class`,
+    `wire:key` and other attributes land on the host, and `id` is emitted only
+    when you pass one. `aria-label` goes on the inner card with `role="group"`.
+  - **The class names are Angular's.** The rows are a
+    `tedi-table-card-rows` `<dl>` of `tedi-table-card-row`s instead of
+    `tedi-text-group*`; the footer is `<tedi-table-card-actions>`, not
+    `tedi-table-card__actions`; `tedi-table-card__header--select-title` and
+    `tedi-table-card__body--has-footer` are gone, and the header separator is
+    the body's `tedi-table-card__body--separator`. CSS or tests that target the
+    old classes need updating.
+  - **A numeric `label-width` is pixels**, as in Angular (it was a percent).
+  - **Selection**: the title labels the checkbox whenever the card is
+    `selectable`, not collapsible and has a title, with or without a
+    subtitle. Otherwise the checkbox is named by `aria-label` (the visually
+    hidden `<span>` is gone) and described by the title.
+  - The footer's horizontal padding and an array `summary`'s padding follow
+    the card's `padding` (they were a fixed `1`).
+  - The toggle is named by the whole title group (title and subtitle), and the
+    title no longer carries `tabindex="-1"`.
 
 ### Breaking changes in the Angular 10.0.0-rc.27 sync
 
@@ -634,6 +665,7 @@ back in through `:columns` / `:rows` (see the divergences table above).
 | `<tedi:community-file-dropzone>` | Deprecated. Full markup, a native `<input type="file">` that `wire:model` binds, drag-and-drop into that input, and the file list / states rendered from `:files`, `state`, `has-error`, `error` | Angular's client-side file pipeline: `FileService` (append/replace, duplicate renaming), the `ControlValueAccessor`, and the `validators` / `validateIndividually` async validation that wrote `uploadState` |
 | `<tedi:multiselect>` | The full combobox: trigger, selected-value tags, clear button, and an anchored listbox panel with select-all and selectable groups | Per-option custom content, and pointing the panel's width at an arbitrary element (`dropdownWidthRef`) — it is the trigger's width or `auto` |
 | `<tedi:sheet>` | Open/close, backdrop and Escape dismissal, focus (`cdkFocusInitial`, Tab cycling, return), scroll lock, collapse, drag and snap points (`snapPointChange` as `tedi-sheet:snap-point-change`), the header and footer layouts, the visually hidden dismiss buttons | The CDK overlay (the sheet is rendered in place, fixed); detaching while closed (always behaves as `keepMounted`); the breakpoint form of `radius`; the `openChange` / `collapsedChange` outputs (use the Alpine `open` / `collapsed`). Header and footer projection is by named slot (`start`, `end`, `actions`, `content`) and by the `tedi-sheet-footer-end` attribute; the trigger is a wrapper whose first child gets the ARIA |
+| `<tedi:table-card>` | Every input of the card and its parts: both layouts, alignment, columns and `col-span`, label size and width, padding, row gap; the header (title, subtitle, heading level, title modifiers, end slot), selection with the title as the checkbox label, collapse (Alpine, with upstream's click guard), groups with their own layout and actions, the summary and the footer. React's `rows`, `summary` array, `default-open` and `default-selected` still work, deprecated | Breakpoint props (`[md]="{ columns: 2 }"`); `open` / `selected` set only the initial state (no two-way binding); the dev-mode warning for an unnamed collapsible card. The parts read the card's layout through `@aware`, so a part also finds a `padding` / `columns` / `label-size` written on an unrelated outer component when the card does not set one (an outer `<tedi:card :padding="0">`) — set it on the table card then; and inside another Blade component's own view, that component's same-named data wins even over the card's. `tedi-table-card-rows--vertical` is dropped (no rule) |
 | `<tedi:table-of-contents>`, `<tedi:table-of-contents-collapsible>` | Every input, both variants, sticky geometry, numbering, the active trail, `scroll-active-into-view`, the bottom bar + sheet with Escape/backdrop/link close and `hide-on-scroll` | The CDK Dialog (sheet rendered in place, fixed) and its focus trap |
 
 ### From Angular's `community/` entry point
@@ -681,7 +713,7 @@ editor, a client-side dependency this package does not carry).
 ### Promoted to Angular `tedi/`
 
 These components used to come from Angular's `community/` entry point or from
-React. Angular 9 ships them in `tedi/` (`form/file-upload`: Angular 10), so they are now ported from there, and
+React. Angular 9 ships them in `tedi/` (`form/file-upload` and `content/table-card`: Angular 10), so they are now ported from there, and
 each changed API in the process (see
 [Breaking changes in this sync](#breaking-changes-in-this-sync)):
 
@@ -694,10 +726,16 @@ each changed API in the process (see
 | `content/truncate` | `<tedi:truncate>` | React |
 | `directives/print` | `<tedi:print>` ⁹ | React |
 | `form/file-upload` | `<tedi:file-upload>` | React |
+| `content/table-card` | `<tedi:table-card>`, `<tedi:table-card-row>`, `<tedi:table-card-group>`, `<tedi:table-card-summary>`, `<tedi:table-card-actions>` ⁷ ¹¹ | React |
 
 ⁹ Emits core's own print utilities (`no-print`, `show-print`, `break-before-*`,
 `break-after-*`, `break-inside-*`), which are not `tedi-`-prefixed. That is
 core's naming.
+¹¹ Angular projects the rows, groups, summary, footer and end slot by selector.
+A Blade slot cannot be split by element, so each is a slot of its own: rows in
+the default slot, then `groups`, `summary`, `actions` (the footer's buttons) and
+`end-slot`. The React port's `<tedi:text-group-list>` is gone with it, and so is
+the scoped React text-group stylesheet it needed (CONVENTIONS.md §13.7).
 
 ### From the React package
 
@@ -712,7 +750,7 @@ these styles were never part of the Angular build, **every `var(--…)` they use
 has to be checked against the installed `@tedi-design-system/core`** before the
 component can be ported at all.
 
-Thirteen React-only components are ported:
+Twelve React-only components are ported:
 
 | React component | Blade tag |
 |---|---|
@@ -725,7 +763,6 @@ Thirteen React-only components are ported:
 | `form/multi-value-field` | `<tedi:multi-value-field>` ⁸ ¹⁰ |
 | `form/date-time-field` | `<tedi:date-time-field>` ⁸ |
 | `navigation/card-stepper` | `<tedi:card-stepper>` ⁸ |
-| `content/table-card` | `<tedi:table-card>`, `<tedi:text-group-list>` ⁸ ¹¹ |
 | `community/dock-panel` | `<tedi:dock-panel>`, `<tedi:dock-panel-layout>` ⁸ |
 | `community/map-components/resizer` | `<tedi:resizer>` ⁸ |
 | `community/map-components/split-pane` | `<tedi:split-pane>` ⁸ |
@@ -734,11 +771,6 @@ Thirteen React-only components are ported:
 ¹⁰ React ships no stories for it, so it has no Storybook entry — Blast derives
 components from story directories, and writing stories upstream does not have
 would be inventing documentation.
-¹¹ `<tedi:text-group-list>` (React's `TextGroupList`) exists for the table
-card's body and its child row-groups. Its stylesheet collides with the Angular
-text-group, so it is loaded scoped under `.tedi-table-card` (CONVENTIONS.md
-§13.7) and the list is styled only inside a table card. React's standalone
-`TextGroup` stories are not ported for that reason.
 
 Two React-only components in `tedi/` are **not** ported. `buttons/button-content`
 is an internal primitive with no standalone export. `layout/mobile-nav` is
@@ -766,20 +798,14 @@ because it also redefines core's button tokens.
 | `<tedi:multi-value-field>` | Tags, overflow counter, clear control, icon trigger, and the JSON hidden input | The ResizeObserver that measures how many tags fit — pass `:visible-count` |
 | `<tedi:date-time-field>` | All four panel layouts (range, side-by-side, and both multi-step steps), composed from the existing calendar and time picker | Popup placement and the `datetime-local` native branch — it inherits `<tedi:date-field>`'s subset exactly. `clearable` ported; popup ARIA on the icon button; the date-input is wrapped in a `tedi-date-field tedi-field-surface` shell, the only vendored rule that draws its border. Not ported: `labelProps`, `minYear`/`maxYear` |
 | `<tedi:card-stepper>` | The card, counter, progress, navigation and the step list (in `<tedi:sheet>`) | The `CardStepper.Step` children API (pass `:steps`); uncontrolled navigation — the active step is server state, changes arrive as `tedi:step-change` |
-| `<tedi:table-card>` | Every layout, alignment, column and colSpan option, the header (title, subtitle, end slot, selection checkbox), collapse (Alpine), summary row, actions footer and child row-groups. The card is Angular's `<tedi:card>`; React's separator is restated as one scoped rule | Breakpoint props (`md={{ columns: 2 }}`); `onOpenChange` / `onSelectedChange` (controlled `open` / `selected` only set the initial state); small labels keep the body line height (Angular's label has no small line height) |
 | `<tedi:dock-panel>` | Docked panel, layout, collapse/restore, close, short title, dimensions (`max-width` / `max-height` included), resizing (`resizable`, `min-width` / `min-height`, the 8–92% default limits, clamping on workspace resize), the mobile Sheet presentation with content preserved, `minimize-counter`, and the three callbacks as `tedi:collapsed-change` / `tedi:close` / `tedi:presentation-change` DOM events | With `resizable`, the consumer's `style` stays on the panel (upstream moves `zIndex` / `--dock-panel-gap|rail-size|layer` to the resize layout), and without JS a resizable panel stays in its measurement state. Renders sibling elements rather than one root (upstream returns a fragment and its layout CSS selects the parts as direct children); the sheet is not portalled to `body`; `defaultCollapsed` is folded into the server-rendered `collapsed`; `labels` is a required array, as upstream |
 | `<tedi:resizer>` | Drag to resize width or height between limits, indicator and handle styles | Mouse only, as upstream; no events (upstream has no callbacks). Icons are `<span>`s with `tedi:icon`'s classes (the vendored CSS targets `> span`) |
 | `<tedi:split-pane>` | Two panes, drag/touch/keyboard divider, ratio limits, highlighted side, close button; `onRatioChange` / `onClose` as `tedi:ratio-change` / `tedi:close` | The close button is an icon-only `tedi:button` named by `aria-label`; `initial-ratio` is initial-only |
 
 ### Not ported
 
-Angular 10.0.0 added TEDI-Ready components that are not ported yet (`form/file-dropzone` is now ported as `<tedi:file-dropzone>`):
-
-| Angular component | Status |
-|---|---|
-| `content/table-card` | Ported from React (see above). Angular now ships it; switching its source to Angular (CONVENTIONS.md §13) is pending |
-
-Beyond those, what remains are the documented subsets above plus four places
+Every Angular 10.0.0 TEDI-Ready component is ported. What remains are the
+documented subsets above plus four places
 where a now-available primitive has not been wired up yet:
 
 | Component | Would gain |
@@ -898,7 +924,7 @@ divergences table above). Those are deliberately absent rather than faked:
 | `FileDropzone` Docs page: the "Validation: keeping rejected files" and "With Reactive Forms" descriptions | Document the Angular form value and reactive forms. Replaced by notes describing the server-state equivalent |
 | `FileUpload` Docs page: the "Controlled Clearing" description | Documents Angular's two-way `[(files)]` binding, and says a one-way binding never reaches the field again — untrue for `:files`, which re-renders on every request. Replaced by a note |
 | `Tabs`: OverflowBehavior, WithSubTabs · `Pagination`: ResponsiveVisibility, ShowAll | The overflow "More" dropdown and the option-picker modal — both primitives now exist, but `tabs.list` and `pagination` are not wired to them |
-| `Card`: BreakpointProps · `TextGroup`, `ProgressBar`: Responsive · `Pagination`: ResponsiveAlign | Breakpoint props |
+| `Card`: BreakpointProps · `TextGroup`, `ProgressBar`: Responsive · `Pagination`: ResponsiveAlign · `TableCard`: WithResponsiveLayout | Breakpoint props |
 | `Skeleton`: Responsive, Accessibility · `Truncate`: ResponsiveMaxLength | Breakpoint props; Accessibility is a playground that mounts/unmounts skeletons on a timer |
 | `ProgressBar`: Animated, Announced · `InputGroup`: StartDynamic, EndDynamic, AllControls · `Attachment`: LabeledActions | Runtime state / `output()` events |
 | `Header`: LoggedInWithSidenav | Composes `header` and `sidenav`, which are ported separately; the combined story is not |
@@ -936,7 +962,6 @@ These React stories have no Blade equivalent:
 | `HashTrigger`: TabsWithHashTrigger | Demonstrates the Tabs component selecting a tab from the URL hash, which this port's tabs do not do — `<tedi:hash-trigger>` emits a `tedi:hash-match` event to wire yourself |
 | `TopNav`: ControlledMobile | Forces the unported mobile drawer |
 | `DateTimeField`: Native | The `datetime-local` branch, chosen at runtime by breakpoint |
-| `TableCard`: WithResponsiveLayout | Switches `columns` with the `md` breakpoint prop, which is not ported |
 | `DateTimeField`: Size, States, FieldOptions, PerDayTimeSlots, RangePredefinedTimeSlots, Controlled, YearGrid | Runtime selection state — each drives the picker through props this port hands to the consumer instead |
 | `CardStepper`: Interactive | The `CardStepper.Step` children API driven by React state |
 
