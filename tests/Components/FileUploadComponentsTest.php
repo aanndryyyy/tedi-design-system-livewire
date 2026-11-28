@@ -3,6 +3,7 @@
 namespace Tedi\Livewire\Tests\Components;
 
 use Illuminate\Support\Facades\Blade;
+use Tedi\Livewire\Tedi;
 use Tedi\Livewire\Tests\TestCase;
 
 /**
@@ -352,7 +353,7 @@ class FileUploadComponentsTest extends TestCase
     public function test_hint_lists_the_restrictions_before_the_hint(): void
     {
         $html = $this->render('accept=".pdf,.txt" :max-size="1024" hint="Vihje"');
-        $expected = __('tedi::tedi.file-upload.accept').' .pdf, .txt. '.__('tedi::tedi.file-upload.max-size').' 1 KB. Vihje';
+        $expected = __('tedi::tedi.file-upload.accept').' .pdf, .txt. '.__('tedi::tedi.file-upload.max-size').' 1 kB. Vihje';
         $this->assertStringContainsString('>'.e($expected).'</tedi-feedback-text>', $html);
 
         $off = $this->render('accept=".pdf" :max-size="1024" :show-restrictions="false" hint="Vihje"');
@@ -362,31 +363,64 @@ class FileUploadComponentsTest extends TestCase
         $this->assertStringNotContainsString('tedi-feedback-text', $this->render('accept=".pdf" :show-restrictions="false"'));
     }
 
-    /** utils/file.util.ts formatFileSize(). */
-    public function test_format_file_size(): void
+    /** utils/file.util.ts formatFileSize(), as the hint renders it (app locale `en`). */
+    public function test_format_file_size_in_the_hint(): void
     {
         $cases = [
-            0 => null, // falsy maxSize writes no restriction
-            512 => '512 B',
-            1023 => '1023 B',
-            1024 => '1 KB',
-            1536 => '1.5 KB',
-            1024 ** 2 - 1 => '1024 KB',
+            0 => '0B', // a max size of 0 is a limit, not "unlimited" (Angular 10.0.0)
+            512 => '512B',
+            1023 => '1,023B',
+            1024 => '1 kB',
+            1536 => '1.5 kB',
+            1_000_000 => '976.6 kB',
             1024 ** 2 => '1 MB',
             (int) (2.5 * 1024 ** 2) => '2.5 MB',
             1024 ** 3 => '1 GB',
-            1024 ** 4 => '1024 GB',
+            1024 ** 4 => '1,024 GB',
         ];
 
         foreach ($cases as $bytes => $expected) {
             $html = $this->render(':max-size="'.$bytes.'"');
-
-            if ($expected === null) {
-                $this->assertStringNotContainsString('tedi-feedback-text', $html, (string) $bytes);
-            } else {
-                $this->assertStringContainsString('>'.__('tedi::tedi.file-upload.max-size').' '.$expected.'</tedi-feedback-text>', $html, (string) $bytes);
-            }
+            $this->assertStringContainsString('>'.__('tedi::tedi.file-upload.max-size').' '.$expected.'</tedi-feedback-text>', $html, (string) $bytes);
         }
+
+        $this->assertStringNotContainsString('tedi-feedback-text', $this->render(''));
+        $this->assertStringContainsString('\u0022maxSize\u0022:0,', $this->render(':max-size="0"'));
+    }
+
+    /** file.util.spec.ts, case for case. */
+    public function test_format_file_size_follows_the_language(): void
+    {
+        $this->assertSame('512B', Tedi::formatFileSize(512, 'en'));
+        $this->assertSame('1 kB', Tedi::formatFileSize(1024, 'en'));
+        $this->assertSame('1 MB', Tedi::formatFileSize(1024 ** 2, 'en'));
+        $this->assertSame('1 GB', Tedi::formatFileSize(1024 ** 3, 'en'));
+
+        $bytes = 1.5 * 1024 ** 2;
+        $this->assertSame('1,5 MB', Tedi::formatFileSize($bytes, 'et'));
+        $this->assertSame('1.5 MB', Tedi::formatFileSize($bytes, 'en'));
+        $this->assertSame('1,5 МБ', Tedi::formatFileSize($bytes, 'ru'));
+
+        $this->assertSame('100 B', Tedi::formatFileSize(100, 'et'));
+        $this->assertSame('100 Б', Tedi::formatFileSize(100, 'ru'));
+
+        // Falls back to Estonian, like the translation service.
+        $this->assertSame('1,5 MB', Tedi::formatFileSize($bytes, 'de'));
+        $this->assertSame('976.6 kB', Tedi::formatFileSize(1_000_000, 'en'));
+
+        $this->assertSame('', Tedi::formatFileSize(-1, 'et'));
+        $this->assertSame('', Tedi::formatFileSize(NAN, 'et'));
+
+        // Intl's grouping: Estonian from five digits, Russian with a no-break space.
+        $this->assertSame('1023 B', Tedi::formatFileSize(1023, 'et'));
+        $this->assertSame("1\u{00A0}023 Б", Tedi::formatFileSize(1023, 'ru'));
+        $this->assertSame("12\u{00A0}345 GB", Tedi::formatFileSize(12345 * 1024 ** 3, 'et'));
+    }
+
+    public function test_success_is_hidden_while_the_field_is_invalid(): void
+    {
+        $this->assertStringContainsString('Kõik korras', $this->render('success="Kõik korras"'));
+        $this->assertStringNotContainsString('Kõik korras', $this->render('success="Kõik korras" invalid'));
     }
 
     // -- the native input ----------------------------------------------------

@@ -2145,16 +2145,16 @@
       _reasons(file) {
         const reasons = [];
         if (acceptTokens.length) {
-          const extension = file.name.includes(".") ? `.${file.name.split(".").pop().toLowerCase()}` : "";
+          const name = file.name.toLowerCase();
           const mimeType = (file.type || "").toLowerCase();
           const ok = acceptTokens.some((token) => {
-            if (token.startsWith(".")) return token === extension;
+            if (token.startsWith(".")) return name.endsWith(token);
             if (token.endsWith("/*")) return mimeType.startsWith(token.slice(0, -1));
             return token === mimeType;
           });
           if (!ok) reasons.push("extension");
         }
-        if (maxSize && file.size > maxSize) reasons.push("size");
+        if (maxSize != null && file.size > maxSize) reasons.push("size");
         return reasons;
       },
       _validate(file) {

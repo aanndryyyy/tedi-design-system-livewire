@@ -240,10 +240,11 @@ export function fileUpload(config = {}) {
             const reasons = [];
 
             if (acceptTokens.length) {
-                const extension = file.name.includes('.') ? `.${file.name.split('.').pop().toLowerCase()}` : '';
+                // A suffix match, so `.tar.gz` accepts `backup.tar.gz` (Angular 10.0.0).
+                const name = file.name.toLowerCase();
                 const mimeType = (file.type || '').toLowerCase();
                 const ok = acceptTokens.some((token) => {
-                    if (token.startsWith('.')) return token === extension;
+                    if (token.startsWith('.')) return name.endsWith(token);
                     if (token.endsWith('/*')) return mimeType.startsWith(token.slice(0, -1));
 
                     return token === mimeType;
@@ -251,7 +252,7 @@ export function fileUpload(config = {}) {
                 if (!ok) reasons.push('extension');
             }
 
-            if (maxSize && file.size > maxSize) reasons.push('size');
+            if (maxSize != null && file.size > maxSize) reasons.push('size');
 
             return reasons;
         },
