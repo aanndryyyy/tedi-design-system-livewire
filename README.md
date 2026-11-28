@@ -237,11 +237,35 @@ block already *is* the primary appearance).
 
 ### Breaking changes in the Angular 10.0.0 / React 21.0.0 sync
 
+- **`sheet`** is now ported from Angular 10.0.0's own sheet instead of
+  React's, so its parts emit Angular's class names. Markup written with the
+  `tedi:sheet*` tags keeps working; **custom CSS or tests that target the old
+  classes need updating**: `tedi-sheet__header`, `__header--brand|default|center`,
+  `__header-start`, `__header-actions`, `__title` and `__collapse-toggle` are
+  now `tedi-sheet-header`, `tedi-sheet-header--brand|default|center`,
+  `tedi-sheet-header__start`, `__actions`, `__title` and `__collapse-toggle`;
+  `tedi-sheet__body*` is `tedi-sheet-body*`; `tedi-sheet__footer*` is
+  `tedi-sheet-footer*` (the `--split` layout and `__footer-side` wrappers are
+  gone). The radius is a `tedi-sheet__panel--radius-card|none` class rather
+  than an inline `--tedi-sheet-radius`, the closed overlay is `hidden` instead
+  of `tedi-sheet__overlay--hidden`, `data-status` reads `closed` rather than
+  `unmounted`, and the `tedi:sheet` root is `display: contents`
+  (`tedi-sheet`), so it no longer generates a box.
+- **`sheet` behaviour** follows Angular: `collapsed` is no longer reset when
+  the sheet reopens (set `collapsed = false` yourself if you relied on it); a
+  sheet that is open on page load does not take focus; closing returns focus
+  only while it is still inside the sheet; outside dismissal reacts to
+  `click`, not `pointerdown`; Escape with a modifier key no longer closes.
 - **`sheet-header`**: defaults to `variant="default"` and **no close button**,
-  following React 21.0.0-rc.32 (#1188). A header that relied on the old
-  defaults needs `variant="brand"` and `close-button` to look as before. The
+  as Angular does (and React 21.0.0-rc.32, #1188). A header that relied on the
+  old defaults needs `variant="brand"` and `close-button` to look as before.
+  The brand header's close button is now the `tedi:closing-button`. The
   sheet's backdrop is now hidden while it is collapsed, so a docked sheet no
   longer needs `:show-overlay="false"` to keep the page usable.
+- **`sheet` deprecations** (still working): `tedi:sheet-closer` → use
+  `tedi:sheet-close`; the footer's `end` slot → put `tedi-sheet-footer-end` on
+  the end elements; the header's default slot as custom content → use the
+  `content` slot.
 - **`file-upload`**: sizes in the hint follow the app locale (`1,5 MB` in
   Estonian, `1,5 МБ` in Russian) and the kilobyte reads `kB`, not `KB`. A
   `max-size` of `0` is now a limit rather than "no limit". Tests that assert
@@ -562,6 +586,7 @@ React. As of Angular 10.0.0-rc.21 that covers every directory under
 | `overlay/info-tooltip` | `<tedi:info-tooltip>` |
 | `overlay/modal` | `<tedi:modal>`, `<tedi:modal-header>`, `<tedi:modal-content>`, `<tedi:modal-footer>` |
 | `overlay/popover` | `<tedi:popover>`, `<tedi:popover-trigger>`, `<tedi:popover-content>` |
+| `overlay/sheet` | `<tedi:sheet>`, `<tedi:sheet-trigger>`, `<tedi:sheet-content>`, `<tedi:sheet-header>`, `<tedi:sheet-body>`, `<tedi:sheet-footer>`, `<tedi:sheet-close>` (`<tedi:sheet-closer>` is a deprecated alias) |
 | `overlay/tooltip` | `<tedi:tooltip>`, `<tedi:tooltip-trigger>`, `<tedi:tooltip-content>` |
 | `tags/status-badge` | `<tedi:status-badge>` |
 | `tags/status-indicator` | `<tedi:status-indicator>` |
@@ -608,6 +633,7 @@ back in through `:columns` / `:rows` (see the divergences table above).
 | `<tedi:file-dropzone>` | The TEDI-Ready dropzone: the full markup and ARIA (a `role="button"` zone named by its label, instructions and `required` note), a native `<input type="file">` that `wire:model` binds, the file list rendered from `:files` (rejected first, `size` with `show-file-size`, `file-template` rows), error / success / hint texts, and Alpine for the picker, keyboard, drag and drop, label naming, announcements, focus after a removal and the client-side selection pipeline: `duplicates`, `accept` / `max-size` / `validator` checks, appending, the single-file trim, `keep-rejected-files` and the rejection summary | The ControlValueAccessor (`rejectedFiles` error, touched) and the `fileRemove` / `filesChange` outputs; `keep-rejected-files` in a single-file zone; `validator` as a function (it is a JS expression); a `file-template` for the rejected rows the client adds |
 | `<tedi:community-file-dropzone>` | Deprecated. Full markup, a native `<input type="file">` that `wire:model` binds, drag-and-drop into that input, and the file list / states rendered from `:files`, `state`, `has-error`, `error` | Angular's client-side file pipeline: `FileService` (append/replace, duplicate renaming), the `ControlValueAccessor`, and the `validators` / `validateIndividually` async validation that wrote `uploadState` |
 | `<tedi:multiselect>` | The full combobox: trigger, selected-value tags, clear button, and an anchored listbox panel with select-all and selectable groups | Per-option custom content, and pointing the panel's width at an arbitrary element (`dropdownWidthRef`) — it is the trigger's width or `auto` |
+| `<tedi:sheet>` | Open/close, backdrop and Escape dismissal, focus (`cdkFocusInitial`, Tab cycling, return), scroll lock, collapse, drag and snap points (`snapPointChange` as `tedi-sheet:snap-point-change`), the header and footer layouts, the visually hidden dismiss buttons | The CDK overlay (the sheet is rendered in place, fixed); detaching while closed (always behaves as `keepMounted`); the breakpoint form of `radius`; the `openChange` / `collapsedChange` outputs (use the Alpine `open` / `collapsed`). Header and footer projection is by named slot (`start`, `end`, `actions`, `content`) and by the `tedi-sheet-footer-end` attribute; the trigger is a wrapper whose first child gets the ARIA |
 | `<tedi:table-of-contents>`, `<tedi:table-of-contents-collapsible>` | Every input, both variants, sticky geometry, numbering, the active trail, `scroll-active-into-view`, the bottom bar + sheet with Escape/backdrop/link close and `hide-on-scroll` | The CDK Dialog (sheet rendered in place, fixed) and its focus trap |
 
 ### From Angular's `community/` entry point
@@ -686,7 +712,7 @@ these styles were never part of the Angular build, **every `var(--…)` they use
 has to be checked against the installed `@tedi-design-system/core`** before the
 component can be ported at all.
 
-Fourteen React-only components are ported:
+Thirteen React-only components are ported:
 
 | React component | Blade tag |
 |---|---|
@@ -698,7 +724,6 @@ Fourteen React-only components are ported:
 | `layout/top-nav` | `<tedi:top-nav>`, `<tedi:top-nav-item>`, `<tedi:top-nav-submenu>`, `<tedi:top-nav-group>`, `<tedi:top-nav-subitem>`, `<tedi:top-nav-separator>` ⁸ |
 | `form/multi-value-field` | `<tedi:multi-value-field>` ⁸ ¹⁰ |
 | `form/date-time-field` | `<tedi:date-time-field>` ⁸ |
-| `overlays/sheet` | `<tedi:sheet>`, `<tedi:sheet-trigger>`, `<tedi:sheet-content>`, `<tedi:sheet-header>`, `<tedi:sheet-body>`, `<tedi:sheet-footer>`, `<tedi:sheet-closer>` ⁸ |
 | `navigation/card-stepper` | `<tedi:card-stepper>` ⁸ |
 | `content/table-card` | `<tedi:table-card>`, `<tedi:text-group-list>` ⁸ ¹¹ |
 | `community/dock-panel` | `<tedi:dock-panel>`, `<tedi:dock-panel-layout>` ⁸ |
@@ -740,7 +765,6 @@ because it also redefines core's button tokens.
 | `<tedi:top-nav>` | The whole desktop bar: items, separator, both submenu fits, the open/close and dismissal behaviour | The mobile drawer. Upstream rebuilds it by walking its children with `Children.map` and re-emitting them as sidenav data — pair `<tedi:sidenav>` with `<tedi:hide-at>` / `<tedi:show-at>` instead |
 | `<tedi:multi-value-field>` | Tags, overflow counter, clear control, icon trigger, and the JSON hidden input | The ResizeObserver that measures how many tags fit — pass `:visible-count` |
 | `<tedi:date-time-field>` | All four panel layouts (range, side-by-side, and both multi-step steps), composed from the existing calendar and time picker | Popup placement and the `datetime-local` native branch — it inherits `<tedi:date-field>`'s subset exactly. `clearable` ported; popup ARIA on the icon button; the date-input is wrapped in a `tedi-date-field tedi-field-surface` shell, the only vendored rule that draws its border. Not ported: `labelProps`, `minYear`/`maxYear` |
-| `<tedi:sheet>` | Open/close, dismissal, focus cycling and return, scroll lock, collapse, drag and snap points, header/footer layouts | Unmounting while closed (always behaves as `keepMounted`), the white closing-button variant (the brand header uses `neutral-inverted`), `initialFocus`, `closeButtonProps`, breakpoint `radius` |
 | `<tedi:card-stepper>` | The card, counter, progress, navigation and the step list (in `<tedi:sheet>`) | The `CardStepper.Step` children API (pass `:steps`); uncontrolled navigation — the active step is server state, changes arrive as `tedi:step-change` |
 | `<tedi:table-card>` | Every layout, alignment, column and colSpan option, the header (title, subtitle, end slot, selection checkbox), collapse (Alpine), summary row, actions footer and child row-groups. The card is Angular's `<tedi:card>`; React's separator is restated as one scoped rule | Breakpoint props (`md={{ columns: 2 }}`); `onOpenChange` / `onSelectedChange` (controlled `open` / `selected` only set the initial state); small labels keep the body line height (Angular's label has no small line height) |
 | `<tedi:dock-panel>` | Docked panel, layout, collapse/restore, close, short title, dimensions (`max-width` / `max-height` included), resizing (`resizable`, `min-width` / `min-height`, the 8–92% default limits, clamping on workspace resize), the mobile Sheet presentation with content preserved, `minimize-counter`, and the three callbacks as `tedi:collapsed-change` / `tedi:close` / `tedi:presentation-change` DOM events | With `resizable`, the consumer's `style` stays on the panel (upstream moves `zIndex` / `--dock-panel-gap|rail-size|layer` to the resize layout), and without JS a resizable panel stays in its measurement state. Renders sibling elements rather than one root (upstream returns a fragment and its layout CSS selects the parts as direct children); the sheet is not portalled to `body`; `defaultCollapsed` is folded into the server-rendered `collapsed`; `labels` is a required array, as upstream |
@@ -753,7 +777,7 @@ Angular 10.0.0 added TEDI-Ready components that are not ported yet (`form/file-d
 
 | Angular component | Status |
 |---|---|
-| `overlay/sheet`, `content/table-card` | Ported from React (see above). Angular now ships both; switching their source to Angular (CONVENTIONS.md §13) is pending |
+| `content/table-card` | Ported from React (see above). Angular now ships it; switching its source to Angular (CONVENTIONS.md §13) is pending |
 
 Beyond those, what remains are the documented subsets above plus four places
 where a now-available primitive has not been wired up yet:
@@ -884,6 +908,7 @@ divergences table above). Those are deliberately absent rather than faked:
 | `DateField`, `TimeField`: NativePicker · `TimeField`: MobileModal · `DateField`: CustomFormatAndParse, CustomLocale | Breakpoint props, the unported time-field modal branch, JS format/parse callables, and `localeCode` |
 | Community `FileDropzone`: Replace | Exercises the `mode` input, part of the unported `FileService` file pipeline |
 | `DateField`, `TimeField`: OpenForVisualTest | Hidden upstream (`!dev`), visual-regression only, driven by a play function |
+| `Sheet`: OpenForVisualTest, OpenBrandForVisualTest, OpenSmallForVisualTest, OpenWithoutHandleForVisualTest, CollapsedForVisualTest, OpenSnapPointForVisualTest, OpenScrollableForVisualTest | Chromatic snapshot fixtures (`chromatic.disableSnapshot: false`), driven by a play function |
 | `DateField`: Range — the "min/max limits" field | Open-ended `minDate`/`maxDate` cannot be expressed as the flat `disabledDays` list |
 
 Angular's Hover / Active / Focus matrix rows are reproduced in full.
@@ -913,7 +938,6 @@ These React stories have no Blade equivalent:
 | `DateTimeField`: Native | The `datetime-local` branch, chosen at runtime by breakpoint |
 | `TableCard`: WithResponsiveLayout | Switches `columns` with the `md` breakpoint prop, which is not ported |
 | `DateTimeField`: Size, States, FieldOptions, PerDayTimeSlots, RangePredefinedTimeSlots, Controlled, YearGrid | Runtime selection state — each drives the picker through props this port hands to the consumer instead |
-| `Sheet`: OpenForVisualTest, OpenBrandForVisualTest, OpenSmallForVisualTest, OpenWithoutHandleForVisualTest, CollapsedForVisualTest, OpenSnapPointForVisualTest, OpenScrollableForVisualTest | Tagged `!dev`/`!autodocs` — Chromatic snapshot fixtures, not in upstream's Storybook sidebar |
 | `CardStepper`: Interactive | The `CardStepper.Step` children API driven by React state |
 
 ## Development

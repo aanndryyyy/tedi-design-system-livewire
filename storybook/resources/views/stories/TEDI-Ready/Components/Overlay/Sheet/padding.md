@@ -1,3 +1,2 @@
-`tedi:sheet-content`'s `padding` sets the sheet-wide padding scale - header, body and
-footer tighten together: `default` or `small`. For edge-to-edge body content,
-reach for `tedi:sheet-body padding="none"` instead.
+`padding` on `tedi:sheet-content` tightens the header, body and footer together.
+For edge-to-edge body content, use `padding="none"` on `tedi:sheet-body` instead.

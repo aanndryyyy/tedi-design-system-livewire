@@ -6,21 +6,21 @@
     'args' => [],
 ])
 
-{{-- Upstream's parent owns `open` through React state. Here the button sits
-     inside the sheet's Alpine scope and calls show(); the Save button sets
-     open = false. --}}
+{{-- Upstream binds `[(open)]` to the story's state. Here the button sits
+     inside the sheet's Alpine scope and sets `open` itself; the Save button
+     sets it back. --}}
 <tedi:sheet>
-    <tedi:button x-on:click="show()">Ava seaded</tedi:button>
+    <tedi:button x-on:click="open = true">Ava seaded</tedi:button>
     <tedi:sheet-content>
         <tedi:sheet-header close-button title="Seaded" variant="default" />
         <tedi:sheet-body>
-                <tedi:vertical-spacing :size="0.5">
+                <tedi:checkbox-group direction="vertical">
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-controlled-lengths" name="sheet-controlled-lengths" value="lengths" checked /> Näita pikkusi</tedi:form.label>
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-controlled-angles" name="sheet-controlled-angles" value="angles" /> Näita nurki</tedi:form.label>
-                </tedi:vertical-spacing>
+                </tedi:checkbox-group>
             </tedi:sheet-body>
         <tedi:sheet-footer full-width>
-            <tedi:sheet-closer><tedi:button variant="secondary">Tühista</tedi:button></tedi:sheet-closer>
+            <tedi:sheet-close><tedi:button variant="secondary">Tühista</tedi:button></tedi:sheet-close>
             <tedi:button x-on:click="open = false">Salvesta</tedi:button>
         </tedi:sheet-footer>
     </tedi:sheet-content>

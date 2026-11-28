@@ -1,18 +1,24 @@
 {{--
     TEDI Sheet Footer.
-    Port of react/src/tedi/components/overlays/sheet/components/sheet-footer/sheet-footer.tsx
-    (CONVENTIONS.md §13).
+    Port of angular/tedi/components/overlay/sheet/sheet-footer/sheet-footer.component.ts.
 
-    The action row. The default slot is the main actions, placed by `align`;
-    the `end` slot (upstream's `endSlot`) switches to the split layout, which
-    pins the main actions to the start and the end slot to the end, and makes
-    `align` irrelevant — the class is upstream's either/or. Hidden while the
-    sheet is collapsed, like the body.
+    The action row; its children are placed by `align`. Put the
+    `tedi-sheet-footer-end` attribute on the elements that should sit at the
+    end edge, e.g. an overflow menu button — the rest then align to the start
+    and `align` no longer applies. The stylesheet's rules are direct-child
+    selectors, so put the attribute on the footer's own children
+    (`<tedi:button tedi-sheet-footer-end>`, `<tedi:sheet-close tedi-sheet-footer-end>`).
+    Hidden while the sheet is collapsed, like the body.
+
+    DEPRECATED — the `end` slot. React's `endSlot`, kept so existing markup
+    works: its content is rendered in one `tedi-sheet-footer-end` element that
+    lays the items out in a row with the footer's own gap. Prefer the
+    attribute.
 --}}
 @props([
-    /** left|center|right — ignored when the `end` slot is used. */
+    /** left|center|right — ignored when an element has `tedi-sheet-footer-end`. */
     'align' => 'left',
-    /** Stretch the main actions to equal shares of the footer width. */
+    /** Stretch the actions to share the footer width equally; `tedi-sheet-footer-end` elements keep their own width. */
     'fullWidth' => false,
 ])
 
@@ -21,21 +27,12 @@
     'collapsed' => false,
 ])
 
-@php
-    $isSplit = isset($end) && trim((string) $end) !== '';
-@endphp
-
 <div
     @if ($collapsed) hidden @endif
     {{ $attributes->class([
-        'tedi-sheet__footer',
-        $isSplit ? 'tedi-sheet__footer--split' : 'tedi-sheet__footer--'.$align,
-        'tedi-sheet__footer--full-width' => (bool) $fullWidth,
+        'tedi-sheet-footer',
+        'tedi-sheet-footer--'.$align,
+        'tedi-sheet-footer--full-width' => (bool) $fullWidth,
     ]) }}
     x-bind:hidden="collapsed"
->
-    <div class="tedi-sheet__footer-side">{{ $slot }}</div>
-    @if ($isSplit)
-        <div class="tedi-sheet__footer-side tedi-sheet__footer-side--end">{{ $end }}</div>
-    @endif
-</div>
+>{{ $slot }}@if (isset($end) && trim((string) $end) !== '')<div tedi-sheet-footer-end style="display: flex; gap: var(--button-gutter-x); align-items: center">{{ $end }}</div>@endif</div>

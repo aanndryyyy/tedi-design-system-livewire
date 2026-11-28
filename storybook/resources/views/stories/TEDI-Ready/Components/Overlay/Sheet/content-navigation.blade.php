@@ -6,19 +6,24 @@
     'args' => [],
 ])
 
-{{-- Upstream filters the sender list live as the search is typed and
-     counts the selection in React state; that sample logic is not
-     reproduced — the search field and selection are static markup. The
-     navigation between the two views, which is what the story is about,
-     is a local Alpine `step`. --}}
+@php
+    $senders = ['SK ID Solutions AS', 'Politsei- ja Piirivalveamet', 'Sihtasutus Kutsekoda', 'Siseministeerium', 'Riigi Infosüsteemide Amet'];
+@endphp
+
+{{-- Upstream keeps `step` and the selection in component state and resets the
+     step on `(openChange)`; here they are a nested Alpine scope, which still
+     reaches the sheet's `open`. The title is the header's `title` slot, so it
+     can follow `step`. --}}
 <style>
-    .sheet-example-row {
+    /* A dropdown-style row that spans the sheet, past the body's padding, as in Figma. */
+    .tedi-sheet-story__nav-row {
         display: flex;
         gap: var(--layout-grid-gutters-08);
         align-items: center;
         justify-content: space-between;
-        width: 100%;
-        padding: var(--dropdown-item-padding-y) var(--tedi-sheet-padding-x);
+        width: calc(100% + 2 * var(--tedi-sheet-body-padding));
+        margin-inline: calc(-1 * var(--tedi-sheet-body-padding));
+        padding: var(--dropdown-item-padding-y) var(--tedi-sheet-body-padding);
         font: inherit;
         color: var(--dropdown-item-default-text);
         text-align: left;
@@ -27,98 +32,55 @@
         border: none;
     }
 
-    .sheet-example-row:hover {
+    .tedi-sheet-story__nav-row:hover {
         color: var(--dropdown-item-hover-text);
         background: var(--dropdown-item-hover-background);
     }
 
-    .sheet-example-row--bleed {
-        width: calc(100% + 2 * var(--tedi-sheet-padding-x));
-        margin-inline: calc(-1 * var(--tedi-sheet-padding-x));
+    /* Upstream's if-block leaves the start column `:empty`; Alpine's `x-if` leaves its `<template>`. */
+    .tedi-sheet-header__start:has(> template:only-child) {
+        display: none;
     }
 </style>
 
 <tedi:sheet>
     <tedi:sheet-trigger><tedi:button variant="neutral" icon-start="tune">Filtreeri</tedi:button></tedi:sheet-trigger>
-    {{-- A nested scope: it still reaches the sheet's open / show() / hide(). --}}
-    <div x-data="{ step: 'filters' }" x-effect="if (open) step = 'filters'">
+    <div x-data="{ step: 'filters', selected: @js(array_slice($senders, 0, 2)) }" x-effect="if (open) step = 'filters'">
     <tedi:sheet-content>
-        <tedi:sheet-header close-button title="Filtreerimine" variant="default" x-show="step === 'filters'" />
-        <tedi:sheet-header close-button title="Saatja" variant="default" x-show="step === 'senders'" x-cloak>
-            <x-slot:start><tedi:button variant="neutral" size="small" icon-start="arrow_back" icon-only aria-label="Tagasi" title="Tagasi" x-on:click="step = 'filters'" /></x-slot:start>
+        <tedi:sheet-header close-button variant="default">
+            <x-slot:title><span x-text="step === 'filters' ? 'Filtreerimine' : 'Saatja'">Filtreerimine</span></x-slot:title>
+            <x-slot:start><template x-if="step === 'senders'"><tedi:button variant="neutral" size="small" icon-start="arrow_back" icon-only aria-label="Tagasi" title="Tagasi" x-on:click="step = 'filters'" /></template></x-slot:start>
         </tedi:sheet-header>
-        <tedi:sheet-body padding="none">
+        <tedi:sheet-body>
             <div x-bind:hidden="step !== 'filters'">
-                <div style="padding: var(--tedi-sheet-padding-x)">
-                    <button type="button" class="sheet-example-row sheet-example-row--bleed" x-on:click="step = 'senders'">
-                        <tedi:text as="p">Saatja</tedi:text>
-                        <span style="display: flex; align-items: center; gap: 0.5rem">
-                            <tedi:tag>2</tedi:tag>
-                            <tedi:icon name="arrow_forward" color="brand" />
-                        </span>
-                    </button>
-                </div>
-                <tedi:separator :spacing="0" />
-                <div style="padding: var(--tedi-sheet-padding-x)">
-                    <tedi:radio-group name="sheet-filter-status" direction="vertical" aria-label="Kirjade olek">
-                        <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:radio id="sheet-filter-status-all" name="sheet-filter-status" value="all" checked /> Kõik</tedi:form.label>
-                        <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:radio id="sheet-filter-status-unread" name="sheet-filter-status" value="unread" /> Ainult lugemata</tedi:form.label>
-                    </tedi:radio-group>
-                </div>
-                <tedi:separator :spacing="0" />
-                <div style="padding: var(--tedi-sheet-padding-x)">
-                    <tedi:radio-group name="sheet-filter-sort" direction="vertical" aria-label="Järjestus">
-                        <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:radio id="sheet-filter-sort-unread" name="sheet-filter-sort" value="unread-top" checked /> Lugemata kõige üleval</tedi:form.label>
-                        <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:radio id="sheet-filter-sort-date" name="sheet-filter-sort" value="date" /> Kuupäeva järgi</tedi:form.label>
-                    </tedi:radio-group>
-                </div>
+                <button type="button" class="tedi-sheet-story__nav-row" x-on:click="step = 'senders'">
+                    <tedi:text as="span">Saatja</tedi:text>
+                    <span class="flex align-items-center gap-2">
+                        <span x-show="selected.length"><tedi:tag><span x-text="selected.length">2</span></tedi:tag></span>
+                        <tedi:icon name="arrow_forward" color="brand" />
+                    </span>
+                </button>
+                <tedi:separator :spacing="1" size="calc(100% + 2 * var(--tedi-sheet-body-padding))" style="margin-inline: calc(-1 * var(--tedi-sheet-body-padding))" />
+                <tedi:radio-group name="sheet-filter-status" direction="vertical" aria-label="Kirjade olek">
+                    <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:radio id="sheet-filter-status-all" name="sheet-filter-status" value="option-1" checked /> Kõik</tedi:form.label>
+                    <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:radio id="sheet-filter-status-unread" name="sheet-filter-status" value="option-2" /> Ainult lugemata</tedi:form.label>
+                </tedi:radio-group>
+                <tedi:separator :spacing="1" size="calc(100% + 2 * var(--tedi-sheet-body-padding))" style="margin-inline: calc(-1 * var(--tedi-sheet-body-padding))" />
+                <tedi:radio-group name="sheet-filter-sort" direction="vertical" aria-label="Järjestus">
+                    <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:radio id="sheet-filter-sort-unread" name="sheet-filter-sort" value="option-1" checked /> Lugemata kõige üleval</tedi:form.label>
+                    <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:radio id="sheet-filter-sort-date" name="sheet-filter-sort" value="option-2" /> Kuupäeva järgi</tedi:form.label>
+                </tedi:radio-group>
             </div>
             <div hidden x-bind:hidden="step !== 'senders'">
-                <div style="padding: var(--tedi-sheet-padding-x)">
-                    <tedi:vertical-spacing :size="1">
-                        <tedi:search input-id="sheet-filter-senders-search" placeholder="Otsi" aria-label="Otsi saatjat" />
-                        <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-filter-senders-all" name="sheet-filter-senders-all" value="all" /> Kõik saatjad</tedi:form.label>
-                        <tedi:separator :spacing="0" />
-                        <tedi:vertical-spacing :size="0.5">
-                            <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-filter-senders-0" name="sheet-filter-senders-senders" value="SK ID Solutions AS" checked /> SK ID Solutions AS</tedi:form.label>
-                            <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-filter-senders-1" name="sheet-filter-senders-senders" value="Politsei- ja Piirivalveamet" checked /> Politsei- ja Piirivalveamet</tedi:form.label>
-                            <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-filter-senders-2" name="sheet-filter-senders-senders" value="Sihtasutus Kutsekoda" /> Sihtasutus Kutsekoda</tedi:form.label>
-                            <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-filter-senders-3" name="sheet-filter-senders-senders" value="Siseministeerium" /> Siseministeerium</tedi:form.label>
-                            <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-filter-senders-4" name="sheet-filter-senders-senders" value="Riigi Infosüsteemide Amet" /> Riigi Infosüsteemide Amet</tedi:form.label>
-                        </tedi:vertical-spacing>
-                        <tedi:accordion>
-                        <tedi:accordion-item>
-                            <tedi:accordion-item-header :show-expand-label="false" expand-action-position="end">
-                                <x-slot:title>Maksu- ja Tolliamet</x-slot:title>
-                                <x-slot:after-title><tedi:tag>3</tedi:tag></x-slot:after-title>
-                            </tedi:accordion-item-header>
-                            <tedi:accordion-item-content>
-                                <tedi:vertical-spacing :size="0.5">
-                                    <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-filter-senders-5" name="sheet-filter-senders-senders" value="Maksu- ja Tolliamet" /> Maksu- ja Tolliamet</tedi:form.label>
-                                    <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-filter-senders-6" name="sheet-filter-senders-senders" value="Maksu- ja Tolliamet registrid" /> Maksu- ja Tolliamet registrid</tedi:form.label>
-                                    <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-filter-senders-7" name="sheet-filter-senders-senders" value="Tolliosakond" /> Tolliosakond</tedi:form.label>
-                                </tedi:vertical-spacing>
-                            </tedi:accordion-item-content>
-                        </tedi:accordion-item>
-                        <tedi:accordion-item default-expanded>
-                            <tedi:accordion-item-header :show-expand-label="false" expand-action-position="end">
-                                <x-slot:title>Tartu Maakohus</x-slot:title>
-                                <x-slot:after-title><tedi:tag>2</tedi:tag></x-slot:after-title>
-                            </tedi:accordion-item-header>
-                            <tedi:accordion-item-content>
-                                <tedi:vertical-spacing :size="0.5">
-                                    <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-filter-senders-8" name="sheet-filter-senders-senders" value="Tartu Maakohus registriosakond" /> Tartu Maakohus registriosakond</tedi:form.label>
-                                    <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-filter-senders-9" name="sheet-filter-senders-senders" value="Tartu Maakohus kinnistusosakond" /> Tartu Maakohus kinnistusosakond</tedi:form.label>
-                                </tedi:vertical-spacing>
-                            </tedi:accordion-item-content>
-                        </tedi:accordion-item>
-                        </tedi:accordion>
-                    </tedi:vertical-spacing>
-                </div>
+                <tedi:checkbox-group direction="vertical">
+                    @foreach ($senders as $index => $sender)
+                        <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-filter-sender-{{ $index }}" name="sheet-filter-senders" :value="$sender" :checked="$index < 2" x-model="selected" /> {{ $sender }}</tedi:form.label>
+                    @endforeach
+                </tedi:checkbox-group>
             </div>
         </tedi:sheet-body>
         <tedi:sheet-footer full-width x-show="step === 'filters'">
-            <tedi:sheet-closer><tedi:button variant="secondary">Tühista</tedi:button></tedi:sheet-closer>
+            <tedi:sheet-close><tedi:button variant="secondary">Tühista</tedi:button></tedi:sheet-close>
             <tedi:button>Rakenda</tedi:button>
         </tedi:sheet-footer>
         <tedi:sheet-footer full-width x-show="step === 'senders'" x-cloak>

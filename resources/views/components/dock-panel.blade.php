@@ -33,7 +33,11 @@
       2. a classless `display: contents` wrapper holding the sheet: the
          existing `tedi:sheet-content` / `-header` / `-body` / `-footer`,
          driven by `tediDockPanelSheet`. That is `tediSheet` with dismissal
-         rerouted to the panel. Not rendered when `mobile` is false.
+         rerouted to the panel. Not rendered when `mobile` is false. Since
+         Angular 10.0.0 the sheet parts are ported from Angular's sheet, not
+         React's, so their class names are Angular's (`tedi-sheet-header`,
+         `tedi-sheet-body`, `tedi-sheet-footer`); the vendored dock-panel
+         stylesheet does not address them.
       3. the spacer. Not rendered when `mobile` is false.
 
     The consumer's `class` and `style` are also passed to the sheet panel, as
