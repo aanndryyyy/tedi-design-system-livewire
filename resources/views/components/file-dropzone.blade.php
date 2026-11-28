@@ -57,7 +57,7 @@
     'inputId' => null,
     /** Name attribute of the input. */
     'name' => null,
-    /** Dropzone label. Defaults to the translated `file-dropzone.label`. */
+    /** Dropzone label. Defaults to the translated `file-dropzone.instructions`. */
     'label' => null,
     /** none|valid|invalid — the validated state border. Overridden by `has-error`. */
     'state' => 'none',
@@ -76,7 +76,7 @@
 
 @php
     $inputId = $inputId ?? \Tedi\Livewire\Tedi::id('tedi-file-dropzone');
-    $label = $label ?? __('tedi::tedi.file-dropzone.label');
+    $label = $label ?? __('tedi::tedi.file-dropzone.instructions');
 
     // utils.ts — roundNumber() + formatBytes(), including the SI/IEC unit names.
     $formatBytes = function ($bytes) use ($sizeDisplayStandard) {
