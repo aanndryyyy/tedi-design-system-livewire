@@ -68,6 +68,12 @@
     ordering stays with the dropzone. Kept rejected rows the client adds are
     always the built-in attachment: a PHP callable cannot run in the browser.
 
+    Kept rejected rows and the rejection summary clear when the server list
+    goes from some files to none (upstream's `writeValue([])`), not on every
+    server render: a server reset of an already-empty list leaves them.
+    A server row with no `removeAttributes` has nothing to remove it, so its
+    button does nothing.
+
     NOT PORTED: the ControlValueAccessor / Validator (`rejectedFiles`),
     touched tracking, and the `fileRemove` / `filesChange` outputs.
     `keep-rejected-files` in a single-file zone: upstream lets a rejected file
@@ -197,8 +203,12 @@
             'removeIcon' => $isRejected($file) ? 'close' : 'delete',
             'disabled' => $disabled,
             'size' => $showFileSize && is_numeric($file['size'] ?? null) ? \Tedi\Livewire\Tedi::formatFileSize($file['size']) : null,
+            // Without removeAttributes nothing removes the row (the list is
+            // server state), so the button announces and refocuses nothing.
             'removeAttributes' => new \Illuminate\View\ComponentAttributeBag(
-                $withClick($file['removeAttributes'] ?? [], 'fileRemoved('.\Illuminate\Support\Js::from($name).', $event)')
+                empty($file['removeAttributes'])
+                    ? []
+                    : $withClick($file['removeAttributes'], 'fileRemoved('.\Illuminate\Support\Js::from($name).', $event)')
             ),
         ];
     };

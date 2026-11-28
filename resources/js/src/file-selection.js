@@ -14,11 +14,15 @@ export const ADD_ANNOUNCE_DELAY = 300;
 
 /**
  * Upstream's `fileIdentity`: name alone collides across devices, so size and
- * mtime join it. The dropzone also prefixes the folder path, which keeps two
+ * mtime join it.
+ */
+export const fileIdentity = (file) => `${file.name}:${file.size}:${file.lastModified}`;
+
+/**
+ * The dropzone's `fileIdentity` also prefixes the folder path, which keeps two
  * same-named files of one folder upload apart.
  */
-export const fileIdentity = (file, withPath = false) =>
-    `${withPath ? `${file.webkitRelativePath ?? ''}:` : ''}${file.name}:${file.size}:${file.lastModified}`;
+export const fileIdentityWithPath = (file) => `${file.webkitRelativePath ?? ''}:${fileIdentity(file)}`;
 
 /** Upstream's translate() with a `count` compared as a string: "1" or not. */
 export const counted = (one, other, count) => (String(count) === '1' ? one : other || one) || '';

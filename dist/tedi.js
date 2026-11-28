@@ -2026,9 +2026,10 @@
 
   // resources/js/src/file-selection.js
   var ADD_ANNOUNCE_DELAY = 300;
-  var fileIdentity = (file, withPath = false) => {
+  var fileIdentity = (file) => `${file.name}:${file.size}:${file.lastModified}`;
+  var fileIdentityWithPath = (file) => {
     var _a2;
-    return `${withPath ? `${(_a2 = file.webkitRelativePath) != null ? _a2 : ""}:` : ""}${file.name}:${file.size}:${file.lastModified}`;
+    return `${(_a2 = file.webkitRelativePath) != null ? _a2 : ""}:${fileIdentity(file)}`;
   };
   var counted = (one, other, count) => (String(count) === "1" ? one : other || one) || "";
   var formatCounted = (one, other, files, count) => counted(one, other, count).replace(":files", files).replace(":count", String(count));
@@ -4916,10 +4917,10 @@
           return { duplicates: [], fresh: withFreeNames(this._listedNames(), selected, extensions) };
         }
         if (duplicates === "replace") return { duplicates: [], fresh: selected };
-        const listed = new Set([...this._held, ...this._rejected.map((entry) => entry.file)].map((file) => fileIdentity(file, true)));
+        const listed = new Set([...this._held, ...this._rejected.map((entry) => entry.file)].map((file) => fileIdentityWithPath(file)));
         return {
-          duplicates: selected.filter((file) => listed.has(fileIdentity(file, true))),
-          fresh: selected.filter((file) => !listed.has(fileIdentity(file, true)))
+          duplicates: selected.filter((file) => listed.has(fileIdentityWithPath(file))),
+          fresh: selected.filter((file) => !listed.has(fileIdentityWithPath(file)))
         };
       },
       /** `retained()`: with `replace`, only a file that passed displaces its namesake. */

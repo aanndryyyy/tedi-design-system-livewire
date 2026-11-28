@@ -69,7 +69,7 @@ import {
     ADD_ANNOUNCE_DELAY,
     acceptTokens as parseAccept,
     counted,
-    fileIdentity,
+    fileIdentityWithPath,
     formatCounted,
     rejectionReasons,
     rejectionSummary,
@@ -360,11 +360,11 @@ export function fileDropzone(config = {}) {
 
             if (duplicates === 'replace') return { duplicates: [], fresh: selected };
 
-            const listed = new Set([...this._held, ...this._rejected.map((entry) => entry.file)].map((file) => fileIdentity(file, true)));
+            const listed = new Set([...this._held, ...this._rejected.map((entry) => entry.file)].map((file) => fileIdentityWithPath(file)));
 
             return {
-                duplicates: selected.filter((file) => listed.has(fileIdentity(file, true))),
-                fresh: selected.filter((file) => !listed.has(fileIdentity(file, true))),
+                duplicates: selected.filter((file) => listed.has(fileIdentityWithPath(file))),
+                fresh: selected.filter((file) => !listed.has(fileIdentityWithPath(file))),
             };
         },
 

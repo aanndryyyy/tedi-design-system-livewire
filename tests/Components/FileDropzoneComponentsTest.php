@@ -308,6 +308,14 @@ class FileDropzoneComponentsTest extends TestCase
         $this->assertStringContainsString("x-on:click=\"fileRemoved('a.pdf', \$event); gone = true\"", $html);
     }
 
+    /** Nothing removes a row without removeAttributes, so no client hook either. */
+    public function test_a_row_without_remove_attributes_gets_no_removal_hook(): void
+    {
+        $html = $this->render(':files="'.self::TWO.'"');
+
+        $this->assertStringNotContainsString('fileRemoved(', $html);
+    }
+
     public function test_remove_buttons_are_disabled_with_the_zone(): void
     {
         $html = $this->render('disabled :files="'.self::TWO.'"');
