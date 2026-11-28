@@ -174,6 +174,17 @@ class IntegrityTest extends TestCase
             // restyling collapsed crumbs (breadcrumbs.component.ts); the SCSS
             // rule went in #541.
             'tedi-breadcrumbs__dropdown-item',
+            // sheet-footer.component.ts's host class is
+            // `'tedi-sheet-footer tedi-sheet-footer--' + align()`; the SCSS
+            // only styles --center and --right.
+            'tedi-sheet-footer--left',
+            // sheet.component.html's visually hidden dismiss buttons; the
+            // `sr-only` utility beside it does the styling.
+            'tedi-sheet__dismiss',
+            // text.component.ts emits `tedi-text--${color}` for every colour,
+            // `inherit` included (the sheet header title); having no rule is
+            // the point — it keeps the parent's colour.
+            'tedi-text--inherit',
         ];
 
         $missing = [];

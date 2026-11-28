@@ -51,7 +51,7 @@
                 </tedi:vertical-spacing>
             </tedi:sheet-body>
             <tedi:sheet-footer full-width>
-                <tedi:sheet-closer><tedi:button variant="secondary">Tühista</tedi:button></tedi:sheet-closer>
+                <tedi:sheet-close><tedi:button variant="secondary">Tühista</tedi:button></tedi:sheet-close>
                 <tedi:button>Rakenda</tedi:button>
             </tedi:sheet-footer>
         </tedi:sheet-content>

@@ -1,35 +1,39 @@
 /**
- * `tediSheet` — port of react/src/tedi/components/overlays/sheet/{sheet.tsx,
- * components/sheet-content/sheet-content.tsx} (CONVENTIONS.md §13).
+ * `tediSheet` — port of angular/tedi/components/overlay/sheet/sheet.component.ts
+ * (with sheet-trigger.directive.ts and sheet-close.directive.ts).
  *
- * Upstream splits the behaviour between `Sheet` (open / collapsed state,
- * Floating UI's click / dismiss / role interactions) and `Sheet.Content`
- * (transition status, focus management, scroll lock, and the drag gestures).
- * Here one Alpine scope on `tedi:sheet` holds all of it, because the trigger,
- * the panel and the header's collapse toggle all need the same state and an
- * anonymous Blade component has no context to share it through. The panel
- * hands its own options over with `register()`, from an `x-init`.
+ * One Alpine scope on `tedi:sheet` holds the state the trigger, the panel and
+ * the header's collapse toggle share, as Angular's `SheetComponent` does for
+ * the directives and parts that inject it. The panel hands its own options
+ * (upstream's `tediSheetContent` inputs) over with `register()`, from an
+ * `x-init`.
  *
  * Ported, with upstream's constants verbatim:
- * - open / close, with useTransitionStatus' `initial` → `open` → `close`
+ * - open / close, with upstream's `closed` → `initial` → `open` → `close`
  *   statuses (350ms in, 300ms out) written to `data-status`;
- * - Escape (`closeOnEscape`) and outside press (`closeOnBackdropClick`) —
- *   Floating UI's `useDismiss` listens for `pointerdown` outside the panel and
- *   the trigger, which also covers the backdrop;
- * - focus: the first tabbable element on open, Tab cycling while `trapFocus`,
- *   and focus returned to the previously focused element (`returnFocus`);
- * - `lockScroll`, as `overflow: hidden` on `<body>`;
+ * - Escape without a modifier key (`closeOnEscape`), and a click on the
+ *   backdrop or — without one — outside the sheet (`closeOnBackdropClick`),
+ *   ignoring the trigger and other overlays stacked above the sheet;
+ * - focus: on open (not on page load), an element with `cdkFocusInitial`,
+ *   else the first tabbable element, else the panel; Tab cycling while
+ *   `trapFocus`; on close, focus returns to the previously focused element (or
+ *   the trigger) — only while it is still inside the sheet or lost, so closing
+ *   a docked sheet does not pull focus back from the page (`returnFocus`);
+ * - `lockScroll`, as `overflow: hidden` on `<body>` (upstream's CDK block
+ *   scroll strategy);
  * - the trigger's `aria-haspopup="dialog"` / `aria-expanded` /
- *   `aria-controls` (useRole + useClick), set on the trigger's first element
- *   child, since that is the element upstream clones them onto;
- * - collapse, reset to the initial `collapsed` value each time the sheet opens
- *   (but not on mount), as upstream does for an uncontrolled sheet;
+ *   `aria-controls`, set on the trigger's first element child, the element
+ *   `tediSheetTrigger` would sit on;
+ * - `tediSheetClose`: a click inside a `[data-tedi-sheet-close]` element
+ *   closes the nearest sheet;
+ * - collapse, kept across closing and reopening, as upstream's model is;
  * - the drag gestures — start / expand / dismiss thresholds, the no-drag
- *   selector, and the snap-point maths — line for line from sheet-content.tsx.
+ *   selector, and the snap-point maths — line for line, and `snapPointChange`
+ *   as a bubbling `tedi-sheet:snap-point-change` event on the panel.
  *
- * Not ported: FloatingPortal's re-parenting into `<body>` (the panel stays
- * where it is written — see CONVENTIONS.md §11) and the focus guards Floating
- * UI renders around the panel; the Tab cycling stands in for them.
+ * Not ported: the CDK overlay and its re-parenting into the overlay container
+ * (the panel stays where it is written — see CONVENTIONS.md §11) and the CDK
+ * focus trap's sentinel anchors; the Tab cycling stands in for them.
  */
 
 var DRAG_DISMISS_THRESHOLD = 120;
@@ -37,7 +41,7 @@ var DRAG_EXPAND_THRESHOLD = 40;
 // A press only becomes a drag after moving this far, so a tap on the header stays a tap.
 var DRAG_START_THRESHOLD_TOUCH = 10;
 var DRAG_START_THRESHOLD_MOUSE = 2;
-var DRAG_ZONE_SELECTOR = '.tedi-sheet__handle-zone, .tedi-sheet__header';
+var DRAG_ZONE_SELECTOR = '.tedi-sheet__handle-zone, .tedi-sheet-header';
 // Presses on interactive header content never drag.
 var NO_DRAG_SELECTOR = [
     'a[href]',
@@ -64,8 +68,11 @@ var TABBABLE_SELECTOR = [
     '[tabindex]:not([tabindex="-1"])',
 ].join(', ');
 
-// useTransitionStatus' close duration; the 350ms open is the CSS transition's.
+// Upstream's close duration; the 350ms open is the CSS transition's.
 var CLOSE_DURATION = 300;
+// Upstream ignores clicks inside the CDK overlay container (a confirmation
+// modal opened from the sheet, say); these are this package's overlays.
+var OTHER_OVERLAY_SELECTOR = '.tedi-modal, .tedi-sheet__overlay';
 
 function closestInside(target, selector, panel) {
     var match = target.closest(selector);
@@ -81,15 +88,29 @@ function tabbables(container) {
     });
 }
 
+function hasModifierKey(event) {
+    return event.altKey || event.shiftKey || event.ctrlKey || event.metaKey;
+}
+
+/** CDK's `FocusTrap.focusInitialElement`: `cdkFocusInitial`, else the first tabbable element. */
+function initialFocusTarget(panel) {
+    var marked = panel.querySelector('[cdkFocusInitial], [cdkfocusinitial]');
+    if (marked) {
+        if (marked.matches(TABBABLE_SELECTOR) && !marked.closest('[hidden], [inert]')) return marked;
+        var inside = tabbables(marked)[0];
+        if (inside) return inside;
+    }
+    return tabbables(panel)[0] || null;
+}
+
 export function sheet(config) {
     var cfg = config || {};
-    var initiallyCollapsed = !!cfg.collapsed;
 
     return {
         open: !!cfg.open,
-        collapsed: initiallyCollapsed,
-        // useTransitionStatus: 'unmounted' | 'initial' | 'open' | 'close'.
-        status: cfg.open ? 'open' : 'unmounted',
+        collapsed: !!cfg.collapsed,
+        // 'closed' | 'initial' | 'open' | 'close'.
+        status: cfg.open ? 'open' : 'closed',
         active: !!cfg.open,
         content: {},
         snapIndex: null,
@@ -98,14 +119,14 @@ export function sheet(config) {
         // From the press, not the drag threshold: the panel holds the pointer
         // from then on, so its cursor (`--grabbing`) is the one shown.
         grabbing: false,
-        _onPointerDownOutside: null,
+        _onClickOutside: null,
+        _onCloseClick: null,
         _onKeydown: null,
         _onBlur: null,
         _drag: null,
         _previouslyFocused: null,
         _previousOverflow: '',
         _scrollLocked: false,
-        _outsidePressTarget: null,
         _timer: null,
         _offMorph: null,
 
@@ -119,6 +140,7 @@ export function sheet(config) {
 
         init: function () {
             var self = this;
+            var root = this.$el;
 
             this.$watch('open', function (value) {
                 if (value) {
@@ -132,17 +154,32 @@ export function sheet(config) {
                 self.resetDrag();
             });
 
-            this._onPointerDownOutside = function (event) {
-                self._outsidePress(event);
+            this._onClickOutside = function (event) {
+                self._outsideClick(event);
+            };
+            this._onCloseClick = function (event) {
+                // The innermost sheet handles it; an outer one sees it bubble on.
+                if (event.__tediSheetClose) return;
+                var target = event.target;
+                var marked = target && target.closest ? target.closest('[data-tedi-sheet-close]') : null;
+                if (!marked || !root.contains(marked)) return;
+                event.__tediSheetClose = true;
+                self.close();
             };
             this._onKeydown = function (event) {
-                if (event.key === 'Escape' && self.open && cfg.closeOnEscape !== false) self.hide();
+                if (event.key === 'Escape' && !hasModifierKey(event) && self.open && cfg.closeOnEscape !== false) {
+                    event.preventDefault();
+                    self.close();
+                }
             };
             this._onBlur = function () {
                 self.resetDrag();
             };
 
-            document.addEventListener('pointerdown', this._onPointerDownOutside, true);
+            // Capture, as CDK's outside-click listener: a handler that stops
+            // propagation on the page does not keep the sheet open.
+            document.addEventListener('click', this._onClickOutside, true);
+            root.addEventListener('click', this._onCloseClick);
             document.addEventListener('keydown', this._onKeydown);
             window.addEventListener('blur', this._onBlur);
 
@@ -169,9 +206,12 @@ export function sheet(config) {
         destroy: function () {
             if (this._offMorph) this._offMorph();
             this._offMorph = null;
-            document.removeEventListener('pointerdown', this._onPointerDownOutside, true);
+            clearTimeout(this._timer);
+            document.removeEventListener('click', this._onClickOutside, true);
+            this.$el.removeEventListener('click', this._onCloseClick);
             document.removeEventListener('keydown', this._onKeydown);
             window.removeEventListener('blur', this._onBlur);
+            this.resetDrag();
             this._unlockScroll();
         },
 
@@ -183,17 +223,21 @@ export function sheet(config) {
             }
         },
 
+        /** Upstream's `close()`. */
+        close: function () { this.hide(); },
+        /** Upstream's `toggle()`. */
+        toggle: function () { this.open = !this.open; },
         show: function () { this.open = true; },
         hide: function () { this.open = false; },
-        toggle: function () { this.open = !this.open; },
 
         // -- trigger ----------------------------------------------------------
 
         _triggerElement: function () {
             var ref = this.$refs.trigger;
             if (!ref) return null;
-            // `tedi:sheet-trigger` is a wrapper: the element upstream clones is
-            // its child. Anything else holding the ref is the trigger itself.
+            // `tedi:sheet-trigger` is a wrapper: the element the directive
+            // would sit on is its child. Anything else holding the ref is the
+            // trigger itself.
             return ref.hasAttribute('data-tedi-sheet-trigger') ? (ref.firstElementChild || ref) : ref;
         },
 
@@ -215,9 +259,6 @@ export function sheet(config) {
         // -- open / close -----------------------------------------------------
 
         _onOpen: function () {
-            // An uncontrolled sheet returns to its initial collapsed state each
-            // time it opens (not on mount).
-            this.collapsed = initiallyCollapsed;
             this._activate(false);
         },
 
@@ -225,7 +266,8 @@ export function sheet(config) {
             var self = this;
 
             clearTimeout(this._timer);
-            this._previouslyFocused = document.activeElement;
+            var active = document.activeElement;
+            this._previouslyFocused = active instanceof HTMLElement && active !== document.body ? active : null;
             this.active = true;
             if (!onMount) this.status = 'initial';
             this._syncTrigger();
@@ -234,16 +276,18 @@ export function sheet(config) {
 
             this.$nextTick(function () {
                 var panel = self.$refs.panel;
-                if (!panel) return;
+                if (!panel || !self.open) return;
 
-                // The `initial` state must be laid out before `open` for the
-                // transform transition to run; reading a layout property forces
-                // that, without waiting on animation frames.
+                // A sheet open on page load does not take focus, as upstream's
+                // first render does not.
+                if (!onMount) {
+                    (initialFocusTarget(panel) || panel).focus({ preventScroll: true });
+                }
+
+                // Lay the panel out at its closed position first, so the
+                // slide-in transition runs.
                 void panel.offsetHeight;
-                if (self.open) self.status = 'open';
-
-                var first = tabbables(panel)[0];
-                (first || panel).focus({ preventScroll: true });
+                self.status = 'open';
             });
         },
 
@@ -255,35 +299,25 @@ export function sheet(config) {
             this._syncTrigger();
             this._unlockScroll();
 
+            if (this.content.returnFocus !== false) this._restoreFocus();
+
             this._timer = setTimeout(function () {
                 if (!self.open) {
                     self.active = false;
-                    self.status = 'unmounted';
+                    self.status = 'closed';
                 }
             }, CLOSE_DURATION);
+        },
 
-            var returnTo = this._previouslyFocused;
-            var outsidePress = this._outsidePressTarget !== null;
-            this._outsidePressTarget = null;
-            if (this.content.returnFocus === false || !returnTo || !returnTo.focus) return;
+        /** Only while focus is still in the sheet (or lost), so closing a docked sheet doesn't pull focus back from the page. */
+        _restoreFocus: function () {
+            var panel = this.$refs.panel;
+            var active = document.activeElement;
 
-            if (outsidePress) {
-                // Closed by a press outside: the press's own mousedown moves
-                // focus after this runs (to <body> for the backdrop), so return
-                // focus once it has — unless the press gave focus to something
-                // else on the page (a button, a `<label for>`'s input), which
-                // keeps it, as Floating UI's focus manager does.
-                var panel = this.$refs.panel;
-                setTimeout(function () {
-                    var current = document.activeElement;
-                    if (self.open) return;
-                    if (current && current !== document.body && !(panel && panel.contains(current))) return;
-                    returnTo.focus({ preventScroll: true });
-                }, 0);
-                return;
-            }
+            if (active && active !== document.body && !(panel && panel.contains(active))) return;
 
-            returnTo.focus({ preventScroll: true });
+            var target = this._previouslyFocused || this._triggerElement();
+            if (target && target.focus) target.focus({ preventScroll: true });
         },
 
         _lockScroll: function () {
@@ -299,23 +333,29 @@ export function sheet(config) {
             document.body.style.overflow = this._previousOverflow;
         },
 
-        _outsidePress: function (event) {
+        /** A click on the backdrop itself. */
+        onOverlayClick: function (event) {
+            if (event.target === event.currentTarget && cfg.closeOnBackdropClick !== false) this.close();
+        },
+
+        /** Without a backdrop the page receives the clicks, so they arrive here as outside the sheet. */
+        _outsideClick: function (event) {
             if (!this.open || cfg.closeOnBackdropClick === false) return;
 
             var panel = this.$refs.panel;
+            var overlay = panel ? panel.parentElement : null;
             var trigger = this.$refs.trigger;
             var target = event.target;
 
-            if (panel && panel.contains(target)) return;
+            if (!(target instanceof Node)) return;
+            if (overlay && overlay.contains(target)) return;
             if (trigger && trigger.contains(target)) return;
-            // The visually hidden dismiss buttons sit beside the panel.
-            if (target.closest && target.closest('[data-tedi-sheet-dismiss]')) return;
+            if (target instanceof Element && target.closest(OTHER_OVERLAY_SELECTOR)) return;
 
-            this._outsidePressTarget = target;
-            this.hide();
+            this.close();
         },
 
-        /** Tab cycling inside the panel — FloatingFocusManager's `modal`. */
+        /** Tab cycling inside the panel — the CDK focus trap. */
         onPanelKeydown: function (event) {
             if (event.key !== 'Tab' || !this.open || this.content.trapFocus === false) return;
 
@@ -340,7 +380,7 @@ export function sheet(config) {
             }
         },
 
-        // -- snap points and drag (sheet-content.tsx) -------------------------
+        // -- snap points and drag ---------------------------------------------
 
         _snaps: function () {
             var points = this.content.snapPoints;
@@ -490,6 +530,11 @@ export function sheet(config) {
                         }
                     });
                     this.snapIndex = nearest;
+                    // Upstream's `snapPointChange` output.
+                    var panel = this.$refs.panel;
+                    if (panel) {
+                        panel.dispatchEvent(new CustomEvent('tedi-sheet:snap-point-change', { detail: { snapPoint: snaps[nearest] }, bubbles: true }));
+                    }
                 }
             } else if (this.collapsed && delta < -DRAG_EXPAND_THRESHOLD) {
                 this.collapsed = false;

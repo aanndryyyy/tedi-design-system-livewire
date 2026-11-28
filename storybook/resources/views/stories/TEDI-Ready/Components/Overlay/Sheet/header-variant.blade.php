@@ -15,10 +15,10 @@
             <tedi:sheet-content>
             <tedi:sheet-header close-button title="Seaded" variant="default" />
             <tedi:sheet-body>
-                <tedi:vertical-spacing :size="0.5">
+                <tedi:checkbox-group direction="vertical">
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-variant-default-lengths" name="sheet-variant-default-lengths" value="lengths" checked /> Näita pikkusi</tedi:form.label>
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-variant-default-angles" name="sheet-variant-default-angles" value="angles" /> Näita nurki</tedi:form.label>
-                </tedi:vertical-spacing>
+                </tedi:checkbox-group>
             </tedi:sheet-body>
         </tedi:sheet-content>
             </tedi:sheet>
@@ -32,10 +32,10 @@
             <tedi:sheet-content>
             <tedi:sheet-header close-button title="Seaded" variant="brand" />
             <tedi:sheet-body>
-                <tedi:vertical-spacing :size="0.5">
+                <tedi:checkbox-group direction="vertical">
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-variant-brand-lengths" name="sheet-variant-brand-lengths" value="lengths" checked /> Näita pikkusi</tedi:form.label>
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-variant-brand-angles" name="sheet-variant-brand-angles" value="angles" /> Näita nurki</tedi:form.label>
-                </tedi:vertical-spacing>
+                </tedi:checkbox-group>
             </tedi:sheet-body>
         </tedi:sheet-content>
             </tedi:sheet>

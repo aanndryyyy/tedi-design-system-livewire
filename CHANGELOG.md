@@ -5,11 +5,12 @@
 ### Angular 10.0.0 / React 21.0.0 sync
 
 Syncs Angular 10.0.0-rc.27 → 10.0.0, React 21.0.0-rc.24 → 21.0.0 and core
-6.13.0 → 6.14.0. **Breaking:** `sheet-header`'s defaults, `file-upload`'s size
-format and the community dropzone's label key; the README's "Upgrading"
-section covers all three. Not ported yet: Angular's new `inline-edit` and
-TEDI-Ready `file-dropzone`, and moving `sheet` / `table-card` from their React
-source to Angular's new versions (README → "Not ported").
+6.13.0 → 6.14.0. **Breaking:** the sheet's move from React to Angular's
+new sheet (class names and behaviour), `file-upload`'s size format and the
+community dropzone's label key; the README's "Upgrading" section covers them.
+Not ported yet: Angular's new `inline-edit` and TEDI-Ready `file-dropzone`,
+and moving `table-card` from its React source to Angular's new version
+(README → "Not ported").
 
 Dependencies
 
@@ -29,13 +30,43 @@ Dependencies
 
 `sheet`
 
-- **BREAKING** `tedi:sheet-header` defaults to `variant="default"` without a
-  close button (React #1188).
+- **BREAKING** The sheet is now a port of Angular 10.0.0's own
+  `overlay/sheet` instead of React's (CONVENTIONS.md §13), with Angular's
+  vendored `sheet.component.scss` in place of `sheet.module.scss`. The parts
+  emit Angular's classes: `tedi-sheet-header*`, `tedi-sheet-body*` and
+  `tedi-sheet-footer*` replace `tedi-sheet__header*`, `tedi-sheet__title`,
+  `tedi-sheet__collapse-toggle`, `tedi-sheet__body*` and
+  `tedi-sheet__footer*`; the radius is a `tedi-sheet__panel--radius-*`
+  class, not an inline `--tedi-sheet-radius`; the closed overlay is `hidden`
+  instead of `tedi-sheet__overlay--hidden`; the root carries `tedi-sheet`
+  (`display: contents`). `data-status` reads `closed`, not `unmounted`.
+- **BREAKING** Behaviour follows Angular: `collapsed` is kept across closing
+  and reopening; a sheet open on page load does not take focus; on open
+  `cdkFocusInitial` is honoured; on close focus returns only while it is
+  still in the sheet (falling back to the trigger); outside dismissal runs
+  on `click` rather than `pointerdown` and ignores clicks in a modal or
+  another sheet; Escape with a modifier key no longer closes. The visually
+  hidden dismiss buttons sit inside the panel (`tedi-sheet__dismiss`,
+  labelled with `tedi.close`).
+- **BREAKING** `tedi:sheet-header`'s brand close button is the
+  `tedi:closing-button`, recoloured by the stylesheet, instead of a
+  `neutral-inverted` `tedi:button`. It defaults to `variant="default"`
+  without a close button (Angular, and React #1188).
+- New: `tedi:sheet-close` (Angular's `tediSheetClose`), which marks its
+  child instead of wrapping it, so the footer's direct-child rules reach it;
+  the footer's `tedi-sheet-footer-end` attribute; the header's `content`
+  slot; `panel-class` and `keep-mounted` (accepted; the content is always
+  mounted) on `tedi:sheet-content`; a `tedi-sheet:snap-point-change` event
+  (Angular's `snapPointChange`); `close()` in the Alpine scope.
+- Deprecated: `tedi:sheet-closer` (now an alias of `tedi:sheet-close`), the
+  footer's `end` slot (use `tedi-sheet-footer-end`) and the header's default
+  slot as custom content (use the `content` slot).
 - The backdrop is hidden while the sheet is collapsed; the docked stories drop
   `:show-overlay="false"`.
-- Re-vendored `sheet.module.scss`: body/footer padding tokens, drag-indicator
-  size tokens, a white handle on the brand header, no gap in the header
-  actions.
+- `card-stepper` and `dock-panel` render the Angular sheet parts.
+- Stories follow Angular's: the Default story's controls, Header type's new
+  Custom header example, Content navigation's live selection count,
+  `checkbox-group` lists, and footers with `tedi-sheet-footer-end`.
 
 `file-upload`
 

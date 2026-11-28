@@ -627,7 +627,7 @@ export function dockPanelSheet(config) {
             clearTimeout(this._timer);
             this.resetDrag();
             this.active = false;
-            this.status = 'unmounted';
+            this.status = 'closed';
         },
 
         _focusFirst() {

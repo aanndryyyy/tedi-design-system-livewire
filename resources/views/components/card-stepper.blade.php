@@ -38,8 +38,9 @@
     bottom-sheet variant of its React `Modal` that it describes as temporary
     until its users "migrate to the public compound `Sheet`". This package's
     modal is Angular's, which has no bottom-sheet layout, so the list is
-    rendered in `tedi:sheet` — the public compound sheet — with a default
-    header carrying the title and close button. `sheet-modal.module.scss` is
+    rendered in `tedi:sheet` — the public compound sheet, ported from
+    Angular's own sheet since Angular 10.0.0 — with a default header carrying
+    the title and close button. `sheet-modal.module.scss` is
     therefore not vendored. The list itself is `tedi:vertical-stepper`.
     Within it a step with sub-steps keeps its title as the expand toggle (the
     Angular item has one control there, not two), so on such a step picking

@@ -1,15 +1,8 @@
 {{--
-    TEDI Sheet Closer.
-    Port of react/src/tedi/components/overlays/sheet/components/sheet-closer/sheet-closer.tsx
-    (CONVENTIONS.md §13).
+    TEDI Sheet Closer — DEPRECATED alias of `tedi:sheet-close`.
 
-    Upstream clones its child and wraps its `onClick` so the child's own
-    handler runs first and the sheet then closes. Blade cannot clone a slot
-    (CONVENTIONS.md §13.5), so this is a wrapper `<span>` whose click handler
-    closes the sheet — the child's own handlers (`wire:click`, `x-on:click`)
-    still run first, because the click reaches them before it bubbles here.
-    It carries `data-tedi-contents` (`display: contents`) so the child is the
-    box that lays out — a full-width footer stretches the button, not the
-    wrapper, exactly as with upstream's clone.
+    The React name (`Sheet.Closer`) from before Angular 10.0.0 shipped the
+    sheet; Angular's is `tediSheetClose`. Renders exactly what
+    `tedi:sheet-close` renders. Will be removed in a future major version.
 --}}
-<span {{ $attributes }} data-tedi-contents x-on:click="hide()">{{ $slot }}</span>
+<tedi:sheet-close {{ $attributes }}>{{ $slot }}</tedi:sheet-close>

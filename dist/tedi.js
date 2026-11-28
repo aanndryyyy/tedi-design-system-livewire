@@ -373,7 +373,7 @@
   var DRAG_EXPAND_THRESHOLD = 40;
   var DRAG_START_THRESHOLD_TOUCH = 10;
   var DRAG_START_THRESHOLD_MOUSE = 2;
-  var DRAG_ZONE_SELECTOR = ".tedi-sheet__handle-zone, .tedi-sheet__header";
+  var DRAG_ZONE_SELECTOR = ".tedi-sheet__handle-zone, .tedi-sheet-header";
   var NO_DRAG_SELECTOR = [
     "a[href]",
     "button",
@@ -398,6 +398,7 @@
     '[tabindex]:not([tabindex="-1"])'
   ].join(", ");
   var CLOSE_DURATION = 300;
+  var OTHER_OVERLAY_SELECTOR = ".tedi-modal, .tedi-sheet__overlay";
   function closestInside(target, selector, panel) {
     var match = target.closest(selector);
     return match !== null && match !== panel && panel.contains(match);
@@ -410,14 +411,25 @@
       return style.display !== "none" && style.visibility !== "hidden";
     });
   }
+  function hasModifierKey(event) {
+    return event.altKey || event.shiftKey || event.ctrlKey || event.metaKey;
+  }
+  function initialFocusTarget(panel) {
+    var marked = panel.querySelector("[cdkFocusInitial], [cdkfocusinitial]");
+    if (marked) {
+      if (marked.matches(TABBABLE_SELECTOR) && !marked.closest("[hidden], [inert]")) return marked;
+      var inside = tabbables(marked)[0];
+      if (inside) return inside;
+    }
+    return tabbables(panel)[0] || null;
+  }
   function sheet(config) {
     var cfg = config || {};
-    var initiallyCollapsed = !!cfg.collapsed;
     return {
       open: !!cfg.open,
-      collapsed: initiallyCollapsed,
-      // useTransitionStatus: 'unmounted' | 'initial' | 'open' | 'close'.
-      status: cfg.open ? "open" : "unmounted",
+      collapsed: !!cfg.collapsed,
+      // 'closed' | 'initial' | 'open' | 'close'.
+      status: cfg.open ? "open" : "closed",
       active: !!cfg.open,
       content: {},
       snapIndex: null,
@@ -426,14 +438,14 @@
       // From the press, not the drag threshold: the panel holds the pointer
       // from then on, so its cursor (`--grabbing`) is the one shown.
       grabbing: false,
-      _onPointerDownOutside: null,
+      _onClickOutside: null,
+      _onCloseClick: null,
       _onKeydown: null,
       _onBlur: null,
       _drag: null,
       _previouslyFocused: null,
       _previousOverflow: "",
       _scrollLocked: false,
-      _outsidePressTarget: null,
       _timer: null,
       _offMorph: null,
       /** The collapse toggle's open state — the inverse of `collapsed`. */
@@ -445,6 +457,7 @@
       },
       init: function() {
         var self = this;
+        var root = this.$el;
         this.$watch("open", function(value) {
           if (value) {
             self._onOpen();
@@ -455,16 +468,28 @@
         this.$watch("collapsed", function() {
           self.resetDrag();
         });
-        this._onPointerDownOutside = function(event) {
-          self._outsidePress(event);
+        this._onClickOutside = function(event) {
+          self._outsideClick(event);
+        };
+        this._onCloseClick = function(event) {
+          if (event.__tediSheetClose) return;
+          var target = event.target;
+          var marked = target && target.closest ? target.closest("[data-tedi-sheet-close]") : null;
+          if (!marked || !root.contains(marked)) return;
+          event.__tediSheetClose = true;
+          self.close();
         };
         this._onKeydown = function(event) {
-          if (event.key === "Escape" && self.open && cfg.closeOnEscape !== false) self.hide();
+          if (event.key === "Escape" && !hasModifierKey(event) && self.open && cfg.closeOnEscape !== false) {
+            event.preventDefault();
+            self.close();
+          }
         };
         this._onBlur = function() {
           self.resetDrag();
         };
-        document.addEventListener("pointerdown", this._onPointerDownOutside, true);
+        document.addEventListener("click", this._onClickOutside, true);
+        root.addEventListener("click", this._onCloseClick);
         document.addEventListener("keydown", this._onKeydown);
         window.addEventListener("blur", this._onBlur);
         this.$nextTick(function() {
@@ -484,9 +509,12 @@
       destroy: function() {
         if (this._offMorph) this._offMorph();
         this._offMorph = null;
-        document.removeEventListener("pointerdown", this._onPointerDownOutside, true);
+        clearTimeout(this._timer);
+        document.removeEventListener("click", this._onClickOutside, true);
+        this.$el.removeEventListener("click", this._onCloseClick);
         document.removeEventListener("keydown", this._onKeydown);
         window.removeEventListener("blur", this._onBlur);
+        this.resetDrag();
         this._unlockScroll();
       },
       /** Called by `tedi:sheet-content` with its own options. */
@@ -496,14 +524,19 @@
           this.snapIndex = this.content.defaultSnapPoint;
         }
       },
+      /** Upstream's `close()`. */
+      close: function() {
+        this.hide();
+      },
+      /** Upstream's `toggle()`. */
+      toggle: function() {
+        this.open = !this.open;
+      },
       show: function() {
         this.open = true;
       },
       hide: function() {
         this.open = false;
-      },
-      toggle: function() {
-        this.open = !this.open;
       },
       // -- trigger ----------------------------------------------------------
       _triggerElement: function() {
@@ -525,24 +558,25 @@
       },
       // -- open / close -----------------------------------------------------
       _onOpen: function() {
-        this.collapsed = initiallyCollapsed;
         this._activate(false);
       },
       _activate: function(onMount) {
         var self = this;
         clearTimeout(this._timer);
-        this._previouslyFocused = document.activeElement;
+        var active2 = document.activeElement;
+        this._previouslyFocused = active2 instanceof HTMLElement && active2 !== document.body ? active2 : null;
         this.active = true;
         if (!onMount) this.status = "initial";
         this._syncTrigger();
         if (this.content.lockScroll !== false) this._lockScroll();
         this.$nextTick(function() {
           var panel = self.$refs.panel;
-          if (!panel) return;
+          if (!panel || !self.open) return;
+          if (!onMount) {
+            (initialFocusTarget(panel) || panel).focus({ preventScroll: true });
+          }
           void panel.offsetHeight;
-          if (self.open) self.status = "open";
-          var first = tabbables(panel)[0];
-          (first || panel).focus({ preventScroll: true });
+          self.status = "open";
         });
       },
       _onClose: function() {
@@ -551,27 +585,21 @@
         this.status = "close";
         this._syncTrigger();
         this._unlockScroll();
+        if (this.content.returnFocus !== false) this._restoreFocus();
         this._timer = setTimeout(function() {
           if (!self.open) {
             self.active = false;
-            self.status = "unmounted";
+            self.status = "closed";
           }
         }, CLOSE_DURATION);
-        var returnTo = this._previouslyFocused;
-        var outsidePress = this._outsidePressTarget !== null;
-        this._outsidePressTarget = null;
-        if (this.content.returnFocus === false || !returnTo || !returnTo.focus) return;
-        if (outsidePress) {
-          var panel = this.$refs.panel;
-          setTimeout(function() {
-            var current2 = document.activeElement;
-            if (self.open) return;
-            if (current2 && current2 !== document.body && !(panel && panel.contains(current2))) return;
-            returnTo.focus({ preventScroll: true });
-          }, 0);
-          return;
-        }
-        returnTo.focus({ preventScroll: true });
+      },
+      /** Only while focus is still in the sheet (or lost), so closing a docked sheet doesn't pull focus back from the page. */
+      _restoreFocus: function() {
+        var panel = this.$refs.panel;
+        var active2 = document.activeElement;
+        if (active2 && active2 !== document.body && !(panel && panel.contains(active2))) return;
+        var target = this._previouslyFocused || this._triggerElement();
+        if (target && target.focus) target.focus({ preventScroll: true });
       },
       _lockScroll: function() {
         if (this._scrollLocked) return;
@@ -584,18 +612,24 @@
         this._scrollLocked = false;
         document.body.style.overflow = this._previousOverflow;
       },
-      _outsidePress: function(event) {
+      /** A click on the backdrop itself. */
+      onOverlayClick: function(event) {
+        if (event.target === event.currentTarget && cfg.closeOnBackdropClick !== false) this.close();
+      },
+      /** Without a backdrop the page receives the clicks, so they arrive here as outside the sheet. */
+      _outsideClick: function(event) {
         if (!this.open || cfg.closeOnBackdropClick === false) return;
         var panel = this.$refs.panel;
+        var overlay2 = panel ? panel.parentElement : null;
         var trigger = this.$refs.trigger;
         var target = event.target;
-        if (panel && panel.contains(target)) return;
+        if (!(target instanceof Node)) return;
+        if (overlay2 && overlay2.contains(target)) return;
         if (trigger && trigger.contains(target)) return;
-        if (target.closest && target.closest("[data-tedi-sheet-dismiss]")) return;
-        this._outsidePressTarget = target;
-        this.hide();
+        if (target instanceof Element && target.closest(OTHER_OVERLAY_SELECTOR)) return;
+        this.close();
       },
-      /** Tab cycling inside the panel — FloatingFocusManager's `modal`. */
+      /** Tab cycling inside the panel — the CDK focus trap. */
       onPanelKeydown: function(event) {
         if (event.key !== "Tab" || !this.open || this.content.trapFocus === false) return;
         var panel = this.$refs.panel;
@@ -615,7 +649,7 @@
           first.focus();
         }
       },
-      // -- snap points and drag (sheet-content.tsx) -------------------------
+      // -- snap points and drag ---------------------------------------------
       _snaps: function() {
         var points = this.content.snapPoints;
         return points ? points.slice().sort(function(a, b) {
@@ -743,6 +777,10 @@
               }
             });
             this.snapIndex = nearest;
+            var panel = this.$refs.panel;
+            if (panel) {
+              panel.dispatchEvent(new CustomEvent("tedi-sheet:snap-point-change", { detail: { snapPoint: snaps[nearest] }, bubbles: true }));
+            }
           }
         } else if (this.collapsed && delta < -DRAG_EXPAND_THRESHOLD) {
           this.collapsed = false;
@@ -1214,7 +1252,7 @@
         clearTimeout(this._timer);
         this.resetDrag();
         this.active = false;
-        this.status = "unmounted";
+        this.status = "closed";
       },
       _focusFirst() {
         this.$nextTick(() => {
@@ -3745,12 +3783,12 @@
       return id;
     }
   };
-  var hasModifierKey = (event) => event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+  var hasModifierKey2 = (event) => event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
   var opensInCurrentTab = (link) => (link.getAttribute("target") || "_self").toLowerCase() === "_self";
   function skipLinks() {
     return {
       handleClick(event) {
-        if (event.defaultPrevented || hasModifierKey(event)) return;
+        if (event.defaultPrevented || hasModifierKey2(event)) return;
         const link = event.target.closest("a[href^='#']");
         const href = link ? link.getAttribute("href") : null;
         if (!link || !href || !opensInCurrentTab(link)) return;

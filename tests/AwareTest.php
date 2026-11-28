@@ -705,7 +705,7 @@ class AwareTest extends TestCase
 
     // -- top-nav -> top-nav-item @aware(['submenuFit', 'panelId']) ----------
     //    top-nav -> top-nav-submenu @aware(['panelId', 'maxWidth'])
-    //    (CONVENTIONS.md §13 — the React-sourced components.)
+    //    (angular/tedi/components/overlay/sheet.)
 
     public function test_top_nav_submenu_fit_and_panel_id_reach_the_item(): void
     {
@@ -977,7 +977,7 @@ class AwareTest extends TestCase
 
     // -- sheet -> sheet-content @aware(['open', 'collapsed', 'role']) --------
     //    sheet -> sheet-header / sheet-body / sheet-footer @aware(['collapsed'])
-    //    (CONVENTIONS.md §13 — the React-sourced components.)
+    //    (angular/tedi/components/overlay/sheet.)
 
     public function test_sheet_state_reaches_its_parts(): void
     {
@@ -989,8 +989,8 @@ class AwareTest extends TestCase
 
         $this->assertStringContainsString('role="alertdialog"', $html);
         $this->assertStringContainsString('data-status="open"', $html);
-        $this->assertMatchesRegularExpression('/<div\s+hidden\s+class="tedi-sheet__body"/', $html);
-        $this->assertMatchesRegularExpression('/<div\s+hidden\s+class="tedi-sheet__footer/', $html);
+        $this->assertMatchesRegularExpression('/<div\s+hidden\s+class="tedi-sheet-body"/', $html);
+        $this->assertMatchesRegularExpression('/<div\s+hidden\s+class="tedi-sheet-footer/', $html);
         // The collapse toggle renders closed (collapsed = not expanded).
         $this->assertStringContainsString('aria-expanded="false"', $html);
     }

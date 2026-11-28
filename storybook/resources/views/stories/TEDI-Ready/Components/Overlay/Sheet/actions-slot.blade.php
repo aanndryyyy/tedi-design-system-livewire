@@ -15,15 +15,15 @@
             <tedi:sheet-content>
             <tedi:sheet-header close-button title="Seaded" variant="default" />
             <tedi:sheet-body>
-                <tedi:vertical-spacing :size="0.5">
+                <tedi:checkbox-group direction="vertical">
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-actions-footer-lengths" name="sheet-actions-footer-lengths" value="lengths" checked /> Näita pikkusi</tedi:form.label>
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-actions-footer-angles" name="sheet-actions-footer-angles" value="angles" /> Näita nurki</tedi:form.label>
-                </tedi:vertical-spacing>
+                </tedi:checkbox-group>
             </tedi:sheet-body>
             <tedi:sheet-footer full-width>
-                <tedi:sheet-closer><tedi:button variant="secondary">Tühista</tedi:button></tedi:sheet-closer>
+                <tedi:sheet-close><tedi:button variant="secondary">Tühista</tedi:button></tedi:sheet-close>
                 <tedi:button>Rakenda</tedi:button>
-                <x-slot:end><tedi:button variant="secondary" icon-start="more_vert" icon-only aria-label="Rohkem valikuid" title="Rohkem valikuid" /></x-slot:end>
+                <tedi:button variant="secondary" icon-start="more_vert" icon-only aria-label="Rohkem valikuid" title="Rohkem valikuid" tedi-sheet-footer-end />
             </tedi:sheet-footer>
         </tedi:sheet-content>
             </tedi:sheet>

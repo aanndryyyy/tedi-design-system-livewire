@@ -504,7 +504,7 @@ under `resources/js/src/`, exporting a factory of the same name:
 | `src/table-of-contents.js` | `tableOfContents`, `tableOfContentsCollapsible` | Controlled `activeId`, active-trail `isOpen`, `scrollActiveIntoView`; the collapsible's sheet and hide-on-scroll |
 | `src/scroll-visibility.js` | `scrollVisibility` | Scroll-threshold visibility for `scroll-visibility`; owns a `scroll` listener, so it is a module rather than inline |
 | `src/hash-trigger.js` | `hashTrigger` | `hashchange` + `scrollIntoView` for `hash-trigger` |
-| `src/sheet.js` | `sheet` | The React bottom sheet: open/close, focus, drag and snap points |
+| `src/sheet.js` | `sheet` | The bottom sheet (Angular `overlay/sheet`): open/close, focus, drag and snap points |
 | `src/process-timeline.js` | `processTimeline` | The community process timeline's overflow fallback: a horizontal timeline whose stages don't fit turns vertical, measured in the horizontal layout as upstream does. Writes the layout classes and separator axis onto the server markup and re-applies them after a Livewire morph |
 | `src/rating.js` | `rating` | The rating's hover preview and the live `--selected` / `--hover` classes, star glyph variant and star caption. Reads the checked radio; never writes the value (the radios are native, so `wire:model` / `x-model` own it) |
 | `src/toast-container.js` | `toastContainer`, `TediToast` | Upstream's `ToastService` + `toast-container.component.ts`. Clones a `tedi:toast` `<template>` prototype per toast, keeps the position groups, and runs the timer, pause on hover/focus, exit and close as upstream. Announces through `announcer.js`. The window `tedi-toast` listener and `window.TediToast` are registered once at module load and route to the most recent container, so several containers on a page never duplicate a toast. Slotted server toasts are adopted on init; the root is `wire:ignore`d |
@@ -858,7 +858,8 @@ properties they reference. **Before porting, grep core for every `var(--…)` th
 stylesheet uses.** `sheet.module.scss` wants the `--sheet-*` tokens
 (`--sheet-border`, `--sheet-header-background-brand`, …). Core 6.5 does not
 define them and core 6.12 does, so the sheet became portable only with the
-6.12 bump. A component whose tokens are missing does not port — and it fails
+6.12 bump. (Angular 10.0.0 has since shipped its own sheet, which is now the
+source.) A component whose tokens are missing does not port — and it fails
 silently, as an unstyled element rather than a build error.
 
 React's `community/` stylesheets can fail it: some depend on tokens

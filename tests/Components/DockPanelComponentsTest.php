@@ -196,13 +196,14 @@ class DockPanelComponentsTest extends TestCase
         $this->assertStringContainsString('<div class="tedi-dock-panel__sheet-spacer" style="display: none" data-tedi-dock-panel-spacer="dp"></div>', $html);
 
         // Sheet.Content: no overlay, no focus trap, closed until the client presents it.
-        $this->assertSame(['tedi-sheet__overlay', 'tedi-sheet__overlay--no-overlay', 'tedi-sheet__overlay--hidden'], $this->classesOf($html, 'tedi-sheet__overlay'));
+        $this->assertSame(['tedi-sheet__overlay', 'tedi-sheet__overlay--no-overlay'], $this->classesOf($html, 'tedi-sheet__overlay'));
+        $this->assertMatchesRegularExpression('/class="tedi-sheet__overlay tedi-sheet__overlay--no-overlay"\s+hidden\s/', $html);
         $this->assertSame(['tedi-sheet__panel', 'tedi-sheet__panel--draggable', 'mine'], $this->classesOf($html, 'tedi-sheet__panel'));
         $this->assertStringContainsString('aria-modal="false"', $html);
-        $this->assertStringNotContainsString('data-tedi-sheet-dismiss', $html);
+        $this->assertStringNotContainsString('tedi-sheet__dismiss', $html);
 
         // Sheet.Header variant default, no built-in close; DockPanel's own controls.
-        $this->assertSame(['tedi-sheet__header', 'tedi-sheet__header--default'], $this->classesOf($html, 'tedi-sheet__header'));
+        $this->assertSame(['tedi-sheet-header', 'tedi-sheet-header--default'], $this->classesOf($html, 'tedi-sheet-header'));
         $this->assertSame(['tedi-dock-panel__sheet-actions'], $this->classesOf($html, 'tedi-dock-panel__sheet-actions'));
         $toggle = $this->tag($html, 'data-tedi-dock-panel-toggle="sheet"');
         $this->assertHasClass('tedi-dock-panel__sheet-toggle', $toggle);
@@ -210,9 +211,9 @@ class DockPanelComponentsTest extends TestCase
         $this->assertStringContainsString('aria-controls="dp"', $toggle);
         $this->assertStringContainsString('aria-label="Minimize panel"', $toggle);
 
-        $this->assertSame(['tedi-sheet__body', 'tedi-dock-panel__sheet-body'], $this->classesOf($html, 'tedi-dock-panel__sheet-body'));
+        $this->assertSame(['tedi-sheet-body', 'tedi-dock-panel__sheet-body'], $this->classesOf($html, 'tedi-dock-panel__sheet-body'));
         $this->assertSame(['tedi-dock-panel__description', 'tedi-dock-panel__sheet-description'], $this->classesOf($html, 'tedi-dock-panel__sheet-description'));
-        $this->assertHasClass('tedi-sheet__footer--full-width', $html, on: 'tedi-sheet__footer');
+        $this->assertHasClass('tedi-sheet-footer--full-width', $html, on: 'tedi-sheet-footer');
 
         // The id stays on the docked panel on the server; the sheet content host is empty.
         $this->assertSame(1, substr_count($html, 'id="dp"'));

@@ -30,7 +30,7 @@
  *   src/table-of-contents.js  tediTableOfContents, tediTableOfContentsCollapsible
  *   src/scroll-visibility.js  tediScrollVisibility — hide/reveal past a scroll threshold
  *   src/hash-trigger.js       tediHashTrigger — scroll to the element the URL hash names
- *   src/sheet.js              tediSheet — the React bottom sheet: open/close, focus, drag and snap points
+ *   src/sheet.js              tediSheet — the bottom sheet: open/close, focus, drag and snap points
  *   src/process-timeline.js   tediProcessTimeline — horizontal process timeline falls back to vertical when it overflows
  *   src/rating.js             tediRating — the rating's hover preview and live selected/caption state
  *   src/date-field.js         tediDateField — resolves a breakpoint-name date-field `modal` (popover vs modal)
