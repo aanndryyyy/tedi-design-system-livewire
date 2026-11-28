@@ -24,7 +24,7 @@ Dependencies
 - `tedi:inline-edit` (Angular 10.0.0, with React 21.0.0's draft revert): a
   value shown as text with an edit icon that opens its `control` slot in
   place. Enter or focus leaving commits, Escape cancels and restores the
-  editor's values on entry (`revert-on-cancel`). With `wire:model.blur` on the
+  editor's values on entry (`revert-on-cancel`). With `wire:model.live.blur` on the
   control, commit syncs the value. `tedi-inline-edit:edit-start` /
   `:edit-commit` / `:edit-cancel` events, a `value` slot for a custom read
   view, `read-only`, `disabled`, `invalid`, `size`, `edit-icon-position`,

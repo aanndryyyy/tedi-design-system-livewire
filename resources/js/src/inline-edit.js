@@ -29,7 +29,7 @@
  *   semantics) the controls get their values on entry back, with `input` and
  *   `change` fired for each one that changed, so `wire:model` / `x-model`
  *   follow. Then the focused control is blurred (which flushes
- *   `wire:model.blur`), the editor hides, `tedi-inline-edit:edit-commit` or
+ *   `wire:model.live.blur`), the editor hides, `tedi-inline-edit:edit-commit` or
  *   `tedi-inline-edit:edit-cancel` fires on the root, and the trigger takes
  *   focus once it is shown, for a keyboard exit.
  * - `syncDisplay` (port addition): on commit, the first control's value (a
@@ -118,13 +118,13 @@ export function inlineEdit(config = {}) {
         editing: !!config.editing,
 
         _root: null,
-        _entered: false,
         _leaving: false,
         _swapping: false,
         _owned: null,
         _snapshot: null,
         _offFocusOut: null,
         _offMorph: null,
+        _morphQueued: false,
 
         init() {
             this._root = this.$el;
@@ -140,8 +140,12 @@ export function inlineEdit(config = {}) {
             const livewire = window.Livewire;
             if (livewire && typeof livewire.hook === 'function') {
                 const off = livewire.hook('morph.updated', ({ el }) => {
-                    if (el && (el === this._root || this._root.contains(el))) {
-                        this.$nextTick(() => this._afterMorph());
+                    if (!this._morphQueued && el && (el === this._root || this._root.contains(el))) {
+                        this._morphQueued = true;
+                        this.$nextTick(() => {
+                            this._morphQueued = false;
+                            this._afterMorph();
+                        });
                     }
                 });
                 this._offMorph = typeof off === 'function' ? off : null;
@@ -200,7 +204,6 @@ export function inlineEdit(config = {}) {
         },
 
         _enter(focusControl) {
-            this._entered = true;
             this._swapping = true;
             this._snapshot = this._controls().map((el) => [el, readValue(el)]);
             this._listenFocusOut();
@@ -315,7 +318,6 @@ export function inlineEdit(config = {}) {
         },
 
         _clear() {
-            this._entered = false;
             this._snapshot = null;
             this._unlistenFocusOut();
             this._owned.clear();

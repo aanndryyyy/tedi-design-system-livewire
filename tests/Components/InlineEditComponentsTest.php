@@ -139,10 +139,10 @@ class InlineEditComponentsTest extends TestCase
 
     public function test_editor_is_rendered_hidden_and_holds_the_control(): void
     {
-        $html = $this->render('', '<x-slot:control><tedi:text-field wire:model.blur="name" aria-label="Nimi" /></x-slot:control>');
+        $html = $this->render('', '<x-slot:control><tedi:text-field wire:model.live.blur="name" aria-label="Nimi" /></x-slot:control>');
 
         $this->assertMatchesRegularExpression('/class="tedi-inline-edit__editor"\s+x-show="editing"\s+style="display: none"/', $html);
-        $this->assertStringContainsString('wire:model.blur="name"', $html);
+        $this->assertStringContainsString('wire:model.live.blur="name"', $html);
         $this->assertMatchesRegularExpression('/x-show="! editing"\s+x-on:click/', $html);
     }
 
@@ -285,13 +285,13 @@ class InlineEditComponentsTest extends TestCase
         $html = Blade::render(<<<'BLADE'
             <tedi:inline-edit label="Nimi" :display-value="$name" placeholder="Sisesta nimi" :invalid="$errors->has('name')">
                 <x-slot:control>
-                    <tedi:text-field wire:model.blur="name" :value="$name" aria-label="Nimi" />
+                    <tedi:text-field wire:model.live.blur="name" :value="$name" aria-label="Nimi" />
                 </x-slot:control>
                 @error('name') <tedi:feedback-text :text="$message" type="error" /> @enderror
             </tedi:inline-edit>
             BLADE, ['name' => 'Mari', 'errors' => $errors]);
 
-        $this->assertMatchesRegularExpression('/<input[^>]*wire:model\.blur="name"/', $html);
+        $this->assertMatchesRegularExpression('/<input[^>]*wire:model\.live\.blur="name"/', $html);
         $this->assertMatchesRegularExpression('/<input[^>]*value="Mari"/', $html);
         $this->assertHasClass('tedi-inline-edit--invalid', $html, on: 'tedi-inline-edit');
         $this->assertStringContainsString('Nimi on kohustuslik', $html);

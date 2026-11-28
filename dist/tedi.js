@@ -4738,13 +4738,13 @@
     return {
       editing: !!config.editing,
       _root: null,
-      _entered: false,
       _leaving: false,
       _swapping: false,
       _owned: null,
       _snapshot: null,
       _offFocusOut: null,
       _offMorph: null,
+      _morphQueued: false,
       init() {
         this._root = this.$el;
         this._owned = /* @__PURE__ */ new Set();
@@ -4757,8 +4757,12 @@
         const livewire = window.Livewire;
         if (livewire && typeof livewire.hook === "function") {
           const off = livewire.hook("morph.updated", ({ el }) => {
-            if (el && (el === this._root || this._root.contains(el))) {
-              this.$nextTick(() => this._afterMorph());
+            if (!this._morphQueued && el && (el === this._root || this._root.contains(el))) {
+              this._morphQueued = true;
+              this.$nextTick(() => {
+                this._morphQueued = false;
+                this._afterMorph();
+              });
             }
           });
           this._offMorph = typeof off === "function" ? off : null;
@@ -4807,7 +4811,6 @@
         return editor ? Array.from(editor.querySelectorAll(VALUE_SELECTOR)) : [];
       },
       _enter(focusControl) {
-        this._entered = true;
         this._swapping = true;
         this._snapshot = this._controls().map((el) => [el, readValue(el)]);
         this._listenFocusOut();
@@ -4899,7 +4902,6 @@
         this._clear();
       },
       _clear() {
-        this._entered = false;
         this._snapshot = null;
         this._unlistenFocusOut();
         this._owned.clear();

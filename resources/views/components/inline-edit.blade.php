@@ -13,7 +13,7 @@
     Slots:
       control   the editor — Angular's `ng-template tediInlineEditControl`.
                 Any TEDI control with its own accessible label and its own
-                binding (`wire:model.blur`, `x-model`). `tedi:text-field` and
+                binding (`wire:model.live.blur`, `x-model`). `tedi:text-field` and
                 `tedi:textarea` read the row's context: small unless they set a
                 size, their own surface, the row's invalid / disabled, no clear
                 button.
@@ -23,11 +23,12 @@
       (default) feedback text (`tedi:feedback-text`), linked to the trigger
                 and, by tediInlineEdit, to the editor's control.
 
-    Saving with Livewire: put `wire:model.blur` (or `.change` / `.live`) on the
+    Saving with Livewire: put `wire:model.live.blur` (or `.live`) on the
     control and bind `display-value` to the same property. Commit blurs the
-    control, which syncs it; the server render then shows the new value.
+    control, which sends the changed value; the server render then shows it.
     Escape restores the control's value on entry first (`revert-on-cancel`),
-    so the blur that follows sends nothing new.
+    so the blur that follows finds nothing dirty and sends nothing. (On
+    Livewire 4 a bare `wire:model.blur` only updates the client.)
 
     Divergences:
 

@@ -102,15 +102,16 @@ reason the `value` attribute is omitted entirely when empty, rather than
 rendered as `value=""`, which would blank a bound field on first paint.
 
 `<tedi:inline-edit>` holds its editor in the `control` slot. Bind the control
-with `wire:model.blur` and give `display-value` the same property: committing
-(Enter, or focus leaving) blurs the control, which syncs it, and the next
-render shows the new value. Escape restores the value the control had on entry
-before that blur, so a cancelled edit sends nothing new.
+with `wire:model.live.blur` and give `display-value` the same property: committing
+(Enter, or focus leaving) blurs the control, which sends the changed value, and
+the next render shows it. Escape restores the value the control had on entry
+before that blur, so a cancelled edit sends nothing. (A bare `wire:model.blur`
+only updates the client on Livewire 4.)
 
 ```blade
 <tedi:inline-edit label="Nimi" :display-value="$name" placeholder="Sisesta nimi" :invalid="$errors->has('name')">
     <x-slot:control>
-        <tedi:text-field wire:model.blur="name" :value="$name" aria-label="Nimi" />
+        <tedi:text-field wire:model.live.blur="name" :value="$name" aria-label="Nimi" />
     </x-slot:control>
     @error('name') <tedi:feedback-text :text="$message" type="error" /> @enderror
 </tedi:inline-edit>
