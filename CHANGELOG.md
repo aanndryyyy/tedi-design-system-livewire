@@ -6,10 +6,10 @@
 
 Syncs Angular 10.0.0-rc.27 → 10.0.0, React 21.0.0-rc.24 → 21.0.0 and core
 6.13.0 → 6.14.0. **Breaking:** `sheet-header`'s defaults, `file-upload`'s size
-format, the community dropzone's label key, and `<tedi:file-dropzone>` now
-being the TEDI-Ready dropzone; the README's "Upgrading" section covers all
-four. Not ported yet: Angular's new `inline-edit`, and moving `sheet` / `table-card` from their React
-source to Angular's new versions (README → "Not ported").
+format, the community dropzone's label key, `<tedi:file-dropzone>` now
+being the TEDI-Ready dropzone, and `sheet` / `table-card` now following
+Angular's own components (class names, slots, behaviour); the README's
+"Upgrading" section covers them all. New: `skip-links` and `inline-edit`.
 
 Dependencies
 
@@ -18,6 +18,20 @@ Dependencies
   token is removed).
 - Storybook app: `laravel/framework` 12.73.0 → 12.74.0, `livewire/livewire`
   4.4.9 → 4.4.10 and transitive patches. Laravel stays on 12: Blast caps it.
+
+`inline-edit` (new)
+
+- `tedi:inline-edit` (Angular 10.0.0, with React 21.0.0's draft revert): a
+  value shown as text with an edit icon that opens its `control` slot in
+  place. Enter or focus leaving commits, Escape cancels and restores the
+  editor's values on entry (`revert-on-cancel`). With `wire:model.live.blur` on the
+  control, commit syncs the value. `tedi-inline-edit:edit-start` /
+  `:edit-commit` / `:edit-cancel` events, a `value` slot for a custom read
+  view, `read-only`, `disabled`, `invalid`, `size`, `edit-icon-position`,
+  `fit-content`, `sync-display`. The editor gets Angular's field context
+  (small, own surface, no clear button), so `tedi:inline-edit` is the second
+  class component. Bundled behaviour: `tediInlineEdit`. Stories: all 13
+  upstream exports.
 
 `skip-links` (new)
 

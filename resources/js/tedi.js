@@ -43,6 +43,7 @@
  *   src/skip-links.js         tediSkipLinks — focus the element a skip link names, closing an open mobile sidenav
  *   src/file-dropzone.js      tediFileDropzone — the TEDI-Ready dropzone's selection pipeline (duplicates, accept / maxSize / validator, rejected files), drag and drop, label naming, announcements and focus after removal
  *   src/file-selection.js     the pure helpers file-upload and file-dropzone share (accept matching, rejection summary, input files)
+ *   src/inline-edit.js        tediInlineEdit — enter, commit and cancel an inline edit: keys, focus-out, revert, focus return
  */
 import { breakpoint } from './src/breakpoint.js';
 import { carousel } from './src/carousel.js';
@@ -70,6 +71,7 @@ import { splitPane } from './src/split-pane.js';
 import { tableOfContents, tableOfContentsCollapsible } from './src/table-of-contents.js';
 import { toastContainer } from './src/toast-container.js';
 import { fileDropzone } from './src/file-dropzone.js';
+import { inlineEdit } from './src/inline-edit.js';
 
 function register(Alpine) {
     Alpine.data('tediBreakpoint', breakpoint);
@@ -100,6 +102,7 @@ function register(Alpine) {
     Alpine.data('tediSidenav', sidenav);
     Alpine.data('tediSkipLinks', skipLinks);
     Alpine.data('tediFileDropzone', fileDropzone);
+    Alpine.data('tediInlineEdit', inlineEdit);
 }
 
 if (window.Alpine) {

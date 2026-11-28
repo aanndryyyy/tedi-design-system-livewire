@@ -5138,6 +5138,290 @@
     };
   }
 
+  // resources/js/src/inline-edit.js
+  var CONTROL_SELECTOR = 'fieldset, [role="radiogroup"], [role="combobox"], input, textarea, select';
+  var VALUE_SELECTOR = "input, textarea, select";
+  var TEXT_INPUT_TYPES = ["", "text", "email", "number", "password", "search", "tel", "url", "date", "time", "datetime-local", "month", "week"];
+  var splitIds = (value) => (value || "").split(/\s+/).filter(Boolean);
+  function readValue(el) {
+    if (el.tagName === "SELECT") {
+      return Array.from(el.options).map((option) => option.selected);
+    }
+    if (el.type === "checkbox" || el.type === "radio") {
+      return el.checked;
+    }
+    if (el.type === "file") {
+      return null;
+    }
+    return el.value;
+  }
+  function writeValue(el, value) {
+    if (value === null) return false;
+    if (el.tagName === "SELECT") {
+      let changed = false;
+      Array.from(el.options).forEach((option, i) => {
+        if (option.selected !== !!value[i]) {
+          option.selected = !!value[i];
+          changed = true;
+        }
+      });
+      return changed;
+    }
+    if (el.type === "checkbox" || el.type === "radio") {
+      if (el.checked === value) return false;
+      el.checked = value;
+      return true;
+    }
+    if (el.value === value) return false;
+    el.value = value;
+    return true;
+  }
+  function afterShow(component, el, callback, attempts = 10) {
+    component.$nextTick(() => {
+      const step = (left) => {
+        const target = el();
+        if (left <= 0 || !target || target.getClientRects().length > 0) {
+          callback();
+        } else {
+          setTimeout(() => step(left - 1), 16);
+        }
+      };
+      setTimeout(() => step(attempts));
+    });
+  }
+  function inlineEdit(config = {}) {
+    return {
+      editing: !!config.editing,
+      _root: null,
+      _leaving: false,
+      _swapping: false,
+      _owned: null,
+      _snapshot: null,
+      _offFocusOut: null,
+      _offMorph: null,
+      _morphQueued: false,
+      init() {
+        this._root = this.$el;
+        this._owned = /* @__PURE__ */ new Set();
+        this._link();
+        if (this.editing && this._editor()) {
+          this._enter(false);
+        } else {
+          this.editing = false;
+        }
+        const livewire = window.Livewire;
+        if (livewire && typeof livewire.hook === "function") {
+          const off = livewire.hook("morph.updated", ({ el }) => {
+            if (!this._morphQueued && el && (el === this._root || this._root.contains(el))) {
+              this._morphQueued = true;
+              this.$nextTick(() => {
+                this._morphQueued = false;
+                this._afterMorph();
+              });
+            }
+          });
+          this._offMorph = typeof off === "function" ? off : null;
+        }
+      },
+      destroy() {
+        var _a2;
+        this._unlistenFocusOut();
+        (_a2 = this._offMorph) == null ? void 0 : _a2.call(this);
+        this._offMorph = null;
+      },
+      startEditing() {
+        const trigger = this._trigger();
+        if (this.editing || !this._editor() || !trigger || trigger.disabled) return;
+        this.editing = true;
+        this._enter(true);
+      },
+      commitEdit() {
+        this._stop("commit", true);
+      },
+      cancelEdit() {
+        this._stop("cancel", true);
+      },
+      handleKeydown(event) {
+        if (!this.editing || event.defaultPrevented || event.isComposing) return;
+        if (!this._editor()) return this._reset();
+        if (event.key === "Enter" && config.closeOnEnter) {
+          if (event.shiftKey || this._enterBelongsToTarget(event.target)) return;
+          event.preventDefault();
+          this._stop("commit", true);
+        } else if (event.key === "Escape" && config.closeOnEscape) {
+          const target = event.target;
+          if (target instanceof Element && target.closest('[aria-expanded="true"]')) return;
+          event.preventDefault();
+          this._stop("cancel", true);
+        }
+      },
+      _editor() {
+        return this._root.querySelector(":scope > .tedi-inline-edit__editor");
+      },
+      _trigger() {
+        return this._root.querySelector(":scope > .tedi-inline-edit__trigger");
+      },
+      _controls() {
+        const editor = this._editor();
+        return editor ? Array.from(editor.querySelectorAll(VALUE_SELECTOR)) : [];
+      },
+      _enter(focusControl) {
+        this._swapping = true;
+        this._snapshot = this._controls().map((el) => [el, readValue(el)]);
+        this._listenFocusOut();
+        this._link();
+        this._root.dispatchEvent(new CustomEvent("tedi-inline-edit:edit-start", { bubbles: true }));
+        afterShow(this, () => this._editor(), () => {
+          var _a2;
+          if (focusControl && this.editing) {
+            const editor = this._editor();
+            if (editor) (_a2 = getFocusableElements(editor)[0]) == null ? void 0 : _a2.focus();
+          }
+          this._swapping = false;
+        });
+      },
+      /** Enter already means something to a textarea, a combobox or a button. */
+      _enterBelongsToTarget(target) {
+        if (!(target instanceof HTMLElement)) return false;
+        return target.tagName === "TEXTAREA" || !!target.closest('[role="combobox"], [role="listbox"], button, a[href], [role="button"]');
+      },
+      _handleFocusOut(event) {
+        if (!this.editing || !config.closeOnBlur || this._swapping || this._leaving) return;
+        if (!this._editor()) return this._reset();
+        const from = event.target;
+        if (!(from instanceof Element) || !this._keepsFocusInside(from)) return;
+        if (from === this._trigger()) return;
+        const next = event.relatedTarget;
+        if (next instanceof Element && this._keepsFocusInside(next)) return;
+        this._stop("commit", false);
+      },
+      _listenFocusOut() {
+        this._unlistenFocusOut();
+        const handler = (event) => this._handleFocusOut(event);
+        document.addEventListener("focusout", handler);
+        this._offFocusOut = () => document.removeEventListener("focusout", handler);
+      },
+      _unlistenFocusOut() {
+        var _a2;
+        (_a2 = this._offFocusOut) == null ? void 0 : _a2.call(this);
+        this._offFocusOut = null;
+      },
+      // Linked overlays are retained until exit so focus leaving one is
+      // still recognised after the control has cleared its aria-controls.
+      _keepsFocusInside(target) {
+        const roots = [this._root, ...this._owned];
+        roots.forEach((root) => {
+          const controls = [root, ...root.querySelectorAll("[aria-controls], [aria-owns]")];
+          controls.forEach((control) => {
+            ["aria-controls", "aria-owns"].forEach((attribute) => {
+              splitIds(control.getAttribute(attribute)).forEach((id) => {
+                const element = document.getElementById(id);
+                if (element) this._owned.add(element);
+              });
+            });
+          });
+        });
+        return this._root.contains(target) || [...this._owned].some((element) => element.contains(target));
+      },
+      _stop(reason, restoreFocus) {
+        if (!this.editing || this._leaving) return;
+        this._leaving = true;
+        if (reason === "cancel" && config.revertOnCancel) {
+          this._revert();
+        }
+        const active2 = document.activeElement;
+        if (active2 instanceof HTMLElement && this._keepsFocusInside(active2)) {
+          active2.blur();
+        }
+        if (reason === "commit" && config.syncDisplay) {
+          this._syncDisplay();
+        }
+        this.editing = false;
+        this._clear();
+        this._root.dispatchEvent(
+          new CustomEvent(reason === "commit" ? "tedi-inline-edit:edit-commit" : "tedi-inline-edit:edit-cancel", {
+            bubbles: true
+          })
+        );
+        this._leaving = false;
+        if (restoreFocus) {
+          afterShow(this, () => this._trigger(), () => {
+            var _a2;
+            return (_a2 = this._trigger()) == null ? void 0 : _a2.focus();
+          });
+        }
+      },
+      /** Programmatic exit (morphed to read-only): no event, no focus move. */
+      _reset() {
+        this.editing = false;
+        this._clear();
+      },
+      _clear() {
+        this._snapshot = null;
+        this._unlistenFocusOut();
+        this._owned.clear();
+      },
+      _revert() {
+        (this._snapshot || []).forEach(([el, value]) => {
+          if (!el.isConnected || !writeValue(el, value)) return;
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+      },
+      _syncDisplay() {
+        const control = this._controls()[0];
+        const trigger = this._trigger();
+        const target = trigger == null ? void 0 : trigger.querySelector(".tedi-inline-edit__value");
+        if (!control || !target) return;
+        let text;
+        if (control.tagName === "SELECT") {
+          text = Array.from(control.selectedOptions).map((option) => option.textContent.trim()).join(", ");
+        } else if (control.tagName === "TEXTAREA" || TEXT_INPUT_TYPES.includes(control.getAttribute("type") || "")) {
+          text = control.value;
+        } else {
+          return;
+        }
+        const hasValue = text.trim() !== "";
+        const shown = hasValue ? text : config.placeholder || "";
+        target.textContent = shown;
+        target.classList.toggle("tedi-inline-edit__value--placeholder", !hasValue);
+        const label = config.label || "";
+        const spoken = shown.trim();
+        const name = label && spoken ? `${label}: ${spoken}` : label || spoken;
+        trigger.setAttribute("aria-label", [name, config.action].filter(Boolean).join(", "));
+      },
+      /**
+       * Feedback text and the invalid state onto the editor's first control.
+       * Both are read off the live DOM (the feedback wrapper's children, the
+       * root's `--invalid` class), so a Livewire render that adds or drops
+       * them is followed.
+       */
+      _link() {
+        var _a2;
+        const control = (_a2 = this._editor()) == null ? void 0 : _a2.querySelector(CONTROL_SELECTOR);
+        if (!control) return;
+        const feedback = this._root.querySelector(":scope > div:not(.tedi-inline-edit__editor)");
+        if ((feedback == null ? void 0 : feedback.id) && feedback.children.length > 0) {
+          const current2 = splitIds(control.getAttribute("aria-describedby"));
+          if (!current2.includes(feedback.id)) {
+            control.setAttribute("aria-describedby", [...current2, feedback.id].join(" "));
+          }
+        }
+        const invalid = this._root.classList.contains("tedi-inline-edit--invalid");
+        if (invalid && !control.matches("fieldset") && control.getAttribute("aria-invalid") !== "true") {
+          control.setAttribute("aria-invalid", "true");
+        }
+      },
+      _afterMorph() {
+        if (this.editing && !this._editor()) {
+          this._reset();
+          return;
+        }
+        this._link();
+      }
+    };
+  }
+
   // resources/js/tedi.js
   function register(Alpine) {
     Alpine.data("tediBreakpoint", breakpoint);
@@ -5168,6 +5452,7 @@
     Alpine.data("tediSidenav", sidenav);
     Alpine.data("tediSkipLinks", skipLinks);
     Alpine.data("tediFileDropzone", fileDropzone);
+    Alpine.data("tediInlineEdit", inlineEdit);
   }
   if (window.Alpine) {
     register(window.Alpine);

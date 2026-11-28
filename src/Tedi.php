@@ -120,6 +120,10 @@ class Tedi
      *     `tedi:date-input` to its text field: a control in a component's own
      *     template cannot find that component on the stack. A standalone
      *     date input passes on whatever context it sits in itself.
+     *   - `tedi:inline-edit` (View\Components\InlineEdit) builds Angular's
+     *     inline-edit `childContext` (FieldContext::inlineEdit(): small, the
+     *     control paints its own surface, no clear button) in its constructor,
+     *     as the form field does; a control in its `control` slot finds it.
      *
      * `$control` describes the calling control, for the half of the contract
      * Angular runs the other way (`contentChild(TEDI_FORM_FIELD_CONTROL)`):
