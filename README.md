@@ -101,6 +101,21 @@ give it — Livewire takes over only from the first client update. For the same
 reason the `value` attribute is omitted entirely when empty, rather than
 rendered as `value=""`, which would blank a bound field on first paint.
 
+`<tedi:inline-edit>` holds its editor in the `control` slot. Bind the control
+with `wire:model.blur` and give `display-value` the same property: committing
+(Enter, or focus leaving) blurs the control, which syncs it, and the next
+render shows the new value. Escape restores the value the control had on entry
+before that blur, so a cancelled edit sends nothing new.
+
+```blade
+<tedi:inline-edit label="Nimi" :display-value="$name" placeholder="Sisesta nimi" :invalid="$errors->has('name')">
+    <x-slot:control>
+        <tedi:text-field wire:model.blur="name" :value="$name" aria-label="Nimi" />
+    </x-slot:control>
+    @error('name') <tedi:feedback-text :text="$message" type="error" /> @enderror
+</tedi:inline-edit>
+```
+
 Livewire is **not** a required dependency — the package works in plain Blade.
 
 ## Known divergences from the Angular package
@@ -170,6 +185,7 @@ summary:
 | `select` | Native-`<select>` subset (see table above). `clearable` / `showClearOnInteraction` are declared but inert |
 | `search` | Autocomplete mode runs on `tediSearch`. Search never filters: pass the already-filtered `suggestions` on each render (e.g. `wire:model.live`). `searchEvent`/`suggestionSelect` are the DOM events `tedi-search:search` and `tedi-search:select` (detail `{index,label,id,item}`) on the input. Prefer `item` to `index`: the list is re-queried when the field is filled. The custom-row `ng-template` becomes the `rows` slot of `tedi:search-suggestion` rows with `:custom="true"`, and `tediSearchFooter` becomes the `footer` slot. `panelOpen` is the initial state only. `resultsCountText` is a Closure or a `:count` string. `tedi-search__announcement` is dropped (no rule). The panel stays in the document with `z-index: var(--z-index-dropdown)` |
 | `ellipsis` | CSS clamp only; no overflow measurement, so no reveal-on-hover tooltip |
+| `inline-edit` | The editor is the `control` slot, server-rendered and `x-show`n rather than created on entry, so `wire:model` on the control works. `editStart` / `editCommit` / `editCancel` are the DOM events `tedi-inline-edit:edit-start`, `:edit-commit`, `:edit-cancel` on the root. `editing` is the initial state only. Escape restores the editor's values on entry (`revert-on-cancel`, React's behaviour; upstream Angular leaves it to an `editCancel` handler). `sync-display` writes the committed value into the read view client-side. Inert without the bundled `tediInlineEdit` behaviour |
 | `accordion`, `tabs`, `carousel`, `header.toggle`, `footer.section`, `collapse`, `dropdown`, `popover`, `tooltip`, `modal`, `sidenav`, `button-group`, `table`, `table-of-contents-collapsible`, `truncate`, `search` (autocomplete mode), `form-field`, `number-field`, `toast-container`, `dock-panel`, `skip-links` | Inert without the bundled Alpine behaviour; markup and classes are still correct. `form-field` degrades to its server-rendered state: the clear button shows or hides as rendered and does not follow typing |
 | `dropdown`, `popover`, `tooltip` | Panels stay where they are written instead of being re-parented into a `.cdk-overlay-container` (divergence 3 above) |
 | `dropdown` | `value` does not drive item selection — Angular's items read it through `inject(DROPDOWN_API)`, which `@aware` cannot reproduce. Pass `:selected` on each `<tedi:dropdown-item>`. `container-id` replaces Angular's generated `containerId` and wires the trigger to the content `<ul>`. The trigger's default `aria-haspopup` (derived from `dropdown-role`) and its open-only `aria-controls` are set by `tediDropdown` at runtime. With `interactive-content`, the item's role, ARIA state and tabindex are stamped onto the projected `a[href], button` by Alpine; without JS the control keeps its native semantics |
@@ -494,6 +510,7 @@ React. As of Angular 10.0.0-rc.21 that covers every directory under
 | `form/date-picker` | `<tedi:date-picker>` + `-header`, `-calendar-grid`, `-month-grid`, `-year-grid` |
 | `form/feedback-text` | `<tedi:feedback-text>` |
 | `form/form-field` | `<tedi:form-field>` |
+| `form/inline-edit` | `<tedi:inline-edit>` |
 | `form/input-group` | `<tedi:input-group>` |
 | `form/label-row` | `<tedi:label-row>` |
 | `form/number-field` | `<tedi:number-field>` |
@@ -717,7 +734,6 @@ Angular 10.0.0 added TEDI-Ready components that are not ported yet:
 
 | Angular component | Status |
 |---|---|
-| `form/inline-edit` | Not ported. A new component (read view, editor, save/cancel, keyboard handling) |
 | `form/file-dropzone` | Not ported. The community `<tedi:file-dropzone>` (deprecated upstream) is still what this package ships |
 | `overlay/sheet`, `content/table-card` | Ported from React (see above). Angular now ships both; switching their source to Angular (CONVENTIONS.md §13) is pending |
 

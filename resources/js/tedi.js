@@ -41,6 +41,7 @@
  *   src/split-pane.js         tediSplitPane — the community split pane: divider drag, touch and keyboard, ratio events
  *   src/sidenav.js            tediSidenav — the sidenav's collapse and mobile-drawer state, scroll lock and the open drawer's focus trap
  *   src/skip-links.js         tediSkipLinks — focus the element a skip link names, closing an open mobile sidenav
+ *   src/inline-edit.js        tediInlineEdit — enter, commit and cancel an inline edit: keys, focus-out, revert, focus return
  */
 import { breakpoint } from './src/breakpoint.js';
 import { carousel } from './src/carousel.js';
@@ -67,6 +68,7 @@ import { search } from './src/search.js';
 import { splitPane } from './src/split-pane.js';
 import { tableOfContents, tableOfContentsCollapsible } from './src/table-of-contents.js';
 import { toastContainer } from './src/toast-container.js';
+import { inlineEdit } from './src/inline-edit.js';
 
 function register(Alpine) {
     Alpine.data('tediBreakpoint', breakpoint);
@@ -96,6 +98,7 @@ function register(Alpine) {
     Alpine.data('tediSplitPane', splitPane);
     Alpine.data('tediSidenav', sidenav);
     Alpine.data('tediSkipLinks', skipLinks);
+    Alpine.data('tediInlineEdit', inlineEdit);
 }
 
 if (window.Alpine) {

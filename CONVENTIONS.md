@@ -35,8 +35,8 @@ resources/scss/components/<group>/<component>/*.scss       # copied verbatim fro
 `helpers`, `layout`, `loader`, `navigation`, `notifications`, `overlay`, `tags`.
 
 Usage is the Flux-style short syntax, registered via
-`Blade::anonymousComponentNamespace()` (the one class component,
-`tedi:form-field`, is the exception explained in §5):
+`Blade::anonymousComponentNamespace()` (the two class components,
+`tedi:form-field` and `tedi:inline-edit`, are the exception explained in §5):
 
 ```blade
 <tedi:button variant="primary">Salvesta</tedi:button>
@@ -313,6 +313,11 @@ Four rules follow from this:
   the `field-context` prop through `tedi:date-input` to its `tedi:text-field`.
   A standalone date input passes on whatever context it sits in, so it paints
   its own surface.
+- A provider whose control sits in a **slot** it does not own needs the form
+  field's shape instead: `tedi:inline-edit` is a class component too and
+  builds Angular's inline-edit `childContext` (`FieldContext::inlineEdit()`:
+  small, the control paints its own surface, no clear button, the row's
+  invalid / disabled) in its constructor, before its `control` slot renders.
 - Explicit props on the form field (`value`, `characterCount`, `disabled`,
   `invalid`, `valid`) still win over what the control registers, for wrappers
   that know better.
@@ -321,6 +326,12 @@ Four rules follow from this:
   `getConsumableComponentData()` and explicit props only.
 
 #### Exception: `tedi:form-field` is the one class component
+
+(`tedi:inline-edit` is the second, for the same reason, and follows the same
+three points. Its frame carries only `fieldContext` and the written `disabled`
+/ `invalid`; its other props reach the view through `render()`, so its `size`
+never reaches the editor through `@aware`. See
+`src/View/Components/InlineEdit.php`.)
 
 Every other component is anonymous (§2). The form field is a class because
 only a constructor runs **before** the slot. An anonymous template runs after
@@ -479,7 +490,7 @@ or is shared by several components — currently `tediBreakpoint`,
 `tediModal`, `tediTableOfContents`, `tediTableOfContentsCollapsible`,
 `tediScrollVisibility`, `tediHashTrigger`, `tediSheet`, `tediProcessTimeline`,
 `tediRating`, `tediDateField`, `tediToastContainer`, `tediNumberField`,
-`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav` and `tediSkipLinks`. The header comment
+`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav`, `tediSkipLinks` and `tediInlineEdit`. The header comment
 of `resources/js/tedi.js` lists them with one line each.
 
 **The JS layout.** `resources/js/tedi.js` is the entry point and holds nothing
@@ -514,6 +525,7 @@ under `resources/js/src/`, exporting a factory of the same name:
 | `src/resizer.js` | `resizer` | The community resizer: mouse drag of the wrapper's inline width/height between limits; re-applies the size after a Livewire morph. `configure()` / `size()` let `tediDockPanel` drive it |
 | `src/split-pane.js` | `splitPane` | The community split pane: mouse/touch drag and keyboard on the `role="separator"`, live `flex-grow` / `aria-valuenow`, `tedi:ratio-change` / `tedi:close`; re-applies the ratio after a Livewire morph |
 | `src/skip-links.js` | `skipLinks` | The skip links' click handler: focuses the target by id (as written, then URI-decoded) instead of following the fragment, so a `<base href>` cannot reroute it; leaves modifier clicks and non-`_self` targets alone; closes an open mobile sidenav unless the target is inside it; a non-focusable target gets `tabindex="-1"` and `tedi-skip-links__target` until blur |
+| `src/inline-edit.js` | `inlineEdit` | The inline edit's enter / commit / cancel: Enter and Escape on the root (with upstream's exceptions, and React's open-menu Escape), a document `focusout` listener while editing that treats elements named in `aria-controls` / `aria-owns` as inside, focus to the editor on entry and back to the trigger on a keyboard exit, the revert of the editor's values on cancel, and the optional client-side read-view update. The feedback link and `aria-invalid` on the editor's control are re-applied after a Livewire morph |
 | `src/sidenav.js` | `sidenav` | The sidenav's collapse and mobile-drawer state (item count, drawer offset, scroll lock), formerly inline, and the open drawer's focus trap: focus in, Tab wraps, everything but the nav, the toggle and the kept regions `inert` (upstream's `hideOutside()`), Escape closes, focus returns to the toggle. Property names are unchanged because `tedi:sidenav.item` reads them through Alpine's data stack |
 
 A new behaviour is a new file in `src/` plus two lines in `tedi.js` (an import
