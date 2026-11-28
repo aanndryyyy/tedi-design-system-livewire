@@ -146,7 +146,7 @@ summary:
 | `pagination` | Always renders the inline branch; `pagination-option-picker-modal` not ported. The `xs`–`xxl` layout overrides (`PaginationBreakpointInputs`) are not ported; `align="between"` emits no `--align-between` (unstyled) |
 | `tabs`, `tabs.list` | Overflow "More" dropdown dropped; `dropdownLabel` accepted for API parity but inert |
 | `alert` | `closeDelay` accepted for API parity but inert |
-| `toast`, `toast-container` | `ToastService` is `window.TediToast` plus the `tedi-toast` window event (`$this->dispatch('tedi-toast', …)`), and the container is placed once in the layout instead of being created on demand in a CDK overlay. Toasts in the container's slot render in the bottom-right group and are moved to their `position` (a Blade extension on `<tedi:toast>`), timed and announced when the bundled `tediToastContainer` boots. The container is `wire:ignore`d, so its slot is read on the first render only. Only `TediToast.danger()` defaults `role` to `alert`, as upstream; the event calls `show()`, so pass `role: 'alert'` yourself. Every container on a page shares one service, and toasts go to the most recently initialised one. The vendored stylesheet's `--z-index-toast` is not defined by core 6.13, so the container's `z-index` is `auto` (upstream gets its stacking from CDK's overlay container); define the token to raise it. A `<tedi:toast>` outside a container is static markup |
+| `toast`, `toast-container` | `ToastService` is `window.TediToast` plus the `tedi-toast` window event (`$this->dispatch('tedi-toast', …)`), and the container is placed once in the layout instead of being created on demand in a CDK overlay. Toasts in the container's slot render in the bottom-right group and are moved to their `position` (a Blade extension on `<tedi:toast>`), timed and announced when the bundled `tediToastContainer` boots. The container is `wire:ignore`d, so its slot is read on the first render only. Only `TediToast.danger()` defaults `role` to `alert`, as upstream; the event calls `show()`, so pass `role: 'alert'` yourself. Every container on a page shares one service, and toasts go to the most recently initialised one. The vendored stylesheet's `--z-index-toast` is not defined by core 6.14, so the container's `z-index` is `auto` (upstream gets its stacking from CDK's overlay container); define the token to raise it. A `<tedi:toast>` outside a container is static markup |
 | `progress-bar` | `announce` updates need the bundled `tediProgressBar` behaviour; without it the live region stays empty |
 | `checkbox`, `radio`, `checkbox-group`, `radio-group` | Managed-group `ControlValueAccessor` not ported — `wire:model` on each child replaces it. The group's `managed` flag is an explicit prop (default `false`, matching Angular) gating `role` / `aria-labelledby` / `aria-label` / `aria-disabled` |
 | `checkbox-group`, `radio-group` | `disabled` (and `name`, for radio) reach children via `@aware`. Angular's auto-generated group `name` cannot cross that boundary — pass `name` explicitly |
@@ -215,6 +215,21 @@ class on both group components, and `tedi-tag--primary` (the base `.tedi-tag`
 block already *is* the primary appearance).
 
 ## Upgrading
+
+### Breaking changes in the Angular 10.0.0 / React 21.0.0 sync
+
+- **`sheet-header`**: defaults to `variant="default"` and **no close button**,
+  following React 21.0.0-rc.32 (#1188). A header that relied on the old
+  defaults needs `variant="brand"` and `close-button` to look as before. The
+  sheet's backdrop is now hidden while it is collapsed, so a docked sheet no
+  longer needs `:show-overlay="false"` to keep the page usable.
+- **`file-upload`**: sizes in the hint follow the app locale (`1,5 MB` in
+  Estonian, `1,5 МБ` in Russian) and the kilobyte reads `kB`, not `KB`. A
+  `max-size` of `0` is now a limit rather than "no limit". Tests that assert
+  the old hint text need updating.
+- **`file-dropzone`** (community): its default label key is now
+  `file-dropzone.instructions`; `file-dropzone.label` is gone from the
+  translations. Override it in your own lang files under the new key.
 
 ### Breaking changes in the Angular 10.0.0-rc.27 sync
 
@@ -678,7 +693,7 @@ and `map-components/split-pane` are ported from it. Its story titles stay
 
 The resizer and split pane need `--drag-indicator-accent`,
 `--drag-indicator-button-background` and `--drag-indicator-vertical-width`,
-which core 6.13 does not ship. Until it does,
+which core 6.14 does not ship. Until it does,
 `resources/scss/_map-component-tokens.scss` defines exactly those three with
 React's values. React's own `_map-component.variables.scss` is not loaded,
 because it also redefines core's button tokens.
@@ -698,9 +713,16 @@ because it also redefines core's button tokens.
 
 ### Not ported
 
-Within `tedi/`, every component is ported; what remains are the documented
-subsets above plus four places where a now-available primitive has not been
-wired up yet:
+Angular 10.0.0 added TEDI-Ready components that are not ported yet:
+
+| Angular component | Status |
+|---|---|
+| `form/inline-edit` | Not ported. A new component (read view, editor, save/cancel, keyboard handling) |
+| `form/file-dropzone` | Not ported. The community `<tedi:file-dropzone>` (deprecated upstream) is still what this package ships |
+| `overlay/sheet`, `content/table-card` | Ported from React (see above). Angular now ships both; switching their source to Angular (CONVENTIONS.md §13) is pending |
+
+Beyond those, what remains are the documented subsets above plus four places
+where a now-available primitive has not been wired up yet:
 
 | Component | Would gain |
 |---|---|
@@ -882,9 +904,9 @@ here (`git -C .reference/angular diff <sha> origin/rc -- src/tedi src/community`
 
 | Repo | Version | Commit |
 |---|---|---|
-| `TEDI-Design-System/angular` (`rc`) | 10.0.0-rc.27 | `e78f1cd1` |
-| `TEDI-Design-System/react` (`rc`) | 21.0.0-rc.24 | `3f2b8e8b` |
-| `TEDI-Design-System/core` (`rc`) | 6.13.0 | `face373b` |
+| `TEDI-Design-System/angular` (`rc`) | 10.0.0 | `c3691a5c` |
+| `TEDI-Design-System/react` (`rc`) | 21.0.0 | `38f4edda` |
+| `TEDI-Design-System/core` (`rc`) | 6.14.0 | `cc1c9324` |
 
 `.reference/` holds plain clones of the three repos and is git-ignored. The
 Angular block of `lang/*/tedi.php` is regenerated from

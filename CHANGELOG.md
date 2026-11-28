@@ -2,6 +2,80 @@
 
 ## Unreleased
 
+### Angular 10.0.0 / React 21.0.0 sync
+
+Syncs Angular 10.0.0-rc.27 → 10.0.0, React 21.0.0-rc.24 → 21.0.0 and core
+6.13.0 → 6.14.0. **Breaking:** `sheet-header`'s defaults, `file-upload`'s size
+format and the community dropzone's label key; the README's "Upgrading"
+section covers all three. Not ported yet: Angular's new `inline-edit` and
+TEDI-Ready `file-dropzone`, and moving `sheet` / `table-card` from their React
+source to Angular's new versions (README → "Not ported").
+
+Dependencies
+
+- `@tedi-design-system/core` 6.13.0 → 6.14.0 (Figma variable refresh:
+  `--layout-footer-bottom-padding-x` and `--table-striped` change value; no
+  token is removed).
+- Storybook app: `laravel/framework` 12.73.0 → 12.74.0, `livewire/livewire`
+  4.4.9 → 4.4.10 and transitive patches. Laravel stays on 12: Blast caps it.
+
+`skip-links` (new)
+
+- `tedi:skip-links` and `tedi:skip-link` (Angular #806): a strip of links
+  hidden until focused, or one default link to `#main-content`. The bundled
+  `tediSkipLinks` handler focuses the target by id instead of following the
+  fragment, and closes an open mobile sidenav. Stories: Default, Multiple
+  Links, Usage Example.
+
+`sheet`
+
+- **BREAKING** `tedi:sheet-header` defaults to `variant="default"` without a
+  close button (React #1188).
+- The backdrop is hidden while the sheet is collapsed; the docked stories drop
+  `:show-overlay="false"`.
+- Re-vendored `sheet.module.scss`: body/footer padding tokens, drag-indicator
+  size tokens, a white handle on the brand header, no gap in the header
+  actions.
+
+`file-upload`
+
+- **BREAKING** sizes follow the app locale through the new
+  `Tedi::formatFileSize()` (`1,5 MB`, `1,5 МБ`, `1.5 MB`; `kB`), and a
+  `max-size` of 0 is a limit.
+- An `accept` extension matches as a suffix (`.tar.gz`); the success text hides
+  whenever the field is invalid.
+
+`header`, `sidenav.toggle`, `header.toggle`
+
+- Re-vendored header SCSS: the header stacks above the content after it and
+  drops its shadow while the mobile menu is open. Both toggles now set
+  `aria-expanded`.
+
+`table-of-contents`
+
+- Re-vendored SCSS (#758): the whole sticky card scrolls, heading included;
+  row padding subtracts the active bar. `scroll-active-into-view` scrolls back
+  to the top for the first item.
+
+`table-card`
+
+- A click on a `[role=button|combobox|link]` in the collapsible header no
+  longer toggles it; the collapse arrow is small unless `arrow-type="secondary"`
+  (React #1197).
+
+`attachment`
+
+- The error icon is named `file-attachment.invalid` only when there is no error
+  text.
+
+Translations
+
+- The Angular block is regenerated: new keys for skip-links, file-dropzone,
+  attachment, sheet, table-card and inline-edit. `file-dropzone.label` is
+  renamed to `file-dropzone.instructions` (**BREAKING** for overrides).
+  `sheet.collapse`, `sheet.expand` and `table-card.select-row` move out of
+  the React block.
+
 ### Angular 10.0.0-rc.27 / React 21.0.0-rc.24 sync
 
 Syncs Angular 10.0.0-rc.21 → 10.0.0-rc.27 and React 21.0.0-rc.17 →
