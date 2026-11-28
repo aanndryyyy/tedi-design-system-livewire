@@ -1,73 +1,88 @@
 {{--
     TEDI Sheet Content.
-    Port of react/src/tedi/components/overlays/sheet/components/sheet-content/sheet-content.tsx
-    (CONVENTIONS.md §13).
+    Port of angular/tedi/components/overlay/sheet/sheet-content.directive.ts
+    and the panel template in sheet.component.html.
 
-    The backdrop (`tedi-sheet__overlay`) and the panel (`tedi-sheet__panel`),
-    plus the drag handle. Behaviour is `tediSheet`'s (resources/js/src/sheet.js);
-    this template hands it its options through `register()`.
+    Angular's `<ng-template tediSheetContent>` carries the panel's settings and
+    content; `tedi-sheet` stamps it into a CDK overlay pane as the backdrop
+    (`tedi-sheet__overlay`) and the panel (`tedi-sheet__panel`), with the
+    drag handle and the visually hidden dismiss buttons. Behaviour is
+    `tediSheet`'s (resources/js/src/sheet.js); this template hands it its
+    options through `register()`.
 
-    THE OVERLAY'S INLINE STYLE is upstream's: Floating UI's `FloatingOverlay`
-    writes `position: fixed; inset: 0` inline, and upstream overrides its
-    `overflow` with `clip`. TEDI's stylesheet positions nothing itself, so
-    without these the sheet would render in the document flow.
+    THE OVERLAY'S INLINE STYLE stands in for the CDK overlay: upstream's
+    overlay is `position: absolute; inset: 0` inside a fixed, viewport-sized
+    `cdk-overlay-pane` in the `cdk-overlay-container` (z-index 1000). This
+    package has no CDK and does not re-parent (CONVENTIONS.md §11), so the
+    overlay itself is made fixed, at the modal z-index, as `tedi:modal` is.
 
-    ALWAYS MOUNTED. Upstream unmounts the panel while closed unless
+    ALWAYS MOUNTED. Angular detaches the panel after it closes unless
     `keepMounted` is set. CONVENTIONS.md §8 requires the panel in the DOM with
     its real class list, so this always behaves as `keepMounted` does: while
-    closed the overlay carries `tedi-sheet__overlay--hidden` and the panel is
-    `hidden`, and content state survives a close. `keepMounted` is therefore not
-    declared. `data-status` follows upstream's transition statuses —
-    `unmounted` while closed, `initial` → `open` on the way in, `close` on the
-    way out.
+    closed the overlay is `hidden`, as upstream's is between closing and
+    detaching, and content state survives a close. `keep-mounted` is accepted
+    for parity and changes nothing. `data-status` follows upstream's statuses:
+    `closed`, `initial` → `open` on the way in, `close` on the way out.
 
     THE DIALOG'S NAME. Upstream's header registers its title with the sheet,
     which then points `aria-labelledby` at it. Blade renders this component's
     slot before its own template, so the slot is already HTML here: the title
-    `tedi:sheet-header` rendered is found in it by its `tedi-sheet__title`
-    class and its id used. `aria-labelledby` overrides that, and `aria-label`
-    applies only when there is neither — as upstream.
+    `tedi:sheet-header` rendered is found in it by its
+    `tedi-sheet-header__title` class and its id used. `aria-labelledby`
+    overrides that, and `aria-label` applies only when there is neither — as
+    upstream.
 
     `snap-points` are fractions of the viewport height; the panel's height,
     `min-height` and `max-height` are written inline and then owned by
-    `tediSheet`, which recomputes them while dragging and on collapse.
+    `tediSheet`, which recomputes them while dragging and on collapse. Angular's
+    `snapPointChange` output is a bubbling `tedi-sheet:snap-point-change`
+    event on the panel, `detail.snapPoint` the fraction snapped to.
 
-    NOT PORTED. `initialFocus` (the first tabbable element always receives
-    focus, upstream's default), `onSnapPointChange` (CONVENTIONS.md §7 item 2),
-    the breakpoint form of `radius` (§7 item 1), and Floating UI's portal and
-    focus guards (see resources/js/src/sheet.js).
+    Initial focus is upstream's: an element with a `cdkFocusInitial`
+    attribute, else the first tabbable element, else the panel. Attributes
+    other than the props land on the panel, as `panel-class` does.
+
+    NOT PORTED. The breakpoint-object form of `radius` (CONVENTIONS.md §7
+    item 1) — pass a plain value.
 --}}
 @props([
     /** Panel id. Auto-generated when omitted. */
     'id' => null,
     /** Show the drag handle; the handle and the header then drag the sheet. */
     'showHandle' => true,
-    /** Keep Tab inside the sheet while it is open. */
+    /** Trap focus inside the sheet while it is open. */
     'trapFocus' => true,
-    /** Return focus to the previously focused element on close. */
+    /** Return focus to the element that had it before the sheet opened. */
     'returnFocus' => true,
-    /** Render the dimmed backdrop. */
+    /** Show the dimmed backdrop. Hidden while the sheet is collapsed. */
     'showOverlay' => true,
-    /** Lock page scroll while open. */
+    /** Block page scrolling while the sheet is open. */
     'lockScroll' => true,
+    /** Accepted for parity: the content is always kept mounted (see above). */
+    'keepMounted' => false,
     /** Rest heights as fractions of the viewport, e.g. [0.4, 0.9]. */
     'snapPoints' => null,
     /** Index into the sorted snap points to open at. Defaults to the tallest. */
     'defaultSnapPoint' => null,
-    /** Render visually hidden dismiss buttons before and after the panel (only with trap-focus). */
+    /** Render visually hidden close buttons at the start and end of the panel (only with trap-focus). */
     'visuallyHiddenDismiss' => true,
-    /** Id of the element naming the dialog. Defaults to the header title. */
+    /**
+     * Id of the element that labels the sheet. Defaults to the header title.
+     * Angular's `ariaLabelledBy`; spelled `ariaLabelledby` because Blade camel-cases the `aria-labelledby` attribute that way.
+     */
     'ariaLabelledby' => null,
-    /** Accessible name when nothing labels the dialog. */
+    /** Accessible name for a sheet without a visible title. */
     'ariaLabel' => null,
-    /** Minimum panel height, any CSS length. */
+    /** Minimum panel height, any CSS length. Not applied while collapsed. */
     'minHeight' => null,
-    /** Maximum panel height, any CSS length. Ignored with snap points. */
+    /** Maximum panel height, any CSS length. Ignored with snap points. Defaults to 90dvh. */
     'maxHeight' => null,
-    /** default|small — the sheet-wide padding scale. */
+    /** default|small — padding of the header, body and footer. */
     'padding' => 'default',
     /** default|card|none — the top-corner radius. */
     'radius' => 'default',
+    /** Extra class on the sheet panel. */
+    'panelClass' => null,
 ])
 
 @aware([
@@ -83,12 +98,13 @@
     $id = $id ?? \Tedi\Livewire\Tedi::id('tedi-sheet');
     $isOpen = (bool) $open;
     $isCollapsed = (bool) $collapsed;
+    $status = $isOpen ? 'open' : 'closed';
 
     // The header's title id, read back out of the rendered slot.
     $titleId = null;
     if (preg_match_all('/<h[1-6]\b[^>]*>/', (string) $slot, $headings)) {
         foreach ($headings[0] as $heading) {
-            if (preg_match('/class="[^"]*\btedi-sheet__title\b/', $heading) && preg_match('/\bid="([^"]+)"/', $heading, $match)) {
+            if (preg_match('/class="[^"]*\btedi-sheet-header__title\b/', $heading) && preg_match('/\bid="([^"]+)"/', $heading, $match)) {
                 $titleId = $match[1];
                 break;
             }
@@ -114,12 +130,6 @@
         $dynamic[] = 'height: '.($currentSnap * 100).'dvh';
     }
 
-    $radiusOverride = match ($radius) {
-        'card' => 'var(--card-radius-rounded)',
-        'none' => '0',
-        default => null,
-    };
-
     $config = [
         'showHandle' => (bool) $showHandle,
         'trapFocus' => (bool) $trapFocus,
@@ -133,44 +143,44 @@
 
     $dismiss = $trapFocus && $visuallyHiddenDismiss;
 
-    $panelStyles = array_merge($radiusOverride !== null ? ['--tedi-sheet-radius: '.$radiusOverride] : [], $dynamic);
     $panelAttributes = $attributes->class([
         'tedi-sheet__panel',
+        (string) $panelClass => filled($panelClass),
         'tedi-sheet__panel--padding-small' => $padding === 'small',
         'tedi-sheet__panel--draggable' => (bool) $showHandle,
+        'tedi-sheet__panel--radius-card' => $radius === 'card',
+        'tedi-sheet__panel--radius-none' => $radius === 'none',
     ]);
     // ->style([]) would print an empty style="".
-    $panelAttributes = $panelStyles ? $panelAttributes->style($panelStyles) : $panelAttributes;
+    $panelAttributes = $dynamic ? $panelAttributes->style($dynamic) : $panelAttributes;
 @endphp
 
 <div
     @class([
         'tedi-sheet__overlay',
-        'tedi-sheet__overlay--no-overlay' => ! $showOverlay,
-        'tedi-sheet__overlay--hidden' => ! $isOpen,
+        // The page stays undimmed while the sheet is collapsed, so it can still be used.
+        'tedi-sheet__overlay--no-overlay' => ! $showOverlay || $isCollapsed,
     ])
-    style="position: fixed; inset: 0; overflow: clip"
-    data-status="{{ $isOpen ? 'open' : 'unmounted' }}"
-    x-bind:class="{ 'tedi-sheet__overlay--hidden': ! active }"
+    @if (! $isOpen) hidden @endif
+    style="position: fixed; inset: 0; z-index: var(--z-index-modal)"
+    data-status="{{ $status }}"
+    x-bind:class="{ 'tedi-sheet__overlay--no-overlay': {{ $showOverlay ? 'collapsed' : 'true' }} }"
+    x-bind:hidden="status === 'closed'"
     x-bind:data-status="status"
     {{-- Out of the Tab order, the accessibility tree and pointer input while it animates out. --}}
     x-bind:inert="status === 'close'"
+    x-on:click="onOverlayClick($event)"
 >
-    @if ($dismiss)
-        <button type="button" tabindex="-1" class="sr-only" data-tedi-sheet-dismiss x-show="active" x-on:click="hide()">{{ __('tedi::tedi.sheet.close') }}</button>
-    @endif
     <div
         id="{{ $id }}"
-        role="{{ $role }}"
         tabindex="-1"
+        role="{{ $role }}"
         aria-modal="{{ $trapFocus ? 'true' : 'false' }}"
         @if ($labelledBy) aria-labelledby="{{ $labelledBy }}" @elseif ($ariaLabel) aria-label="{{ $ariaLabel }}" @endif
-        @if (! $isOpen) hidden @endif
-        data-status="{{ $isOpen ? 'open' : 'unmounted' }}"
+        data-status="{{ $status }}"
         {{ $panelAttributes }}
         x-ref="panel"
-        x-init="register(@js($config))"
-        x-bind:hidden="! active"
+        x-init="register(@js($config), $el)"
         x-bind:data-status="status"
         x-bind:style="panelStyle"
         x-bind:class="{ 'tedi-sheet__panel--grabbing': grabbing }"
@@ -183,12 +193,16 @@
         x-on:contextmenu="resetDrag()"
         x-on:dragstart="nativeDragStart($event)"
     >
+        @if ($dismiss)
+            {{-- For touch screen reader users, who have no Escape key; kept out of the Tab order. --}}
+            <button type="button" tabindex="-1" class="tedi-sheet__dismiss sr-only" x-on:click="close()">{{ __('tedi::tedi.close') }}</button>
+        @endif
         @if ($showHandle)
-            <div class="tedi-sheet__handle-zone" data-name="sheet-handle" aria-hidden="true"><span class="tedi-sheet__handle"></span></div>
+            <div class="tedi-sheet__handle-zone" aria-hidden="true"><span class="tedi-sheet__handle"></span></div>
         @endif
         {{ $slot }}
+        @if ($dismiss)
+            <button type="button" tabindex="-1" class="tedi-sheet__dismiss sr-only" x-on:click="close()">{{ __('tedi::tedi.close') }}</button>
+        @endif
     </div>
-    @if ($dismiss)
-        <button type="button" tabindex="-1" class="sr-only" data-tedi-sheet-dismiss x-show="active" x-on:click="hide()">{{ __('tedi::tedi.sheet.close') }}</button>
-    @endif
 </div>

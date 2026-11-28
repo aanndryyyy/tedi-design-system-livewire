@@ -25,6 +25,11 @@ use Tedi\Livewire\Tedi;
  *     `tedi:date-input` to its text field. A control in a component's own
  *     template cannot find that component through the stack, so nothing finds
  *     it implicitly.
+ *   - inlineEdit(): Angular's inline edit `childContext`. `tedi:inline-edit`
+ *     is a class component for the same reason as the form field: its
+ *     constructor builds the context before the `control` slot renders, and
+ *     the editor finds it on the stack. The editor paints its own surface and
+ *     earns no clear button.
  *
  * It is mutable only through register() and id(); everything else is fixed
  * when the provider builds it.
@@ -43,7 +48,7 @@ final class FieldContext
     private ?string $id = null;
 
     private function __construct(
-        /** 'form-field' | 'date-input' (a date field's child context). */
+        /** 'form-field' | 'date-input' (a date field's child context) | 'inline-edit'. */
         public readonly string $provider,
         /** small|default|large, normalised. */
         public readonly string $size,
@@ -86,6 +91,18 @@ final class FieldContext
     }
 
     /**
+     * Angular's inline edit `childContext`
+     * (angular/src/tedi/components/form/inline-edit/inline-edit.component.ts):
+     * the editor defaults to `small`, paints its own surface (no field box),
+     * is never `valid`, and opts out of the clear button. `invalid` and
+     * `disabled` are the inline edit's, already merged with a wrapping field's.
+     */
+    public static function inlineEdit(bool $invalid = false, bool $disabled = false): self
+    {
+        return new self('inline-edit', 'small', null, false, null, null, false, $disabled, $invalid);
+    }
+
+    /**
      * Register a control (Angular's `contentChild(TEDI_FORM_FIELD_CONTROL)`).
      * Only the first control registers; an empty description registers
      * nothing (`tedi:form.label` reads the context without being a control).
@@ -113,6 +130,10 @@ final class FieldContext
      */
     public function ownsSurface(): bool
     {
+        if ($this->provider === 'inline-edit') {
+            return false;
+        }
+
         if ($this->provider !== 'form-field') {
             return true;
         }
@@ -137,7 +158,7 @@ final class FieldContext
 
     /**
      * What a control reads:
-     *   provider     'form-field' | 'date-input'
+     *   provider     'form-field' | 'date-input' | 'inline-edit'
      *   size         'small' | 'default' | 'large'
      *   ownsSurface  bool — the field's box paints the surface, not the control
      *   invalid      bool — the field's `invalid` (or an enclosing input

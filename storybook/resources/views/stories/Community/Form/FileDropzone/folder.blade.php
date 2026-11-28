@@ -17,4 +17,4 @@
     ],
 ])
 
-<tedi:file-dropzone :input-id="$inputId" :name="$name" :upload-folder="(bool) $uploadFolder" />
+<tedi:community-file-dropzone :input-id="$inputId" :name="$name" :upload-folder="(bool) $uploadFolder" />

@@ -27,6 +27,8 @@
     type="button"
     x-data="{ open: false }"
     x-on:click="open = ! open"
+    aria-expanded="false"
+    x-bind:aria-expanded="open ? 'true' : 'false'"
     x-bind:aria-label="open ? @js(__('tedi::tedi.header.toggle.true')) : @js(__('tedi::tedi.header.toggle.false'))"
     {{ $attributes->class(['tedi-sidenav-toggle']) }}
 >

@@ -18,4 +18,4 @@
     ],
 ])
 
-<tedi:file-dropzone :input-id="$inputId" :name="$name" :disabled="(bool) $disabled" />
+<tedi:community-file-dropzone :input-id="$inputId" :name="$name" :disabled="(bool) $disabled" />

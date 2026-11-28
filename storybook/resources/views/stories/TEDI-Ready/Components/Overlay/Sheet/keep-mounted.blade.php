@@ -6,12 +6,12 @@
     'args' => [],
 ])
 
-{{-- This port always keeps the panel mounted (CONVENTIONS.md §8), so
-     upstream's keepMounted prop is implied rather than passed. --}}
+{{-- This port always keeps the panel mounted (CONVENTIONS.md §8);
+     `keep-mounted` is passed as upstream passes it, and changes nothing. --}}
 <tedi:sheet>
     <tedi:sheet-trigger><tedi:button icon-start="edit_note">Märkmed</tedi:button></tedi:sheet-trigger>
-    <tedi:sheet-content>
-            <tedi:sheet-header title="Märkmed" variant="default" />
+    <tedi:sheet-content keep-mounted>
+            <tedi:sheet-header close-button title="Märkmed" variant="default" />
             <tedi:sheet-body>
                 <tedi:form-field>
                     <x-slot:label><tedi:form.label for="sheet-persisted-note">Märkus</tedi:form.label></x-slot:label>

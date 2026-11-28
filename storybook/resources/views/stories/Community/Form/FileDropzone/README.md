@@ -4,6 +4,10 @@ FileDropzoneComponent is a component that allows users to drag and drop files or
 <a href="https://www.tedi.ee/1ee8444b7/p/70876f-file-dropzone" target="_BLANK">Zeroheight ↗</a>
 
 <!--
+Deprecated upstream in favour of the TEDI-Ready FileDropzone. Since the Angular
+10.0.0 sync this component is `tedi:community-file-dropzone`; `tedi:file-dropzone`
+is the TEDI-Ready one (TEDI-Ready/Components/Form/FileDropzone).
+
 Ported as a documented subset: the markup plus the native file input, with the
 file list and its validation supplied by the server (`:files`, `state`,
 `has-error`, `error`) instead of by Angular's FileService / ControlValueAccessor

@@ -2,6 +2,162 @@
 
 ## Unreleased
 
+### Angular 10.0.0 / React 21.0.0 sync
+
+Syncs Angular 10.0.0-rc.27 → 10.0.0, React 21.0.0-rc.24 → 21.0.0 and core
+6.13.0 → 6.14.0. **Breaking:** `sheet-header`'s defaults, `file-upload`'s size
+format, the community dropzone's label key, `<tedi:file-dropzone>` now
+being the TEDI-Ready dropzone, and `sheet` / `table-card` now following
+Angular's own components (class names, slots, behaviour); the README's
+"Upgrading" section covers them all. New: `skip-links` and `inline-edit`.
+
+Dependencies
+
+- `@tedi-design-system/core` 6.13.0 → 6.14.0 (Figma variable refresh:
+  `--layout-footer-bottom-padding-x` and `--table-striped` change value; no
+  token is removed).
+- Storybook app: `laravel/framework` 12.73.0 → 12.74.0, `livewire/livewire`
+  4.4.9 → 4.4.10 and transitive patches. Laravel stays on 12: Blast caps it.
+
+`inline-edit` (new)
+
+- `tedi:inline-edit` (Angular 10.0.0, with React 21.0.0's draft revert): a
+  value shown as text with an edit icon that opens its `control` slot in
+  place. Enter or focus leaving commits, Escape cancels and restores the
+  editor's values on entry (`revert-on-cancel`). With `wire:model.live.blur` on the
+  control, commit syncs the value. `tedi-inline-edit:edit-start` /
+  `:edit-commit` / `:edit-cancel` events, a `value` slot for a custom read
+  view, `read-only`, `disabled`, `invalid`, `size`, `edit-icon-position`,
+  `fit-content`, `sync-display`. The editor gets Angular's field context
+  (small, own surface, no clear button), so `tedi:inline-edit` is the second
+  class component. Bundled behaviour: `tediInlineEdit`. Stories: all 13
+  upstream exports.
+
+`skip-links` (new)
+
+- `tedi:skip-links` and `tedi:skip-link` (Angular #806): a strip of links
+  hidden until focused, or one default link to `#main-content`. The bundled
+  `tediSkipLinks` handler focuses the target by id instead of following the
+  fragment, and closes an open mobile sidenav. Stories: Default, Multiple
+  Links, Usage Example.
+
+`file-dropzone` (TEDI-Ready, new)
+
+- **BREAKING** `tedi:file-dropzone` is now Angular 10's TEDI-Ready
+  dropzone. The community dropzone, deprecated upstream, keeps its markup
+  and props as `tedi:community-file-dropzone`: rename the tag to keep it. Its two stylesheets now load scoped under the new
+  `data-tedi-community-file-dropzone` root attribute, because both dropzones
+  style `.tedi-file-dropzone`.
+- The new dropzone: a `role="button"` zone named by its label, instructions
+  and `required` note; drag and drop; the client selection pipeline in the
+  new bundled `tediFileDropzone` (`duplicates` skip / rename / replace,
+  `accept` / `max-size` / `validator`, the single-file trim,
+  `keep-rejected-files` rows or the rejection summary, announcements, focus
+  after a removal); the server-rendered list from `:files` with rejected
+  entries first, `show-file-size` and `file-template` rows. Sizes use
+  `Tedi::formatFileSize()`; the pure selection helpers moved from
+  `file-upload.js` into the shared `file-selection.js`.
+- Stories: `TEDI-Ready/Components/Form/FileDropzone`, 11 (With Reactive Forms
+  is a Livewire round trip, as FileUpload's).
+
+`sheet`
+
+- **BREAKING** The sheet is now a port of Angular 10.0.0's own
+  `overlay/sheet` instead of React's (CONVENTIONS.md §13), with Angular's
+  vendored `sheet.component.scss` in place of `sheet.module.scss`. The parts
+  emit Angular's classes: `tedi-sheet-header*`, `tedi-sheet-body*` and
+  `tedi-sheet-footer*` replace `tedi-sheet__header*`, `tedi-sheet__title`,
+  `tedi-sheet__collapse-toggle`, `tedi-sheet__body*` and
+  `tedi-sheet__footer*`; the radius is a `tedi-sheet__panel--radius-*`
+  class, not an inline `--tedi-sheet-radius`; the closed overlay is `hidden`
+  instead of `tedi-sheet__overlay--hidden`; the root carries `tedi-sheet`
+  (`display: contents`). `data-status` reads `closed`, not `unmounted`.
+- **BREAKING** Behaviour follows Angular: `collapsed` is kept across closing
+  and reopening; a sheet open on page load does not take focus; on open
+  `cdkFocusInitial` is honoured; on close focus returns only while it is
+  still in the sheet (falling back to the trigger); outside dismissal runs
+  on `click` rather than `pointerdown` and ignores clicks in a modal or
+  another sheet; Escape with a modifier key no longer closes. The visually
+  hidden dismiss buttons sit inside the panel (`tedi-sheet__dismiss`,
+  labelled with `tedi.close`).
+- **BREAKING** `tedi:sheet-header`'s brand close button is the
+  `tedi:closing-button`, recoloured by the stylesheet, instead of a
+  `neutral-inverted` `tedi:button`. It defaults to `variant="default"`
+  without a close button (Angular, and React #1188).
+- New: `tedi:sheet-close` (Angular's `tediSheetClose`), which marks its
+  child instead of wrapping it, so the footer's direct-child rules reach it;
+  the footer's `tedi-sheet-footer-end` attribute; the header's `content`
+  slot; `panel-class` and `keep-mounted` (accepted; the content is always
+  mounted) on `tedi:sheet-content`; a `tedi-sheet:snap-point-change` event
+  (Angular's `snapPointChange`); `close()` in the Alpine scope.
+- Deprecated: `tedi:sheet-closer` (now an alias of `tedi:sheet-close`), the
+  footer's `end` slot (use `tedi-sheet-footer-end`) and the header's default
+  slot as custom content (use the `content` slot).
+- The backdrop is hidden while the sheet is collapsed; the docked stories drop
+  `:show-overlay="false"`.
+- `card-stepper` and `dock-panel` render the Angular sheet parts.
+- Stories follow Angular's: the Default story's controls, Header type's new
+  Custom header example, Content navigation's live selection count,
+  `checkbox-group` lists, and footers with `tedi-sheet-footer-end`.
+
+`file-upload`
+
+- **BREAKING** sizes follow the app locale through the new
+  `Tedi::formatFileSize()` (`1,5 MB`, `1,5 МБ`, `1.5 MB`; `kB`), and a
+  `max-size` of 0 is a limit.
+- An `accept` extension matches as a suffix (`.tar.gz`); the success text hides
+  whenever the field is invalid.
+
+`header`, `sidenav.toggle`, `header.toggle`
+
+- Re-vendored header SCSS: the header stacks above the content after it and
+  drops its shadow while the mobile menu is open. Both toggles now set
+  `aria-expanded`.
+
+`table-of-contents`
+
+- Re-vendored SCSS (#758): the whole sticky card scrolls, heading included;
+  row padding subtracts the active bar. `scroll-active-into-view` scrolls back
+  to the top for the first item.
+
+`table-card`
+
+- **BREAKING** Ported from Angular's new `content/table-card` instead of
+  React's (CONVENTIONS.md §13), with the parts `tedi:table-card-row`,
+  `tedi:table-card-group`, `tedi:table-card-summary` and
+  `tedi:table-card-actions`. The default slot now holds the rows; groups,
+  the summary, the footer and the end slot are the `groups`, `summary`,
+  `actions` and `end-slot` slots. The host is `<tedi-table-card>` around the
+  card, the class names are Angular's (`tedi-table-card-rows`,
+  `tedi-table-card-row`, `tedi-table-card-actions`, …), a numeric
+  `label-width` is pixels, and the title labels the checkbox even with a
+  subtitle. README → "Upgrading" lists every change.
+- **BREAKING** `tedi:text-group-list` is removed, with React's
+  `text-group.module.scss`, the scoped glue file and the restated card
+  separator rule. Re-vendored Angular's table-card, -group, -summary and
+  -actions SCSS.
+- `rows`, an array `summary`, `default-open` and `default-selected` are kept
+  as deprecated aliases. New: `label-for` / `label-id` on rows, groups with
+  their own layout and actions, `padding` and `row-gap` on groups.
+- A click on a `[role=button|combobox|link]` in the collapsible header no
+  longer toggles it; the collapse arrow is small unless `arrow-type="secondary"`
+  (React #1197; Angular has the same guard and sizes).
+- Stories follow Angular's: Default, Simple Card, With Actions, Is Accordion,
+  Has Children Rows. With Responsive Layout is skipped (breakpoint props).
+
+`attachment`
+
+- The error icon is named `file-attachment.invalid` only when there is no error
+  text.
+
+Translations
+
+- The Angular block is regenerated: new keys for skip-links, file-dropzone,
+  attachment, sheet, table-card and inline-edit. `file-dropzone.label` is
+  renamed to `file-dropzone.instructions` (**BREAKING** for overrides).
+  `sheet.collapse`, `sheet.expand` and `table-card.select-row` move out of
+  the React block.
+
 ### Angular 10.0.0-rc.27 / React 21.0.0-rc.24 sync
 
 Syncs Angular 10.0.0-rc.21 → 10.0.0-rc.27 and React 21.0.0-rc.17 →

@@ -13,15 +13,15 @@
             <tedi:sheet>
             <tedi:sheet-trigger><tedi:button variant="secondary" icon-start="tune">Seaded</tedi:button></tedi:sheet-trigger>
             <tedi:sheet-content>
-            <tedi:sheet-header title="Seaded" variant="default" />
+            <tedi:sheet-header close-button title="Seaded" variant="default" />
             <tedi:sheet-body>
-                <tedi:vertical-spacing :size="0.5">
+                <tedi:checkbox-group direction="vertical">
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-footer-left-lengths" name="sheet-footer-left-lengths" value="lengths" checked /> Näita pikkusi</tedi:form.label>
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-footer-left-angles" name="sheet-footer-left-angles" value="angles" /> Näita nurki</tedi:form.label>
-                </tedi:vertical-spacing>
+                </tedi:checkbox-group>
             </tedi:sheet-body>
             <tedi:sheet-footer align="left">
-                <tedi:sheet-closer><tedi:button variant="secondary">Tühista</tedi:button></tedi:sheet-closer>
+                <tedi:sheet-close><tedi:button variant="secondary">Tühista</tedi:button></tedi:sheet-close>
                 <tedi:button>Rakenda</tedi:button>
             </tedi:sheet-footer>
         </tedi:sheet-content>
@@ -34,15 +34,15 @@
             <tedi:sheet>
             <tedi:sheet-trigger><tedi:button variant="secondary" icon-start="tune">Seaded</tedi:button></tedi:sheet-trigger>
             <tedi:sheet-content>
-            <tedi:sheet-header title="Seaded" variant="default" />
+            <tedi:sheet-header close-button title="Seaded" variant="default" />
             <tedi:sheet-body>
-                <tedi:vertical-spacing :size="0.5">
+                <tedi:checkbox-group direction="vertical">
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-footer-center-lengths" name="sheet-footer-center-lengths" value="lengths" checked /> Näita pikkusi</tedi:form.label>
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-footer-center-angles" name="sheet-footer-center-angles" value="angles" /> Näita nurki</tedi:form.label>
-                </tedi:vertical-spacing>
+                </tedi:checkbox-group>
             </tedi:sheet-body>
             <tedi:sheet-footer align="center">
-                <tedi:sheet-closer><tedi:button variant="secondary">Tühista</tedi:button></tedi:sheet-closer>
+                <tedi:sheet-close><tedi:button variant="secondary">Tühista</tedi:button></tedi:sheet-close>
                 <tedi:button>Rakenda</tedi:button>
             </tedi:sheet-footer>
         </tedi:sheet-content>
@@ -55,15 +55,15 @@
             <tedi:sheet>
             <tedi:sheet-trigger><tedi:button variant="secondary" icon-start="tune">Seaded</tedi:button></tedi:sheet-trigger>
             <tedi:sheet-content>
-            <tedi:sheet-header title="Seaded" variant="default" />
+            <tedi:sheet-header close-button title="Seaded" variant="default" />
             <tedi:sheet-body>
-                <tedi:vertical-spacing :size="0.5">
+                <tedi:checkbox-group direction="vertical">
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-footer-right-lengths" name="sheet-footer-right-lengths" value="lengths" checked /> Näita pikkusi</tedi:form.label>
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-footer-right-angles" name="sheet-footer-right-angles" value="angles" /> Näita nurki</tedi:form.label>
-                </tedi:vertical-spacing>
+                </tedi:checkbox-group>
             </tedi:sheet-body>
             <tedi:sheet-footer align="right">
-                <tedi:sheet-closer><tedi:button variant="secondary">Tühista</tedi:button></tedi:sheet-closer>
+                <tedi:sheet-close><tedi:button variant="secondary">Tühista</tedi:button></tedi:sheet-close>
                 <tedi:button>Rakenda</tedi:button>
             </tedi:sheet-footer>
         </tedi:sheet-content>
@@ -76,15 +76,15 @@
             <tedi:sheet>
             <tedi:sheet-trigger><tedi:button variant="secondary" icon-start="tune">Seaded</tedi:button></tedi:sheet-trigger>
             <tedi:sheet-content>
-            <tedi:sheet-header title="Seaded" variant="default" />
+            <tedi:sheet-header close-button title="Seaded" variant="default" />
             <tedi:sheet-body>
-                <tedi:vertical-spacing :size="0.5">
+                <tedi:checkbox-group direction="vertical">
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-footer-full-lengths" name="sheet-footer-full-lengths" value="lengths" checked /> Näita pikkusi</tedi:form.label>
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-footer-full-angles" name="sheet-footer-full-angles" value="angles" /> Näita nurki</tedi:form.label>
-                </tedi:vertical-spacing>
+                </tedi:checkbox-group>
             </tedi:sheet-body>
             <tedi:sheet-footer full-width>
-                <tedi:sheet-closer><tedi:button variant="secondary">Tühista</tedi:button></tedi:sheet-closer>
+                <tedi:sheet-close><tedi:button variant="secondary">Tühista</tedi:button></tedi:sheet-close>
                 <tedi:button>Rakenda</tedi:button>
             </tedi:sheet-footer>
         </tedi:sheet-content>
@@ -92,22 +92,22 @@
         </div>
     </tedi:vertical-spacing>
     <tedi:vertical-spacing :size="0.25">
-        <tedi:text as="p" modifiers="small" color="secondary">fullWidth + right</tedi:text>
+        <tedi:text as="p" modifiers="small" color="secondary">fullWidth + end</tedi:text>
         <div>
             <tedi:sheet>
             <tedi:sheet-trigger><tedi:button variant="secondary" icon-start="tune">Seaded</tedi:button></tedi:sheet-trigger>
             <tedi:sheet-content>
-            <tedi:sheet-header title="Seaded" variant="default" />
+            <tedi:sheet-header close-button title="Seaded" variant="default" />
             <tedi:sheet-body>
-                <tedi:vertical-spacing :size="0.5">
+                <tedi:checkbox-group direction="vertical">
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-footer-full-right-lengths" name="sheet-footer-full-right-lengths" value="lengths" checked /> Näita pikkusi</tedi:form.label>
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-footer-full-right-angles" name="sheet-footer-full-right-angles" value="angles" /> Näita nurki</tedi:form.label>
-                </tedi:vertical-spacing>
+                </tedi:checkbox-group>
             </tedi:sheet-body>
             <tedi:sheet-footer full-width>
-                <tedi:sheet-closer><tedi:button variant="secondary">Tühista</tedi:button></tedi:sheet-closer>
+                <tedi:sheet-close><tedi:button variant="secondary">Tühista</tedi:button></tedi:sheet-close>
                 <tedi:button>Rakenda</tedi:button>
-                <x-slot:end><tedi:button variant="secondary" icon-start="more_vert" icon-only aria-label="Rohkem valikuid" title="Rohkem valikuid" /></x-slot:end>
+                <tedi:button variant="secondary" icon-start="more_vert" icon-only aria-label="Rohkem valikuid" title="Rohkem valikuid" tedi-sheet-footer-end />
             </tedi:sheet-footer>
         </tedi:sheet-content>
             </tedi:sheet>

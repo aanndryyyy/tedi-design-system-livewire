@@ -591,6 +591,17 @@ class SidenavComponentsTest extends TestCase
         $this->assertHasClass('tedi-sidenav-toggle__icon', $html, 'tedi-sidenav-toggle__icon');
     }
 
+    /** Angular 10.0.0: aria-expanded follows isMobileOpen(). */
+    public function test_toggle_aria_expanded_follows_the_drawer(): void
+    {
+        $closed = Blade::render('<tedi:sidenav.toggle :mobile="true" />');
+        $this->assertStringContainsString('aria-expanded="false"', $closed);
+        $this->assertStringContainsString('x-bind:aria-expanded="tediSidenavToggleOpen ? \'true\' : \'false\'"', $closed);
+
+        $open = Blade::render('<tedi:sidenav.toggle :mobile="true" :mobile-open="true" />');
+        $this->assertStringContainsString('aria-expanded="true"', $open);
+    }
+
     /** !isMobile() -> --hidden */
     public function test_toggle_hidden_class(): void
     {

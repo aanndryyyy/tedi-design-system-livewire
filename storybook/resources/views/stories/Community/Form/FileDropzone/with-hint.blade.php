@@ -15,4 +15,4 @@
     ],
 ])
 
-<tedi:file-dropzone :name="$name" :label="$label" />
+<tedi:community-file-dropzone :name="$name" :label="$label" />

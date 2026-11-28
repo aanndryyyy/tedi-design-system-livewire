@@ -1,326 +1,271 @@
 {{--
     TEDI Table Card.
-    Port of react/src/tedi/components/content/table-card/table-card.tsx
-    (CONVENTIONS.md §13).
+    Port of angular/src/tedi/components/content/table-card/table-card.component.{ts,html}
+    and table-card.utils.ts (Angular 10.0.0). Until 10.0.0 it was ported from
+    React's content/table-card (CONVENTIONS.md §13); Angular is the source now,
+    and the React-only API survives only as the deprecated aliases below.
 
     One table row as a stacked card of label / value pairs — the readable
-    mobile counterpart of a table. Rows are data: `rows` is an array of
-    ['label' => …, 'value' => …, 'bold' => bool, 'colSpan' => int]. A string
-    label is wrapped in a label (`label-size` picks small / default); a string
-    value is escaped; any Htmlable (`new HtmlString(…)`, a rendered view) is
-    emitted as-is — the stand-in for React's ReactNode.
+    counterpart of `tedi:table` on narrow viewports.
 
-    COMPOSITION. Upstream builds it from React's `Card` / `Card.Content` and
-    `TextGroupList`. Here:
-      * the card is this package's (Angular's) `<tedi:card>` / `<tedi:card-content>`
-        — React's card.module.scss is NOT loaded, because it styles `.tedi-card`
-        itself, which Angular's card stylesheet already owns;
-      * the rows are `<tedi:text-group-list>`, the port of React's
-        `TextGroupList`, whose stylesheet (React's text-group.module.scss) is
-        loaded scoped under `.tedi-table-card` (CONVENTIONS.md §13.7) so that it
-        does not restyle the Angular `<tedi:text-group>`.
+    PARTS AND SLOTS. Angular projects its children by selector. A Blade slot
+    cannot be split by element, so each projection point is a slot of its own
+    (CONVENTIONS.md §3, `<ng-content select>` → named slot):
 
-    THE SEPARATOR — A DOCUMENTED DIVERGENCE. React's `Card.Content hasSeparator`
-    emits `tedi-card__content--separator`, a 1px `--card-border-primary` bottom
-    border defined in React's card.module.scss. Angular's card-content has no
-    separator. The class is emitted under React's name, and its one
-    declaration is restated in table-card.composition.scss, scoped to
-    `.tedi-table-card` — the only rule behind this component that is not
-    vendored verbatim. A consumer's child block (see `children` below) uses
-    the same class: `<tedi:card-content class="tedi-card__content--separator">`.
+        default slot      `tedi:table-card-row`s — the card's one `<dl>`
+        `groups`          `tedi:table-card-group`s, after the rows
+        `summary`         a `tedi:table-card-summary`, after the groups
+        `actions`         the footer's buttons, rendered in a `tedi:table-card-actions`
+                          (Angular's `tedi-table-card-actions` has no inputs, so
+                          the slot stands for the tag)
+        `end-slot`        Angular's `[tediTableCardEndSlot]`, at the end of the header
 
-    COMPOSED PRIMITIVES, AND WHAT THEY CHANGE.
-      * React's `Text` is a bare `cn()` over className, modifiers and color, so
-        the title, subtitle and bold values are written as plain elements with
-        React's exact class strings rather than through `<tedi:text>`, whose
-        Angular default `color="primary"` would add a class React does not.
-        The collapsible title keeps React `Text`'s `tabindex="-1"` (it has an id).
-      * React's `Label` becomes `<tedi:form.label>`, i.e. Angular's label:
-        `tedi-label tedi-label--secondary [tedi-label--small]`. Angular's
-        `--small` sets only the font size; React's also sets the small weight and
-        line height, so small labels here keep the body line height.
-      * React's `Checkbox` becomes `<tedi:checkbox>` (Angular's bare
-        `input[tedi-checkbox]`) inside a `<tedi:form.label>` carrying React's
-        `data-name="check"`, which keeps table-card.module's
-        `__header--select-title [data-name='check']` rule live. React's
-        `tedi-checkbox` wrapper / `tedi-checkbox__label` vocabulary is not
-        Angular's and is not emitted.
-      * React's `CollapseButton` becomes `<tedi:collapse-button>`.
+    The rows, groups and summary read the card's layout, label size, columns and
+    padding through the `@aware` lookup (Angular: `inject()` /
+    TEDI_TABLE_CARD_ROWS_CONTEXT). See `tedi:table-card-group` for what that
+    implies.
 
-    STATE (CONVENTIONS.md §8). Open / closed lives in Alpine on the root
+    MARKUP. The host is `<tedi-table-card class="tedi-table-card">` and carries
+    `$attributes`; inside it is Angular's `tedi:card` (class `tedi-table-card__card`)
+    with padding 0, `role="group"` and the `aria-label` when one is given.
+    `tedi:text` renders the title and subtitle, `tedi:form.label` the row labels,
+    `tedi:checkbox` the selection and `tedi:collapse-button` the toggle.
+
+    STATE (CONVENTIONS.md §8). Open / closed lives in Alpine on the host
     (`tediTableCardOpen`), shared with the collapse button through its `state`
-    prop. Everything state-dependent — the body's `hidden`, the header
-    separator when there are no actions — is rendered statically for the
-    initial state and also bound. A click anywhere on the header row toggles,
-    except on an `a, button, input, select, textarea, label` (as upstream).
-    `open` / `default-open` and `selected` / `default-selected` both just set
-    the initial state; `onOpenChange` / `onSelectedChange` are not re-emitted —
-    bind `x-on:click` / `wire:model` through the markup instead. The selection
-    checkbox is a real form control named `{id}-select` with value `selected`.
+    prop. The body's `hidden` is rendered for the initial state and also bound.
+    A click anywhere on the collapse row toggles, except on an
+    `a, button, input, select, textarea, label, [role=button], [role=combobox], [role=link]`
+    (as upstream). `open` / `selected` set only the initial state: Angular's
+    two-way `model()`s are not re-emitted — bind `x-on:click` / `wire:model`
+    through the markup instead. The selection checkbox is a real form control
+    named `{id}-select` with value `selected`.
 
-    CHILDREN. The default slot is React's `children`: extra full-width body
-    content after the rows that collapses with them (React's "child
-    row-groups"). Content in it is rendered while `<tedi:table-card>` is the
-    enclosing component, so a child `<tedi:card-content>` written without
-    `padding` inherits table-card's `padding` (if one was passed) via @aware,
-    not React's card-level 0. Pass `padding` on child blocks, as upstream's
-    stories do.
+    DEPRECATED, FROM THE REACT PORT (kept so existing markup renders):
+      * `rows` — the rows as data, ['label' => …, 'value' => …, 'bold' => bool,
+        'colSpan' => int]; each becomes a `tedi:table-card-row`, before the
+        slot's rows. A numeric `labelWidth` is now pixels, as in Angular (it
+        was a percent).
+      * `summary` as an array, ['label' => …, 'value' => …]; the slot wins.
+      * `default-open` and `default-selected`; `open` / `selected` win.
 
-    NOT PORTED: breakpoint props (`sm`, `md`, … — CONVENTIONS.md §7), and the
-    dev-only console warning for a collapsible card with no accessible name.
+    BLADE ADDITIONS: `title` and `subtitle` also take an Htmlable or a slot, and
+    `id` (the prefix of the generated ids, and the host's id when given).
 
-    The selection checkbox's default accessible name is the React-only label
-    key `table-card.select-row` (CONVENTIONS.md §13.6).
+    DROPPED CLASS (CONVENTIONS.md §4): `tedi-table-card-rows--vertical` on the
+    rows `<dl>` (here, in groups and in the summary), which Angular emits and its
+    SCSS never styles. See View\TableCardRows.
+
+    NOT PORTED: breakpoint props (`xs` … `xxl` — CONVENTIONS.md §7), and the
+    dev-mode console warning for a collapsible card with no accessible name.
 --}}
 @props([
-    /** Label / value pairs: [['label' => …, 'value' => …, 'bold' => bool, 'colSpan' => int], …]. */
-    'rows' => [],
-    /** Header title; string, Htmlable, or the `title` slot. Required for `collapsible`. */
+    /** Title shown in the header, collapsed too. It names a collapsible card's toggle. String, Htmlable, or the `title` slot. */
     'title' => null,
-    /** Secondary line under the title; string, Htmlable, or the `subtitle` slot. */
+    /** Secondary line under the title. String, Htmlable, or the `subtitle` slot. */
     'subtitle' => null,
-    /** h2|h3|h4|h5|h6 — heading tag for the title. */
+    /** h2|h3|h4|h5|h6 — heading tag for the title; its look stays body-sized unless `title-modifiers` says otherwise. */
     'titleElement' => 'h3',
-    /** Visual size / weight of the title (Text modifiers), e.g. 'h4' or ['h6']. */
+    /** Visual size / weight of the title (text modifiers), e.g. 'h4' or ['small', 'bold']. */
     'titleModifiers' => null,
-    /** Make the header a toggle that shows / hides the body. */
+    /** Turn the header into a toggle that shows and hides the body. */
     'collapsible' => false,
-    /** Initial open state. Ignored when `open` is set. */
-    'defaultOpen' => true,
-    /** Open state; in Blade also only the initial value. */
-    'open' => null,
-    /** default|secondary — collapse indicator style. */
+    /** default|secondary — the collapse indicator: a plain chevron, or a circular outlined arrow. */
     'arrowType' => 'default',
-    /** Emphasised summary / total row: ['label' => …, 'value' => …]. */
-    'summary' => null,
-    /** Show a leading checkbox to select the row. */
+    /** Whether a collapsible body starts expanded. Default true. Initial state only. */
+    'open' => null,
+    /** Show a leading checkbox that selects the row. */
     'selectable' => false,
-    /** Selected state; in Blade also only the initial value. */
+    /** Whether the row starts selected. Default false. Initial state only. */
     'selected' => null,
-    /** Initial selected state. Ignored when `selected` is set. */
-    'defaultSelected' => false,
-    /** small|default — label text size. */
-    'labelSize' => 'default',
-    /** Accessible name for the selection checkbox. Falls back to the translated "Select row". */
+    /** Accessible name of the checkbox when the title does not label it. Default: the translated "Select row". */
     'selectionLabel' => null,
-    /** Accessible name for the card region. */
+    /** Accessible name of the card (`role="group"`). Also names the toggle when there is no title or subtitle. */
     'ariaLabel' => null,
-    /** Root element id (also wires the collapsible ARIA). Generated when omitted. */
-    'id' => null,
-    /** horizontal|vertical — label beside value, or above it. */
+    /** horizontal|vertical — label beside its value, or above it. */
     'layout' => 'horizontal',
-    /** Number of equal-width columns. Best with layout="vertical". */
+    /** Number of columns the rows are arranged in. */
     'columns' => 1,
-    /** Label column width: CSS length, or a number read as a percent (upstream's TextGroupList). */
+    /** Label column width; a number is pixels. Default var(--text-group-label-width-sm) horizontal, auto vertical. */
     'labelWidth' => null,
-    /** left|right. Defaults to right in horizontal layout, left otherwise. */
+    /** left|right — label alignment in horizontal layout. Default right. */
     'labelAlign' => null,
-    /** left|right. Defaults to right in horizontal layout, left otherwise. */
+    /** left|right — value alignment in horizontal layout. Default right. */
     'valueAlign' => null,
-    /** start|center — label against value (horizontal only). */
+    /** start|center — vertical alignment of label and value in horizontal layout. */
     'rowAlign' => 'start',
-    /** Body padding, as card-content's `padding`: rem number, ['vertical'=>,'horizontal'=>] or ['top'=>,…]. */
+    /** small|default — row label size. */
+    'labelSize' => 'default',
+    /** Card padding, as card-content's: rem number, ['vertical'=>,'horizontal'=>] or ['top'=>,…]. */
     'padding' => 1,
-    /** Vertical gap between rows: CSS length, or a number read as rem. */
+    /** Gap between rows; a number is rems. Default the layout gutter vertical, 0 horizontal. */
     'rowGap' => null,
+    /** Blade: prefix of the generated ids, and the host's id when given. */
+    'id' => null,
+    /** Deprecated (React): the rows as data. Use `tedi:table-card-row`s in the slot. */
+    'rows' => [],
+    /** Deprecated (React) as an array ['label' => …, 'value' => …]. Use the `summary` slot. */
+    'summary' => null,
+    /** Deprecated (React): use `open`. */
+    'defaultOpen' => null,
+    /** Deprecated (React): use `selected`. */
+    'defaultSelected' => null,
 ])
 
 @use('Illuminate\Contracts\Support\Htmlable')
-@use('Illuminate\Support\HtmlString')
 @use('Illuminate\View\ComponentSlot')
+@use('Tedi\Livewire\View\TableCardRows')
 @php
-    $filledValue = fn ($value) => $value instanceof ComponentSlot ? $value->isNotEmpty() : filled($value);
+    $filled = fn ($value) => $value instanceof ComponentSlot ? $value->isNotEmpty() : ($value instanceof Htmlable || filled($value));
     $render = fn ($value) => $value instanceof Htmlable ? $value->toHtml() : e((string) ($value ?? ''));
 
+    $groups = $groups ?? null;
     $actions = $actions ?? null;
     $endSlot = $endSlot ?? null;
 
-    // LAYOUT_DEFAULTS
-    $isHorizontal = $layout === 'horizontal';
-    $layoutDefaults = $isHorizontal
-        ? ['labelAlign' => 'right', 'valueAlign' => 'right', 'labelWidth' => 'var(--text-group-label-width-sm)', 'rowGap' => '0']
-        : ['labelAlign' => 'left', 'valueAlign' => 'left', 'labelWidth' => 'auto', 'rowGap' => 'var(--layout-grid-gutters-16)'];
-    $resolvedLabelAlign = $labelAlign ?? $layoutDefaults['labelAlign'];
-    $resolvedValueAlign = $valueAlign ?? $layoutDefaults['valueAlign'];
-    $resolvedLabelWidth = $labelWidth ?? $layoutDefaults['labelWidth'];
-    // A numeric rowGap is rems (consistent with `padding`); strings pass through.
-    $resolvedRowGap = is_int($rowGap) || is_float($rowGap) ? $rowGap.'rem' : ($rowGap ?? $layoutDefaults['rowGap']);
+    $prefix = $id ?? \Tedi\Livewire\Tedi::id('tedi-table-card');
+    $bodyId = $prefix.'-body';
+    $titleId = $prefix.'-title';
+    $titleGroupId = $prefix.'-title-group';
+    $selectId = $prefix.'-select';
 
-    $id = $id ?? \Tedi\Livewire\Tedi::id('tedi-table-card');
-    $bodyId = $id.'-body';
-    $titleId = $id.'-title';
+    $isOpen = $collapsible ? (bool) ($open ?? $defaultOpen ?? true) : true;
+    $isSelected = (bool) ($selected ?? $defaultSelected ?? false);
 
-    $isOpen = $collapsible ? (bool) ($open ?? $defaultOpen) : true;
-    $isSelected = (bool) ($selected ?? $defaultSelected);
-    $selectionLabel = $selectionLabel ?? __('tedi::tedi.table-card.select-row');
+    $hasTitle = $filled($title);
+    $hasSubtitle = $filled($subtitle);
+    $hasTitleGroup = $hasTitle || $hasSubtitle;
+    $hasEndSlot = $filled($endSlot);
+    $hasRows = $slot->isNotEmpty() || ! empty($rows);
+    $hasGroups = $filled($groups);
+    $hasActions = $filled($actions);
+    $summaryIsSlot = $summary instanceof ComponentSlot;
+    $hasSummary = $summaryIsSlot ? $summary->isNotEmpty() : is_array($summary);
 
-    $hasTitle = $filledValue($title);
-    $hasSubtitle = $filledValue($subtitle);
-    $hasEndSlot = $filledValue($endSlot);
-    $hasActions = $filledValue($actions);
-    $hasSummary = is_array($summary);
-    $hasChildren = $slot->isNotEmpty();
+    $hasHeader = $selectable || $collapsible || $hasTitleGroup || $hasEndSlot;
 
-    $hasHeader = $selectable || $hasTitle || $hasSubtitle || $hasEndSlot || $collapsible;
-    $headerHasSeparator = $collapsible ? ($isOpen || $hasActions) : $selectable;
-    $tightenHeaderBottom = $isOpen && ! $headerHasSeparator;
-    $bodyHasSeparator = $hasSummary || $hasActions || $hasChildren;
-    $summaryHasSeparator = $hasActions;
-    $titleAsSelectionLabel = $selectable && ! $collapsible && $hasTitle && ! $hasSubtitle;
-    // Only a collapsible card without actions changes its header separator with state.
-    $separatorFollowsState = $collapsible && ! $hasActions;
+    // headerPadding(): without a separator, the body's top padding is the gap.
+    $sides = TableCardRows::paddingSides($padding);
+    $headerPadding = $collapsible ? $padding : ['top' => $sides['top'], 'right' => $sides['right'], 'bottom' => 0, 'left' => $sides['left']];
 
-    // Text: cn(className, modifiers → tedi-text--hN | text-X, color → tedi-text--X)
-    $modifierClasses = array_map(
-        fn ($m) => preg_match('/^h[1-6]$/', $m) ? 'tedi-text--'.$m : 'text-'.$m,
-        is_array($titleModifiers) ? $titleModifiers : (filled($titleModifiers) ? [$titleModifiers] : [])
-    );
-    $titleClass = implode(' ', array_merge(
-        ['tedi-table-card__title'],
-        $modifierClasses ? [] : ['tedi-table-card__title--body'],
-        $modifierClasses,
-    ));
+    // titleLabelsSelection(): the title is the checkbox's label only when it is not the toggle.
+    $titleLabelsSelection = $selectable && ! $collapsible && $hasTitle;
+    $resolvedSelectionLabel = $selectionLabel ?? __('tedi::tedi.table-card.select-row');
+    $titleColor = $collapsible && ! $hasSubtitle ? 'secondary' : 'primary';
+    $titleClasses = 'tedi-table-card__title'.(filled($titleModifiers) ? '' : ' tedi-table-card__title--body');
 
-    // renderRowLabel(): text-group-list wraps a string label in a (small or
-    // default) label itself; see its `label-size`.
-    $bold = fn ($value) => new HtmlString('<span class="text-bold">'.$render($value).'</span>');
+    $rowsInputs = compact('layout', 'columns', 'labelWidth', 'labelAlign', 'valueAlign', 'rowAlign', 'rowGap');
 
-    $items = array_map(fn ($row) => array_filter([
-        'label' => $row['label'] ?? '',
-        'value' => ($row['bold'] ?? false) ? $bold($row['value'] ?? '') : ($row['value'] ?? ''),
-        'colSpan' => $row['colSpan'] ?? null,
-    ], fn ($v) => $v !== null), $rows);
-
-    $headerPadding = $tightenHeaderBottom ? ['top' => 1, 'right' => 1, 'bottom' => 0, 'left' => 1] : 1;
+    $headingTag = in_array($titleElement, ['h2', 'h3', 'h4', 'h5', 'h6'], true) ? $titleElement : 'h3';
 
     $root = $attributes->class(['tedi-table-card'])->merge(array_filter([
         'id' => $id,
-        'aria-label' => $ariaLabel,
         'x-data' => $collapsible ? '{ tediTableCardOpen: '.($isOpen ? 'true' : 'false').' }' : null,
     ], fn ($v) => $v !== null));
-
-    $headerAttributes = new \Illuminate\View\ComponentAttributeBag(array_filter([
-        'class' => implode(' ', array_filter([
-            'tedi-table-card__header',
-            $titleAsSelectionLabel ? 'tedi-table-card__header--select-title' : null,
-            $headerHasSeparator ? 'tedi-card__content--separator' : null,
-        ])),
-        'x-bind:class' => $separatorFollowsState ? "{ 'tedi-card__content--separator': tediTableCardOpen }" : null,
-    ]));
 @endphp
 
-<tedi:card :padding="0" :attributes="$root">
-    @if ($hasHeader)
-        <tedi:card-content :padding="$headerPadding" :attributes="$headerAttributes">
-            @if ($titleAsSelectionLabel)
-                <{{ $titleElement }} class="tedi-table-card__heading">
-                    <tedi:form.label color="primary" data-name="check" class="flex align-items-center" style="gap: var(--form-checkbox-radio-inner-spacing)">
-                        <tedi:checkbox :id="$id.'-select'" :name="$id.'-select'" value="selected" :checked="$isSelected" />
-                        <span class="{{ $titleClass }} tedi-text--primary">{!! $render($title) !!}</span>
-                    </tedi:form.label>
-                </{{ $titleElement }}>
-            @elseif ($selectable)
-                <tedi:form.label data-name="check" class="flex align-items-center">
-                    <tedi:checkbox :id="$id.'-select'" :name="$id.'-select'" value="selected" :checked="$isSelected" />
-                    <span class="sr-only">{{ $selectionLabel }}</span>
-                </tedi:form.label>
-            @endif
-
-            @if ($collapsible)
-                <div
-                    class="tedi-table-card__collapse-row"
-                    x-on:click="if (! $event.target.closest('a, button, input, select, textarea, label')) tediTableCardOpen = ! tediTableCardOpen"
-                >
-                    <span class="tedi-table-card__title-group">
-                        @if ($hasTitle)
-                            <{{ $titleElement }} id="{{ $titleId }}" tabindex="-1" class="{{ $titleClass }}">{!! $render($title) !!}</{{ $titleElement }}>
-                        @endif
-                        @if ($hasSubtitle)
-                            <span class="text-small tedi-text--secondary">{!! $render($subtitle) !!}</span>
-                        @endif
-                    </span>
-                    @if ($hasEndSlot)
-                        <span class="tedi-table-card__end-slot">{!! $render($endSlot) !!}</span>
-                    @endif
-                    <tedi:collapse-button
-                        :hide-text="true"
-                        :arrow-type="$arrowType"
-                        :open="$isOpen"
-                        state="tediTableCardOpen"
-                        :aria-controls="$bodyId"
-                        :aria-label="$hasTitle ? null : $ariaLabel"
-                        :aria-labelledby="$hasTitle ? $titleId : null"
+<tedi-table-card {{ $root }}>
+    <tedi:card class="tedi-table-card__card" :padding="0" :role="$ariaLabel ? 'group' : null" :aria-label="$ariaLabel">
+        @if ($hasHeader)
+            <tedi:card-content class="tedi-table-card__header" :padding="$headerPadding">
+                @if ($selectable)
+                    <tedi:checkbox
+                        class="tedi-table-card__select"
+                        :id="$selectId"
+                        :name="$selectId"
+                        value="selected"
+                        :checked="$isSelected"
+                        :aria-label="$titleLabelsSelection ? null : $resolvedSelectionLabel"
+                        :aria-describedby="$hasTitle && ! $titleLabelsSelection ? $titleId : null"
                     />
+                @endif
+
+                @if ($collapsible)
+                    <div
+                        class="tedi-table-card__collapse-row"
+                        x-on:click="if (! $event.target.closest('a, button, input, select, textarea, label, [role=button], [role=combobox], [role=link]')) tediTableCardOpen = ! tediTableCardOpen"
+                    >
+                @endif
+
+                <div class="tedi-table-card__header-main">
+                    @if ($hasTitleGroup)
+                        <{{ $headingTag }} class="tedi-table-card__heading">
+                            <span class="tedi-table-card__title-group" id="{{ $titleGroupId }}">
+                                @if ($hasTitle)
+                                    <tedi:text
+                                        :as="$titleLabelsSelection ? 'label' : 'span'"
+                                        :id="$titleId"
+                                        :for="$titleLabelsSelection ? $selectId : null"
+                                        :color="$titleColor"
+                                        :modifiers="$titleModifiers"
+                                        :class="$titleClasses"
+                                    >{!! $render($title) !!}</tedi:text>
+                                @endif
+                                @if ($hasSubtitle)
+                                    <tedi:text color="secondary" modifiers="small">{!! $render($subtitle) !!}</tedi:text>
+                                @endif
+                            </span>
+                        </{{ $headingTag }}>
+                    @endif
+                    <span class="tedi-table-card__end-slot">@if ($hasEndSlot){!! $render($endSlot) !!}@endif</span>
                 </div>
-            @else
-                @if (($hasTitle || $hasSubtitle) && ! $titleAsSelectionLabel)
-                    <span class="tedi-table-card__title-group">
-                        @if ($hasTitle)
-                            <{{ $titleElement }} class="{{ $titleClass }}">{!! $render($title) !!}</{{ $titleElement }}>
-                        @endif
-                        @if ($hasSubtitle)
-                            <span class="text-small tedi-text--secondary">{!! $render($subtitle) !!}</span>
-                        @endif
-                    </span>
+
+                @if ($collapsible)
+                        <tedi:collapse-button
+                            :hide-text="true"
+                            :arrow-type="$arrowType"
+                            :size="$arrowType === 'secondary' ? 'default' : 'small'"
+                            :open="$isOpen"
+                            state="tediTableCardOpen"
+                            :aria-controls="$bodyId"
+                            :aria-label="$hasTitleGroup ? null : $ariaLabel"
+                            :aria-labelledby="$hasTitleGroup ? $titleGroupId : null"
+                        />
+                    </div>
                 @endif
-                @if ($hasEndSlot)
-                    <div class="tedi-table-card__end-slot">{!! $render($endSlot) !!}</div>
-                @endif
-            @endif
-        </tedi:card-content>
-    @endif
-
-    <div
-        id="{{ $bodyId }}"
-        @if ($hasActions) class="tedi-table-card__body--has-footer" @endif
-        @if (! $isOpen) hidden @endif
-        @if ($collapsible) x-bind:hidden="! tediTableCardOpen" @endif
-    >
-        <tedi:card-content :padding="$padding" @class(['tedi-card__content--separator' => $bodyHasSeparator])>
-            @if ($isHorizontal)
-                <tedi:text-group-list
-                    type="horizontal"
-                    :items="$items"
-                    :columns="$columns"
-                    :row-gap="$resolvedRowGap"
-                    :label-align="$resolvedLabelAlign"
-                    :value-align="$resolvedValueAlign"
-                    :label-width="$resolvedLabelWidth"
-                    :row-align="$rowAlign"
-                    :label-size="$labelSize"
-                />
-            @else
-                <tedi:text-group-list
-                    type="vertical"
-                    :items="$items"
-                    :columns="$columns"
-                    :row-gap="$resolvedRowGap"
-                    label-align="left"
-                    :label-width="$resolvedLabelWidth"
-                    :label-size="$labelSize"
-                />
-            @endif
-        </tedi:card-content>
-
-        {{ $slot }}
-
-        @if ($hasSummary)
-            <tedi:card-content :padding="1" background="tertiary" @class(['tedi-card__content--separator' => $summaryHasSeparator])>
-                <tedi:text-group-list
-                    type="horizontal"
-                    :label-align="$resolvedLabelAlign"
-                    value-align="right"
-                    :label-width="$resolvedLabelWidth"
-                    :items="[['label' => $summary['label'] ?? '', 'value' => $bold($summary['value'] ?? '')]]"
-                    :label-size="$labelSize"
-                />
             </tedi:card-content>
         @endif
-    </div>
 
-    @if ($hasActions)
-        <tedi:card-content :padding="['vertical' => 0.5, 'horizontal' => 1]" class="tedi-table-card__actions">
-            {{ $actions }}
-        </tedi:card-content>
-    @endif
-</tedi:card>
+        <div
+            @class([
+                'tedi-table-card__body',
+                'tedi-table-card__body--separator' => $collapsible,
+                'tedi-table-card__body--no-rows' => ! $hasRows,
+            ])
+            id="{{ $bodyId }}"
+            @if (! $isOpen) hidden @endif
+            @if ($collapsible) x-bind:hidden="! tediTableCardOpen" @endif
+        >
+            <tedi:card-content class="tedi-table-card__rows-content" :hidden="! $hasRows" :padding="$padding">
+                <dl class="{{ TableCardRows::classes($rowsInputs) }}" style="{{ TableCardRows::styles($rowsInputs) }}">
+                    @foreach ($rows as $row)
+                        <tedi:table-card-row
+                            :label="$row['label'] ?? null"
+                            :value="$row['value'] ?? null"
+                            :bold="$row['bold'] ?? false"
+                            :col-span="$row['colSpan'] ?? null"
+                        />
+                    @endforeach
+                    {{ $slot }}
+                </dl>
+            </tedi:card-content>
+
+            @if ($hasGroups)
+                {{ $groups }}
+            @endif
+
+            @if ($summaryIsSlot && $hasSummary)
+                {{ $summary }}
+            @elseif ($hasSummary)
+                {{-- Rendered inside `tedi:card` with padding 0: hand over the card's own values, or the lookup finds that 0. --}}
+                <tedi:table-card-summary :label="$summary['label'] ?? null" :label-size="$labelSize" :padding="$padding">{!! $render($summary['value'] ?? null) !!}</tedi:table-card-summary>
+            @endif
+        </div>
+
+        @if ($hasActions)
+            <tedi:table-card-actions :padding="$padding">
+                {{ $actions }}
+            </tedi:table-card-actions>
+        @endif
+    </tedi:card>
+</tedi-table-card>

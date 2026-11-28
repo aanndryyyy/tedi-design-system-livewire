@@ -17,7 +17,9 @@
 
     `aria-label` uses `sidenav.toggle.{true,false}`; upstream calls the same key
     with `isMobileOpen()`, and the generated lang files split parameterised keys
-    into that `.true`/`.false` pair.
+    into that `.true`/`.false` pair. `aria-expanded` follows the drawer too
+    (Angular 10.0.0); the header's stylesheet drops its shadow while it is
+    `true`.
 
     DRAWER OFFSET (Angular 8+). Upstream registers the toggle with
     `SideNavService`, which measures the bottom edge of the toggle's closest
@@ -42,6 +44,7 @@
     type="button"
     tedi-sidenav-toggle
     aria-label="{{ $mobileOpen ? __('tedi::tedi.sidenav.toggle.true') : __('tedi::tedi.sidenav.toggle.false') }}"
+    aria-expanded="{{ $mobileOpen ? 'true' : 'false' }}"
     {{ $attributes->class([
         'tedi-sidenav-toggle',
         'tedi-sidenav-toggle--hidden' => ! $mobile,
@@ -57,6 +60,7 @@
     x-on:tedi-sidenav:toggle.window="tediSidenavToggleOpen = $event.detail.open"
     x-on:resize.window="tediSidenavToggleOpen && $dispatch('tedi-sidenav:toggle', { open: true, top: tediSidenavToggleTop() })"
     x-on:click="tediSidenavToggleOpen = ! tediSidenavToggleOpen; $dispatch('tedi-sidenav:toggle', { open: tediSidenavToggleOpen, top: tediSidenavToggleTop() }); $dispatch('tedi-sidenav:close-all')"
+    x-bind:aria-expanded="tediSidenavToggleOpen ? 'true' : 'false'"
     x-bind:aria-label="tediSidenavToggleOpen ? @js(__('tedi::tedi.sidenav.toggle.true')) : @js(__('tedi::tedi.sidenav.toggle.false'))"
 >
     <tedi:icon

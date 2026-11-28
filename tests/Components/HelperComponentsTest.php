@@ -30,6 +30,9 @@ class HelperComponentsTest extends TestCase
         // Angular 10.0.0-rc.23 (#901): the error is a polite live region, no role.
         $this->assertStringContainsString('aria-live="polite"', $html);
         $this->assertStringNotContainsString('role="alert"', $html);
+        // Angular 10.0.0: the icon stays unnamed, the error text already says it.
+        $this->assertMatchesRegularExpression('/<tedi-icon[^>]*aria-hidden="true"[^>]*tedi-attachment__error-icon|<tedi-icon[^>]*tedi-attachment__error-icon[^>]*aria-hidden="true"/s', $html);
+        $this->assertStringNotContainsString('aria-label="Too large"', $html);
     }
 
     public function test_attachment_invalid_shows_error_visual_without_feedback_text(): void
@@ -42,6 +45,8 @@ class HelperComponentsTest extends TestCase
         // is verified by substring — "tedi-feedback-text" has no other class
         // in this component that contains it, so there's no collision risk.
         $this->assertStringNotContainsString('tedi-feedback-text', $html);
+        // …so the icon carries file-attachment.invalid instead (Angular 10.0.0).
+        $this->assertStringContainsString('aria-label="'.__('tedi::tedi.file-attachment.invalid').'"', $html);
     }
 
     public function test_attachment_vertical_direction_class(): void

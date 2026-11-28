@@ -373,7 +373,7 @@
   var DRAG_EXPAND_THRESHOLD = 40;
   var DRAG_START_THRESHOLD_TOUCH = 10;
   var DRAG_START_THRESHOLD_MOUSE = 2;
-  var DRAG_ZONE_SELECTOR = ".tedi-sheet__handle-zone, .tedi-sheet__header";
+  var DRAG_ZONE_SELECTOR = ".tedi-sheet__handle-zone, .tedi-sheet-header";
   var NO_DRAG_SELECTOR = [
     "a[href]",
     "button",
@@ -398,6 +398,7 @@
     '[tabindex]:not([tabindex="-1"])'
   ].join(", ");
   var CLOSE_DURATION = 300;
+  var OTHER_OVERLAY_SELECTOR = ".tedi-modal, .tedi-sheet__overlay";
   function closestInside(target, selector, panel) {
     var match = target.closest(selector);
     return match !== null && match !== panel && panel.contains(match);
@@ -410,14 +411,25 @@
       return style.display !== "none" && style.visibility !== "hidden";
     });
   }
+  function hasModifierKey(event) {
+    return event.altKey || event.shiftKey || event.ctrlKey || event.metaKey;
+  }
+  function initialFocusTarget(panel) {
+    var marked = panel.querySelector("[cdkFocusInitial], [cdkfocusinitial]");
+    if (marked) {
+      if (marked.matches(TABBABLE_SELECTOR + ", [tabindex]") && !marked.closest("[hidden], [inert]")) return marked;
+      return tabbables(marked)[0] || null;
+    }
+    return tabbables(panel)[0] || null;
+  }
   function sheet(config) {
     var cfg = config || {};
-    var initiallyCollapsed = !!cfg.collapsed;
+    var panelElement = null;
     return {
       open: !!cfg.open,
-      collapsed: initiallyCollapsed,
-      // useTransitionStatus: 'unmounted' | 'initial' | 'open' | 'close'.
-      status: cfg.open ? "open" : "unmounted",
+      collapsed: !!cfg.collapsed,
+      // 'closed' | 'initial' | 'open' | 'close'.
+      status: cfg.open ? "open" : "closed",
       active: !!cfg.open,
       content: {},
       snapIndex: null,
@@ -426,14 +438,16 @@
       // From the press, not the drag threshold: the panel holds the pointer
       // from then on, so its cursor (`--grabbing`) is the one shown.
       grabbing: false,
-      _onPointerDownOutside: null,
+      _onClickOutside: null,
+      _onPointerDown: null,
+      _pressStartedInside: false,
+      _onCloseClick: null,
       _onKeydown: null,
       _onBlur: null,
       _drag: null,
       _previouslyFocused: null,
       _previousOverflow: "",
       _scrollLocked: false,
-      _outsidePressTarget: null,
       _timer: null,
       _offMorph: null,
       /** The collapse toggle's open state — the inverse of `collapsed`. */
@@ -445,6 +459,7 @@
       },
       init: function() {
         var self = this;
+        var root = this.$el;
         this.$watch("open", function(value) {
           if (value) {
             self._onOpen();
@@ -455,16 +470,34 @@
         this.$watch("collapsed", function() {
           self.resetDrag();
         });
-        this._onPointerDownOutside = function(event) {
-          self._outsidePress(event);
+        this._onClickOutside = function(event) {
+          self._outsideClick(event);
+        };
+        this._onPointerDown = function(event) {
+          var panel = self._panelElement();
+          var overlay2 = panel ? panel.parentElement : null;
+          self._pressStartedInside = !!(overlay2 && event.target instanceof Node && overlay2.contains(event.target));
+        };
+        this._onCloseClick = function(event) {
+          if (event.__tediSheetClose) return;
+          var target = event.target;
+          var marked = target && target.closest ? target.closest("[data-tedi-sheet-close]") : null;
+          if (!marked || !root.contains(marked)) return;
+          event.__tediSheetClose = true;
+          self.close();
         };
         this._onKeydown = function(event) {
-          if (event.key === "Escape" && self.open && cfg.closeOnEscape !== false) self.hide();
+          if (event.key === "Escape" && !hasModifierKey(event) && self.open && cfg.closeOnEscape !== false) {
+            event.preventDefault();
+            self.close();
+          }
         };
         this._onBlur = function() {
           self.resetDrag();
         };
-        document.addEventListener("pointerdown", this._onPointerDownOutside, true);
+        document.addEventListener("pointerdown", this._onPointerDown, true);
+        document.addEventListener("click", this._onClickOutside, true);
+        root.addEventListener("click", this._onCloseClick);
         document.addEventListener("keydown", this._onKeydown);
         window.addEventListener("blur", this._onBlur);
         this.$nextTick(function() {
@@ -484,17 +517,30 @@
       destroy: function() {
         if (this._offMorph) this._offMorph();
         this._offMorph = null;
-        document.removeEventListener("pointerdown", this._onPointerDownOutside, true);
+        clearTimeout(this._timer);
+        document.removeEventListener("pointerdown", this._onPointerDown, true);
+        document.removeEventListener("click", this._onClickOutside, true);
+        this.$el.removeEventListener("click", this._onCloseClick);
         document.removeEventListener("keydown", this._onKeydown);
         window.removeEventListener("blur", this._onBlur);
+        this.resetDrag();
         this._unlockScroll();
       },
-      /** Called by `tedi:sheet-content` with its own options. */
-      register: function(contentConfig) {
+      /** Called by `tedi:sheet-content` with its own options and its panel. */
+      register: function(contentConfig, panel) {
+        if (panel) panelElement = panel;
         this.content = contentConfig || {};
         if (this.content.defaultSnapPoint !== null && this.content.defaultSnapPoint !== void 0) {
           this.snapIndex = this.content.defaultSnapPoint;
         }
+      },
+      /** Upstream's `close()`. */
+      close: function() {
+        this.hide();
+      },
+      /** Upstream's `toggle()`. */
+      toggle: function() {
+        this.open = !this.open;
       },
       show: function() {
         this.open = true;
@@ -502,8 +548,8 @@
       hide: function() {
         this.open = false;
       },
-      toggle: function() {
-        this.open = !this.open;
+      _panelElement: function() {
+        return panelElement || this.$refs && this.$refs.panel || null;
       },
       // -- trigger ----------------------------------------------------------
       _triggerElement: function() {
@@ -513,7 +559,7 @@
       },
       _syncTrigger: function() {
         var trigger = this._triggerElement();
-        var panel = this.$refs.panel;
+        var panel = this._panelElement();
         if (!trigger) return;
         trigger.setAttribute("aria-haspopup", "dialog");
         trigger.setAttribute("aria-expanded", this.open ? "true" : "false");
@@ -525,24 +571,25 @@
       },
       // -- open / close -----------------------------------------------------
       _onOpen: function() {
-        this.collapsed = initiallyCollapsed;
         this._activate(false);
       },
       _activate: function(onMount) {
         var self = this;
         clearTimeout(this._timer);
-        this._previouslyFocused = document.activeElement;
+        var active2 = document.activeElement;
+        this._previouslyFocused = active2 instanceof HTMLElement && active2 !== document.body ? active2 : null;
         this.active = true;
         if (!onMount) this.status = "initial";
         this._syncTrigger();
         if (this.content.lockScroll !== false) this._lockScroll();
         this.$nextTick(function() {
-          var panel = self.$refs.panel;
-          if (!panel) return;
+          var panel = self._panelElement();
+          if (!panel || !self.open) return;
+          if (!onMount) {
+            (initialFocusTarget(panel) || panel).focus({ preventScroll: true });
+          }
           void panel.offsetHeight;
-          if (self.open) self.status = "open";
-          var first = tabbables(panel)[0];
-          (first || panel).focus({ preventScroll: true });
+          self.status = "open";
         });
       },
       _onClose: function() {
@@ -551,27 +598,21 @@
         this.status = "close";
         this._syncTrigger();
         this._unlockScroll();
+        if (this.content.returnFocus !== false) this._restoreFocus();
         this._timer = setTimeout(function() {
           if (!self.open) {
             self.active = false;
-            self.status = "unmounted";
+            self.status = "closed";
           }
         }, CLOSE_DURATION);
-        var returnTo = this._previouslyFocused;
-        var outsidePress = this._outsidePressTarget !== null;
-        this._outsidePressTarget = null;
-        if (this.content.returnFocus === false || !returnTo || !returnTo.focus) return;
-        if (outsidePress) {
-          var panel = this.$refs.panel;
-          setTimeout(function() {
-            var current2 = document.activeElement;
-            if (self.open) return;
-            if (current2 && current2 !== document.body && !(panel && panel.contains(current2))) return;
-            returnTo.focus({ preventScroll: true });
-          }, 0);
-          return;
-        }
-        returnTo.focus({ preventScroll: true });
+      },
+      /** Only while focus is still in the sheet (or lost), so closing a docked sheet doesn't pull focus back from the page. */
+      _restoreFocus: function() {
+        var panel = this._panelElement();
+        var active2 = document.activeElement;
+        if (active2 && active2 !== document.body && !(panel && panel.contains(active2))) return;
+        var target = this._previouslyFocused || this._triggerElement();
+        if (target && target.focus) target.focus({ preventScroll: true });
       },
       _lockScroll: function() {
         if (this._scrollLocked) return;
@@ -584,21 +625,29 @@
         this._scrollLocked = false;
         document.body.style.overflow = this._previousOverflow;
       },
-      _outsidePress: function(event) {
-        if (!this.open || cfg.closeOnBackdropClick === false) return;
-        var panel = this.$refs.panel;
+      /** A click on the backdrop itself. */
+      onOverlayClick: function(event) {
+        if (event.target === event.currentTarget && cfg.closeOnBackdropClick !== false) this.close();
+      },
+      /** Without a backdrop the page receives the clicks, so they arrive here as outside the sheet. */
+      _outsideClick: function(event) {
+        var startedInside = this._pressStartedInside;
+        this._pressStartedInside = false;
+        if (!this.open || cfg.closeOnBackdropClick === false || startedInside) return;
+        var panel = this._panelElement();
+        var overlay2 = panel ? panel.parentElement : null;
         var trigger = this.$refs.trigger;
         var target = event.target;
-        if (panel && panel.contains(target)) return;
+        if (!(target instanceof Node)) return;
+        if (overlay2 && overlay2.contains(target)) return;
         if (trigger && trigger.contains(target)) return;
-        if (target.closest && target.closest("[data-tedi-sheet-dismiss]")) return;
-        this._outsidePressTarget = target;
-        this.hide();
+        if (target instanceof Element && target.closest(OTHER_OVERLAY_SELECTOR)) return;
+        this.close();
       },
-      /** Tab cycling inside the panel — FloatingFocusManager's `modal`. */
+      /** Tab cycling inside the panel — the CDK focus trap. */
       onPanelKeydown: function(event) {
         if (event.key !== "Tab" || !this.open || this.content.trapFocus === false) return;
-        var panel = this.$refs.panel;
+        var panel = this._panelElement();
         var items = tabbables(panel);
         if (items.length === 0) {
           event.preventDefault();
@@ -615,7 +664,7 @@
           first.focus();
         }
       },
-      // -- snap points and drag (sheet-content.tsx) -------------------------
+      // -- snap points and drag ---------------------------------------------
       _snaps: function() {
         var points = this.content.snapPoints;
         return points ? points.slice().sort(function(a, b) {
@@ -743,6 +792,10 @@
               }
             });
             this.snapIndex = nearest;
+            var panel = this._panelElement();
+            if (panel) {
+              panel.dispatchEvent(new CustomEvent("tedi-sheet:snap-point-change", { detail: { snapPoint: snaps[nearest] }, bubbles: true }));
+            }
           }
         } else if (this.collapsed && delta < -DRAG_EXPAND_THRESHOLD) {
           this.collapsed = false;
@@ -1214,11 +1267,11 @@
         clearTimeout(this._timer);
         this.resetDrag();
         this.active = false;
-        this.status = "unmounted";
+        this.status = "closed";
       },
       _focusFirst() {
         this.$nextTick(() => {
-          const panel = this.$refs.panel;
+          const panel = this._panelElement();
           if (!panel) return;
           const first = Array.prototype.find.call(panel.querySelectorAll(TABBABLE_SELECTOR2), (el) => el.tabIndex >= 0 && !el.closest("[hidden]"));
           (first || panel).focus({ preventScroll: true });
@@ -2024,11 +2077,70 @@
     }, ANNOUNCE_DELAY);
   }
 
-  // resources/js/src/file-upload.js
+  // resources/js/src/file-selection.js
   var ADD_ANNOUNCE_DELAY = 300;
-  var CLIENT = "data-tedi-file-upload-client";
-  var identity = (file) => `${file.name}:${file.size}:${file.lastModified}`;
+  var fileIdentity = (file) => `${file.name}:${file.size}:${file.lastModified}`;
+  var fileIdentityWithPath = (file) => {
+    var _a2;
+    return `${(_a2 = file.webkitRelativePath) != null ? _a2 : ""}:${fileIdentity(file)}`;
+  };
   var counted = (one, other, count) => (String(count) === "1" ? one : other || one) || "";
+  var formatCounted = (one, other, files, count) => counted(one, other, count).replace(":files", files).replace(":count", String(count));
+  var acceptTokens = (accept) => (accept || "").split(",").map((token) => token.trim().toLowerCase()).filter(Boolean);
+  function rejectionReasons(file, tokens, maxSize) {
+    const reasons = [];
+    if (tokens.length) {
+      const name = file.name.toLowerCase();
+      const mimeType = (file.type || "").toLowerCase();
+      const ok = tokens.some((token) => {
+        if (token.startsWith(".")) return name.endsWith(token);
+        if (token.endsWith("/*")) return !!mimeType && mimeType.startsWith(token.slice(0, -1));
+        return token === mimeType;
+      });
+      if (!ok) reasons.push("extension");
+    }
+    if (maxSize != null && file.size > maxSize) reasons.push("size");
+    return reasons;
+  }
+  function runValidator(root, validator, file, component) {
+    const Alpine = window.Alpine;
+    if (!validator || !Alpine || typeof Alpine.evaluate !== "function") return void 0;
+    try {
+      const result = Alpine.evaluate(root, validator, { scope: { file }, params: [file] });
+      return typeof result === "string" && result ? result : void 0;
+    } catch (error) {
+      console.error(`${component} validator failed`, error);
+      return void 0;
+    }
+  }
+  function rejectionSummary(rejections, labels) {
+    const builtIn = { extension: [], size: [] };
+    const custom = /* @__PURE__ */ new Map();
+    for (const { name, reasons, message } of rejections) {
+      const quoted = `'${name}'`;
+      reasons.forEach((reason) => builtIn[reason].push(quoted));
+      if (message) custom.set(message, [...custom.get(message) || [], quoted]);
+    }
+    const parts = [
+      ...Object.entries(builtIn).filter(([, names]) => names.length).map(
+        ([reason, names]) => formatCounted(labels[`${reason}Rejected`], labels[`${reason}RejectedPlural`], names.join(", "), names.length)
+      ),
+      ...Array.from(custom, ([message, names]) => `${message.replace(/[\s.]+$/, "")}: ${names.join(", ")}`)
+    ];
+    return parts.join(". ") || null;
+  }
+  function setInputFiles(input, files) {
+    if (!input) return;
+    try {
+      const transfer = new DataTransfer();
+      files.forEach((file) => transfer.items.add(file));
+      input.files = transfer.files;
+    } catch (error) {
+    }
+  }
+
+  // resources/js/src/file-upload.js
+  var CLIENT = "data-tedi-file-upload-client";
   function fileUpload(config = {}) {
     const {
       inputId = null,
@@ -2039,7 +2151,7 @@
       validator = null,
       labels = {}
     } = config;
-    const acceptTokens = (accept || "").split(",").map((token) => token.trim().toLowerCase()).filter(Boolean);
+    const acceptTokens2 = acceptTokens(accept);
     const keepsRejected = !!keepRejectedFiles && !!multiple;
     return {
       _addTimeout: null,
@@ -2099,10 +2211,10 @@
         if (!input || event.target !== input) return;
         const selected = Array.from(input.files || []);
         if (!selected.length) return;
-        const listed = new Set([...this._held, ...this._rejected.map((entry) => entry.file)].map(identity));
+        const listed = new Set([...this._held, ...this._rejected.map((entry) => entry.file)].map(fileIdentity));
         const duplicates = [];
         const fresh = [];
-        for (const file of selected) (listed.has(identity(file)) ? duplicates : fresh).push(file);
+        for (const file of selected) (listed.has(fileIdentity(file)) ? duplicates : fresh).push(file);
         const rejections = [];
         const accepted = [];
         const rejected = [];
@@ -2141,69 +2253,26 @@
         const message = messages.join(". ");
         this._addTimeout = setTimeout(() => announce(message, "assertive"), ADD_ANNOUNCE_DELAY);
       },
-      /** isAcceptedType() + the size check. */
+      /** isAcceptedType() + the size check (file-selection.js). */
       _reasons(file) {
-        const reasons = [];
-        if (acceptTokens.length) {
-          const extension = file.name.includes(".") ? `.${file.name.split(".").pop().toLowerCase()}` : "";
-          const mimeType = (file.type || "").toLowerCase();
-          const ok = acceptTokens.some((token) => {
-            if (token.startsWith(".")) return token === extension;
-            if (token.endsWith("/*")) return mimeType.startsWith(token.slice(0, -1));
-            return token === mimeType;
-          });
-          if (!ok) reasons.push("extension");
-        }
-        if (maxSize && file.size > maxSize) reasons.push("size");
-        return reasons;
+        return rejectionReasons(file, acceptTokens2, maxSize);
       },
       _validate(file) {
-        const Alpine = window.Alpine;
-        if (!validator || !Alpine || typeof Alpine.evaluate !== "function") return void 0;
-        try {
-          const result = Alpine.evaluate(this._root, validator, { scope: { file }, params: [file] });
-          return typeof result === "string" && result ? result : void 0;
-        } catch (error) {
-          console.error("tedi:file-upload validator failed", error);
-          return void 0;
-        }
+        return runValidator(this._root, validator, file, "tedi:file-upload");
       },
-      /**
-       * One message for every rejection: built-in reasons first, grouped by
-       * reason, then each validator message followed by the files it refused.
-       */
+      /** rejectionSummary() (file-selection.js). */
       _summary(rejections) {
-        const builtIn = { extension: [], size: [] };
-        const custom = /* @__PURE__ */ new Map();
-        for (const { name, reasons, message } of rejections) {
-          const quoted = `'${name}'`;
-          reasons.forEach((reason) => builtIn[reason].push(quoted));
-          if (message) custom.set(message, [...custom.get(message) || [], quoted]);
-        }
-        const parts = [
-          ...Object.entries(builtIn).filter(([, names]) => names.length).map(
-            ([reason, names]) => this._format(labels[`${reason}Rejected`], labels[`${reason}RejectedPlural`], names.join(", "), names.length)
-          ),
-          ...Array.from(custom, ([message, names]) => `${message.replace(/[\s.]+$/, "")}: ${names.join(", ")}`)
-        ];
-        return parts.join(". ") || null;
+        return rejectionSummary(rejections, labels);
       },
       _format(one, other, files, count) {
-        return counted(one, other, count).replace(":files", files).replace(":count", String(count));
+        return formatCounted(one, other, files, count);
       },
       /** rejectionError(): what the field's error text says about the files. */
       rejectionError() {
         return keepsRejected ? this._summary(this._rejected.map((entry) => entry.rejection)) : this._selectionError;
       },
       _setFiles(files) {
-        const input = this.$refs.input;
-        if (!input) return;
-        try {
-          const transfer = new DataTransfer();
-          files.forEach((file) => transfer.items.add(file));
-          input.files = transfer.files;
-        } catch (error) {
-        }
+        setInputFiles(this.$refs.input, files);
       },
       // -- buttons ----------------------------------------------------------
       openPicker() {
@@ -3737,6 +3806,48 @@
     };
   }
 
+  // resources/js/src/skip-links.js
+  var decodeId = (id) => {
+    try {
+      return decodeURIComponent(id);
+    } catch (e) {
+      return id;
+    }
+  };
+  var hasModifierKey2 = (event) => event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+  var opensInCurrentTab = (link) => (link.getAttribute("target") || "_self").toLowerCase() === "_self";
+  function skipLinks() {
+    return {
+      handleClick(event) {
+        if (event.defaultPrevented || hasModifierKey2(event)) return;
+        const link = event.target.closest("a[href^='#']");
+        const href = link ? link.getAttribute("href") : null;
+        if (!link || !href || !opensInCurrentTab(link)) return;
+        const id = href.slice(1);
+        const target = document.getElementById(id) || document.getElementById(decodeId(id));
+        if (!target) return;
+        event.preventDefault();
+        if (document.querySelector('button[tedi-sidenav-toggle][aria-expanded="true"]') && !target.closest(".tedi-sidenav")) {
+          window.dispatchEvent(new CustomEvent("tedi-sidenav:toggle", { detail: { open: false } }));
+        }
+        if (target.tabIndex < 0) {
+          const addedTabIndex = !target.hasAttribute("tabindex");
+          if (addedTabIndex) target.setAttribute("tabindex", "-1");
+          target.classList.add("tedi-skip-links__target");
+          target.addEventListener(
+            "blur",
+            () => {
+              target.classList.remove("tedi-skip-links__target");
+              if (addedTabIndex) target.removeAttribute("tabindex");
+            },
+            { once: true }
+          );
+        }
+        target.focus();
+      }
+    };
+  }
+
   // resources/js/src/search.js
   var FIELD_OVERLAY_GAP = 4;
   var FOCUSABLE_SELECTOR2 = [
@@ -4260,7 +4371,9 @@
     var targetRect = target.getBoundingClientRect();
     var margin = 8;
     var behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-    if (targetRect.top < scrollerRect.top + margin) {
+    if (target === host.querySelector(".tedi-table-of-contents__row")) {
+      scroller.scrollTo({ top: 0, behavior });
+    } else if (targetRect.top < scrollerRect.top + margin) {
       scroller.scrollBy({ top: targetRect.top - scrollerRect.top - margin, behavior });
     } else if (targetRect.bottom > scrollerRect.bottom - margin) {
       scroller.scrollBy({ top: targetRect.bottom - scrollerRect.bottom + margin, behavior });
@@ -4639,6 +4752,729 @@
     };
   }
 
+  // resources/js/src/file-dropzone.js
+  var CLIENT2 = "data-tedi-file-dropzone-client";
+  var FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  function withFreeNames(listedNames, incoming, extensions) {
+    const taken = new Set(listedNames.map((name) => name.toLowerCase()));
+    return incoming.map((file) => {
+      if (!taken.has(file.name.toLowerCase())) {
+        taken.add(file.name.toLowerCase());
+        return file;
+      }
+      const lower = file.name.toLowerCase();
+      const configured = extensions.filter((candidate) => lower.endsWith(candidate)).sort((a, b) => b.length - a.length)[0];
+      const dot = configured ? file.name.length - configured.length : file.name.lastIndexOf(".");
+      const stem = dot > 0 ? file.name.slice(0, dot) : file.name;
+      const extension = dot > 0 ? file.name.slice(dot) : "";
+      let counter = 1;
+      let name = `${stem} (${counter})${extension}`;
+      while (taken.has(name.toLowerCase())) {
+        counter += 1;
+        name = `${stem} (${counter})${extension}`;
+      }
+      taken.add(name.toLowerCase());
+      const renamed = new File([file], name, { type: file.type, lastModified: file.lastModified });
+      if (file.webkitRelativePath) {
+        Object.defineProperty(renamed, "webkitRelativePath", {
+          value: file.webkitRelativePath.replace(/[^/]+$/, name),
+          configurable: true
+        });
+      }
+      return renamed;
+    });
+  }
+  var hasFiles = (event) => {
+    var _a2;
+    return Array.from(((_a2 = event == null ? void 0 : event.dataTransfer) == null ? void 0 : _a2.types) || []).includes("Files");
+  };
+  function fileDropzone(config = {}) {
+    const {
+      inputId = null,
+      multiple = false,
+      accept = null,
+      maxSize = null,
+      keepRejectedFiles = false,
+      duplicates = "skip",
+      validator = null,
+      required = false,
+      labels = {}
+    } = config;
+    const acceptTokens2 = acceptTokens(accept);
+    const extensions = acceptTokens2.filter((token) => token.startsWith("."));
+    const keepsRejected = !!keepRejectedFiles && !!multiple;
+    return {
+      dragDepth: 0,
+      _addTimeout: null,
+      _offMorph: null,
+      _label: null,
+      _listeners: [],
+      _held: [],
+      _rejected: [],
+      _selectionError: null,
+      _serverCount: null,
+      _ownRemoval: false,
+      _pendingFocus: null,
+      _morphQueued: false,
+      _keySeed: 0,
+      _root: null,
+      init() {
+        ensureRegions();
+        this._root = this.$el;
+        const input = this.$refs.input;
+        this._held = input ? Array.from(input.files || []) : [];
+        this._serverCount = this._state().count;
+        this._listen(this._root, "click", (event) => {
+          if (event.target === this.$refs.input && !this._livewireAppends()) this._held = Array.from(event.target.files || []);
+        });
+        this._listen(this._root, "change", (event) => this.handleSelection(event));
+        this._listen(this._root, "cancel", (event) => {
+          if (event.target === this.$refs.input) setInputFiles(this.$refs.input, this._held);
+        });
+        this.applyLabel();
+        this.apply();
+        const livewire = window.Livewire;
+        if (livewire && typeof livewire.hook === "function") {
+          const off = livewire.hook("morph.updated", ({ el }) => {
+            const ours = el === this._label || el === this._root || this._root.contains(el);
+            if (!ours || this._morphQueued) return;
+            this._morphQueued = true;
+            queueMicrotask(() => {
+              this._morphQueued = false;
+              this._afterMorph();
+            });
+          });
+          this._offMorph = typeof off === "function" ? off : null;
+        }
+      },
+      destroy() {
+        var _a2;
+        clearTimeout(this._addTimeout);
+        this._listeners.forEach(([target, type, handler]) => target.removeEventListener(type, handler, true));
+        this._listeners = [];
+        (_a2 = this._offMorph) == null ? void 0 : _a2.call(this);
+        this._offMorph = null;
+      },
+      get isDragActive() {
+        return this.dragDepth > 0;
+      },
+      // -- the zone -----------------------------------------------------------
+      openPicker() {
+        const input = this.$refs.input;
+        if (input && !input.disabled && !this._state().disabled) input.click();
+      },
+      /** A `role="button"` div gets no keyboard activation of its own. */
+      handleKeydown(event) {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          this.openPicker();
+        }
+      },
+      handleDragEnter(event) {
+        if (this._state().disabled || !hasFiles(event)) return;
+        event.preventDefault();
+        this.dragDepth += 1;
+      },
+      handleDragOver(event) {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = this._state().disabled ? "none" : "copy";
+      },
+      handleDragLeave() {
+        this.dragDepth = Math.max(0, this.dragDepth - 1);
+      },
+      handleDrop(event) {
+        var _a2;
+        this.dragDepth = 0;
+        event.preventDefault();
+        if (this._state().disabled) return;
+        const dropped = Array.from(((_a2 = event.dataTransfer) == null ? void 0 : _a2.files) || []);
+        const input = this.$refs.input;
+        if (!dropped.length || !input) return;
+        if (!this._livewireAppends()) this._held = Array.from(input.files || []);
+        setInputFiles(input, dropped);
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      },
+      // -- the pipeline -------------------------------------------------------
+      handleSelection(event) {
+        const input = this.$refs.input;
+        if (!input || event.target !== input) return;
+        const selected = Array.from(input.files || []);
+        if (!selected.length) return;
+        const { duplicates: skipped, fresh } = this._resolveDuplicates(selected);
+        const rejections = [];
+        const accepted = [];
+        const rejected = [];
+        for (const file of fresh) {
+          const rejection2 = {
+            name: file.name,
+            reasons: rejectionReasons(file, acceptTokens2, maxSize),
+            message: runValidator(this._root, validator, file, "tedi:file-dropzone")
+          };
+          if (!rejection2.reasons.length && !rejection2.message) {
+            accepted.push(file);
+          } else {
+            rejections.push(rejection2);
+            rejected.push({ key: `r${++this._keySeed}`, file, rejection: rejection2, error: this._fileError(rejection2) });
+          }
+        }
+        const single = accepted[0];
+        const trimmed = !multiple && accepted.length > 1 ? single : null;
+        if (accepted.length) {
+          this._held = multiple ? [...this._retained(accepted), ...accepted] : [single];
+          if (multiple && duplicates === "replace") this._rejected = this._retainedRejected(accepted);
+          setInputFiles(input, multiple && this._livewireAppends() ? accepted : this._held);
+        } else {
+          setInputFiles(input, this._held);
+          event.stopPropagation();
+        }
+        if (keepsRejected) this._rejected = [...this._rejected, ...rejected];
+        const rejection = rejectionSummary(rejections, labels);
+        this._selectionError = rejection && !keepsRejected ? rejection : null;
+        const messages = [];
+        if (rejection) messages.push(rejection);
+        if (skipped.length) {
+          messages.push(
+            formatCounted(labels.duplicatesSkipped, labels.duplicatesSkippedPlural, skipped.map((file) => `'${file.name}'`).join(", "), skipped.length)
+          );
+        }
+        if (trimmed) {
+          messages.push((labels.singleFileKept || "").replace(":file", trimmed.name));
+        } else if (accepted.length) {
+          const count = multiple ? accepted.length : 1;
+          messages.push(counted(labels.added, labels.addedPlural, count).replace(":count", String(count)));
+        }
+        this.apply();
+        clearTimeout(this._addTimeout);
+        const message = messages.join(". ");
+        this._addTimeout = setTimeout(() => announce(message, "assertive"), ADD_ANNOUNCE_DELAY);
+      },
+      /** Whether Livewire's `wire:model` binds the input (and so appends uploads). */
+      _livewireAppends() {
+        const input = this.$refs.input;
+        return !!window.Livewire && !!input && Array.from(input.attributes).some((attribute) => attribute.name.startsWith("wire:model"));
+      },
+      /** The per-file error a kept rejected file carries: every reason, then the validator's. */
+      _fileError(rejection) {
+        return [
+          ...rejection.reasons.map((reason) => reason === "extension" ? labels.fileRejectedExtension : labels.fileRejectedSize),
+          rejection.message
+        ].filter(Boolean).join(". ");
+      },
+      /** Every name the list shows: the server's, what the input holds, and the kept rejected files. */
+      _listedNames() {
+        return [...this._state().names, ...this._held.map((file) => file.name), ...this._rejected.map((entry) => entry.file.name)];
+      },
+      _resolveDuplicates(selected) {
+        if (duplicates === "rename") {
+          return { duplicates: [], fresh: withFreeNames(this._listedNames(), selected, extensions) };
+        }
+        if (duplicates === "replace") return { duplicates: [], fresh: selected };
+        const listed = new Set([...this._held, ...this._rejected.map((entry) => entry.file)].map((file) => fileIdentityWithPath(file)));
+        return {
+          duplicates: selected.filter((file) => listed.has(fileIdentityWithPath(file))),
+          fresh: selected.filter((file) => !listed.has(fileIdentityWithPath(file)))
+        };
+      },
+      /** `retained()`: with `replace`, only a file that passed displaces its namesake. */
+      _retained(accepted) {
+        if (duplicates !== "replace") return this._held;
+        const displaced = new Set(accepted.map((file) => file.name.toLowerCase()));
+        return this._held.filter((file) => !displaced.has(file.name.toLowerCase()));
+      },
+      _retainedRejected(accepted) {
+        const displaced = new Set(accepted.map((file) => file.name.toLowerCase()));
+        return this._rejected.filter((entry) => !displaced.has(entry.file.name.toLowerCase()));
+      },
+      /** rejectionError(): the summary of the last selection, when files are discarded. */
+      rejectionError() {
+        return this._selectionError;
+      },
+      // -- removal ------------------------------------------------------------
+      /** A server-rendered row's remove button. The server drops it from the list. */
+      fileRemoved(name, event) {
+        if (this._state().disabled) return;
+        const index = this._rowIndex(event);
+        const held = this._held.findIndex((file) => file.name === name);
+        if (held !== -1) {
+          this._held = this._held.filter((_, i) => i !== held);
+          setInputFiles(this.$refs.input, this._held);
+        }
+        this._ownRemoval = true;
+        this._pendingFocus = index;
+        this._clearRejectionWhenEmpty(this._state().count - 1);
+        this.apply();
+        this._announceRemoval(name);
+      },
+      /** A kept rejected file's remove button. */
+      removeRejected(event) {
+        var _a2, _b;
+        if (this._state().disabled) return;
+        const item = (_b = (_a2 = event == null ? void 0 : event.target) == null ? void 0 : _a2.closest) == null ? void 0 : _b.call(_a2, `[${CLIENT2}="row"]`);
+        const entry = this._rejected.find((candidate) => candidate.key === (item == null ? void 0 : item.dataset.key));
+        if (!entry) return;
+        const index = this._rowIndex(event);
+        this._rejected = this._rejected.filter((candidate) => candidate !== entry);
+        this._clearRejectionWhenEmpty(this._state().count);
+        this.apply();
+        this._announceRemoval(entry.file.name);
+        this._restoreFocus(index);
+      },
+      /** The summary names files that were never listed, so it goes with the last row. */
+      _clearRejectionWhenEmpty(serverCount) {
+        if (serverCount <= 0 && !this._rejected.length) this._selectionError = null;
+      },
+      _announceRemoval(name) {
+        clearTimeout(this._addTimeout);
+        announce((labels.removed || "").replace(":file", name || ""), "polite");
+      },
+      _rows() {
+        return Array.from(this._root.querySelectorAll(".tedi-file-dropzone__file"));
+      },
+      _rowIndex(event) {
+        var _a2, _b;
+        const row = (_b = (_a2 = event == null ? void 0 : event.target) == null ? void 0 : _a2.closest) == null ? void 0 : _b.call(_a2, ".tedi-file-dropzone__file");
+        return row ? this._rows().indexOf(row) : -1;
+      },
+      /**
+       * Focus goes to the *previous* row rather than the next, so repeated
+       * presses cannot walk destructively down the list; to the zone once
+       * the list is empty or the row has nothing focusable.
+       */
+      _restoreFocus(removedIndex) {
+        this.$nextTick(() => {
+          var _a2, _b;
+          const rows = this._rows();
+          const zone = this.$refs.zone;
+          if (!rows.length) {
+            zone == null ? void 0 : zone.focus();
+            return;
+          }
+          const row = rows[Math.min(Math.max(removedIndex - 1, 0), rows.length - 1)];
+          (_b = (_a2 = row == null ? void 0 : row.querySelector(FOCUSABLE)) != null ? _a2 : zone) == null ? void 0 : _b.focus();
+        });
+      },
+      // -- the DOM ------------------------------------------------------------
+      _afterMorph() {
+        const count = this._state().count;
+        if (this._serverCount > 0 && count === 0 && !this._ownRemoval) {
+          this._rejected = [];
+          this._selectionError = null;
+          this._held = [];
+          if (this.$refs.input) this.$refs.input.value = "";
+        }
+        this._serverCount = count;
+        this._ownRemoval = false;
+        this.applyLabel();
+        this.apply();
+        if (this._pendingFocus !== null) {
+          const index = this._pendingFocus;
+          this._pendingFocus = null;
+          this._restoreFocus(index);
+        }
+      },
+      /** The server render's state, refreshed by every morph. */
+      _state() {
+        var _a2;
+        const fallback = { count: 0, invalidCount: 0, names: [], describedBy: [] };
+        const raw = (_a2 = this.$refs.prototypes) == null ? void 0 : _a2.dataset.state;
+        try {
+          return __spreadValues(__spreadValues({}, fallback), raw ? JSON.parse(raw) : {});
+        } catch (error) {
+          return fallback;
+        }
+      },
+      _prototype(name) {
+        var _a2, _b;
+        return ((_b = (_a2 = this.$refs.prototypes) == null ? void 0 : _a2.content.querySelector(`[data-prototype="${name}"]`)) == null ? void 0 : _b.cloneNode(true)) || null;
+      },
+      _clientRow(entry) {
+        const item = this._prototype("row");
+        if (!item) return null;
+        item.removeAttribute("data-prototype");
+        item.setAttribute(CLIENT2, "row");
+        item.dataset.key = entry.key;
+        const name = entry.file.name || "";
+        const removeLabel = `${labels.remove || ""} ${name}`;
+        const title = item.querySelector(".tedi-attachment__title");
+        if (title) title.textContent = name;
+        const feedback = item.querySelector(".tedi-attachment__feedback");
+        if (feedback) {
+          feedback.textContent = entry.error;
+          feedback.id = `${inputId}-${entry.key}-error`;
+        }
+        item.querySelectorAll("[data-remove-label]").forEach((node) => {
+          if (node.hasAttribute("aria-label")) node.setAttribute("aria-label", removeLabel);
+          else node.textContent = removeLabel;
+        });
+        return item;
+      },
+      /** Every client-side DOM write: idempotent, and re-run after a morph. */
+      apply() {
+        var _a2;
+        const prototypes = this.$refs.prototypes;
+        if (!prototypes) return;
+        const state = this._state();
+        const root = this._root;
+        root.querySelectorAll(`[${CLIENT2}]`).forEach((node) => node.remove());
+        if (this._rejected.length) {
+          let list = root.querySelector(":scope > .tedi-file-dropzone__files");
+          if (!list) {
+            list = this._prototype("list");
+            if (list) {
+              list.removeAttribute("data-prototype");
+              list.setAttribute(CLIENT2, "list");
+              prototypes.before(list);
+            }
+          }
+          if (list) {
+            const serverRows = Array.from(list.children);
+            const anchor = serverRows[state.invalidCount] || null;
+            this._rejected.forEach((entry) => {
+              const row = this._clientRow(entry);
+              if (row) list.insertBefore(row, anchor);
+            });
+          }
+        }
+        const clientError = this.rejectionError();
+        const errorText = [clientError, state.error].filter(Boolean).join(". ");
+        const errorId = `${inputId}-error`;
+        let error = document.getElementById(errorId);
+        if (clientError) {
+          if (!error || !root.contains(error)) {
+            error = this._prototype("error");
+            if (error) {
+              error.removeAttribute("data-prototype");
+              error.setAttribute(CLIENT2, "error");
+              error.id = errorId;
+              (_a2 = this.$refs.input) == null ? void 0 : _a2.after(error);
+            }
+          }
+          if (error) error.textContent = errorText;
+        } else if (error && root.contains(error) && state.error) {
+          error.textContent = state.error;
+        }
+        const success = document.getElementById(`${inputId}-success`);
+        if (success && root.contains(success)) success.hidden = !!clientError;
+        const invalid = !!state.invalid || !!clientError;
+        const zone = this.$refs.zone;
+        if (zone) {
+          zone.classList.toggle("tedi-file-dropzone__zone--invalid", invalid);
+          zone.classList.toggle("tedi-file-dropzone__zone--valid", !invalid && !!state.success);
+          this._setOrRemove(zone, "aria-invalid", invalid ? "true" : null);
+          const describedBy = [
+            ...state.describedBy,
+            errorText ? errorId : null,
+            !errorText && state.success ? `${inputId}-success` : null,
+            state.hint ? `${inputId}-hint` : null
+          ].filter((id, index, ids) => id && ids.indexOf(id) === index);
+          this._setOrRemove(zone, "aria-describedby", describedBy.join(" ") || null);
+        }
+      },
+      applyLabel() {
+        if (!inputId) return;
+        const label = Array.from(document.querySelectorAll("label")).find((candidate) => candidate.htmlFor === inputId);
+        if (label && !label.id) label.id = `${inputId}-label`;
+        this._label = label || null;
+        const ids = label ? [label.id, `${inputId}-instructions`, required ? `${inputId}-required` : null].filter(Boolean) : [];
+        this._setOrRemove(this.$refs.zone, "aria-labelledby", ids.join(" ") || null);
+      },
+      _listen(target, type, handler) {
+        target.addEventListener(type, handler, true);
+        this._listeners.push([target, type, handler]);
+      },
+      _setOrRemove(element, attribute, value) {
+        if (!element) return;
+        if (value) element.setAttribute(attribute, value);
+        else element.removeAttribute(attribute);
+      }
+    };
+  }
+
+  // resources/js/src/inline-edit.js
+  var CONTROL_SELECTOR = 'fieldset, [role="radiogroup"], [role="combobox"], input, textarea, select';
+  var VALUE_SELECTOR = "input, textarea, select";
+  var TEXT_INPUT_TYPES = ["", "text", "email", "number", "password", "search", "tel", "url", "date", "time", "datetime-local", "month", "week"];
+  var splitIds = (value) => (value || "").split(/\s+/).filter(Boolean);
+  function readValue(el) {
+    if (el.tagName === "SELECT") {
+      return Array.from(el.options).map((option) => option.selected);
+    }
+    if (el.type === "checkbox" || el.type === "radio") {
+      return el.checked;
+    }
+    if (el.type === "file") {
+      return null;
+    }
+    return el.value;
+  }
+  function writeValue(el, value) {
+    if (value === null) return false;
+    if (el.tagName === "SELECT") {
+      let changed = false;
+      Array.from(el.options).forEach((option, i) => {
+        if (option.selected !== !!value[i]) {
+          option.selected = !!value[i];
+          changed = true;
+        }
+      });
+      return changed;
+    }
+    if (el.type === "checkbox" || el.type === "radio") {
+      if (el.checked === value) return false;
+      el.checked = value;
+      return true;
+    }
+    if (el.value === value) return false;
+    el.value = value;
+    return true;
+  }
+  function afterShow(component, el, callback, attempts = 10) {
+    component.$nextTick(() => {
+      const step = (left) => {
+        const target = el();
+        if (left <= 0 || !target || target.getClientRects().length > 0) {
+          callback();
+        } else {
+          setTimeout(() => step(left - 1), 16);
+        }
+      };
+      setTimeout(() => step(attempts));
+    });
+  }
+  function inlineEdit(config = {}) {
+    return {
+      editing: !!config.editing,
+      _root: null,
+      _leaving: false,
+      _swapping: false,
+      _owned: null,
+      _snapshot: null,
+      _offFocusOut: null,
+      _offMorph: null,
+      _morphQueued: false,
+      init() {
+        this._root = this.$el;
+        this._owned = /* @__PURE__ */ new Set();
+        this._link();
+        if (this.editing && this._editor()) {
+          this._enter(false);
+        } else {
+          this.editing = false;
+        }
+        const livewire = window.Livewire;
+        if (livewire && typeof livewire.hook === "function") {
+          const off = livewire.hook("morph.updated", ({ el }) => {
+            if (!this._morphQueued && el && (el === this._root || this._root.contains(el))) {
+              this._morphQueued = true;
+              this.$nextTick(() => {
+                this._morphQueued = false;
+                this._afterMorph();
+              });
+            }
+          });
+          this._offMorph = typeof off === "function" ? off : null;
+        }
+      },
+      destroy() {
+        var _a2;
+        this._unlistenFocusOut();
+        (_a2 = this._offMorph) == null ? void 0 : _a2.call(this);
+        this._offMorph = null;
+      },
+      startEditing() {
+        const trigger = this._trigger();
+        if (this.editing || !this._editor() || !trigger || trigger.disabled) return;
+        this.editing = true;
+        this._enter(true);
+      },
+      commitEdit() {
+        this._stop("commit", true);
+      },
+      cancelEdit() {
+        this._stop("cancel", true);
+      },
+      handleKeydown(event) {
+        if (!this.editing || event.defaultPrevented || event.isComposing) return;
+        if (!this._editor()) return this._reset();
+        if (event.key === "Enter" && config.closeOnEnter) {
+          if (event.shiftKey || this._enterBelongsToTarget(event.target)) return;
+          event.preventDefault();
+          this._stop("commit", true);
+        } else if (event.key === "Escape" && config.closeOnEscape) {
+          const target = event.target;
+          if (target instanceof Element && target.closest('[aria-expanded="true"]')) return;
+          event.preventDefault();
+          this._stop("cancel", true);
+        }
+      },
+      _editor() {
+        return this._root.querySelector(":scope > .tedi-inline-edit__editor");
+      },
+      _trigger() {
+        return this._root.querySelector(":scope > .tedi-inline-edit__trigger");
+      },
+      _controls() {
+        const editor = this._editor();
+        return editor ? Array.from(editor.querySelectorAll(VALUE_SELECTOR)) : [];
+      },
+      _enter(focusControl) {
+        this._swapping = true;
+        this._snapshot = this._controls().map((el) => [el, readValue(el)]);
+        this._listenFocusOut();
+        this._link();
+        this._root.dispatchEvent(new CustomEvent("tedi-inline-edit:edit-start", { bubbles: true }));
+        afterShow(this, () => this._editor(), () => {
+          var _a2;
+          if (focusControl && this.editing) {
+            const editor = this._editor();
+            if (editor) (_a2 = getFocusableElements(editor)[0]) == null ? void 0 : _a2.focus();
+          }
+          this._swapping = false;
+        });
+      },
+      /** Enter already means something to a textarea, a combobox or a button. */
+      _enterBelongsToTarget(target) {
+        if (!(target instanceof HTMLElement)) return false;
+        return target.tagName === "TEXTAREA" || !!target.closest('[role="combobox"], [role="listbox"], button, a[href], [role="button"]');
+      },
+      _handleFocusOut(event) {
+        if (!this.editing || !config.closeOnBlur || this._swapping || this._leaving) return;
+        if (!this._editor()) return this._reset();
+        const from = event.target;
+        if (!(from instanceof Element) || !this._keepsFocusInside(from)) return;
+        if (from === this._trigger()) return;
+        const next = event.relatedTarget;
+        if (next instanceof Element && this._keepsFocusInside(next)) return;
+        this._stop("commit", false);
+      },
+      _listenFocusOut() {
+        this._unlistenFocusOut();
+        const handler = (event) => this._handleFocusOut(event);
+        document.addEventListener("focusout", handler);
+        this._offFocusOut = () => document.removeEventListener("focusout", handler);
+      },
+      _unlistenFocusOut() {
+        var _a2;
+        (_a2 = this._offFocusOut) == null ? void 0 : _a2.call(this);
+        this._offFocusOut = null;
+      },
+      // Linked overlays are retained until exit so focus leaving one is
+      // still recognised after the control has cleared its aria-controls.
+      _keepsFocusInside(target) {
+        const roots = [this._root, ...this._owned];
+        roots.forEach((root) => {
+          const controls = [root, ...root.querySelectorAll("[aria-controls], [aria-owns]")];
+          controls.forEach((control) => {
+            ["aria-controls", "aria-owns"].forEach((attribute) => {
+              splitIds(control.getAttribute(attribute)).forEach((id) => {
+                const element = document.getElementById(id);
+                if (element) this._owned.add(element);
+              });
+            });
+          });
+        });
+        return this._root.contains(target) || [...this._owned].some((element) => element.contains(target));
+      },
+      _stop(reason, restoreFocus) {
+        if (!this.editing || this._leaving) return;
+        this._leaving = true;
+        if (reason === "cancel" && config.revertOnCancel) {
+          this._revert();
+        }
+        const active2 = document.activeElement;
+        if (active2 instanceof HTMLElement && this._keepsFocusInside(active2)) {
+          active2.blur();
+        }
+        if (reason === "commit" && config.syncDisplay) {
+          this._syncDisplay();
+        }
+        this.editing = false;
+        this._clear();
+        this._root.dispatchEvent(
+          new CustomEvent(reason === "commit" ? "tedi-inline-edit:edit-commit" : "tedi-inline-edit:edit-cancel", {
+            bubbles: true
+          })
+        );
+        this._leaving = false;
+        if (restoreFocus) {
+          afterShow(this, () => this._trigger(), () => {
+            var _a2;
+            return (_a2 = this._trigger()) == null ? void 0 : _a2.focus();
+          });
+        }
+      },
+      /** Programmatic exit (morphed to read-only): no event, no focus move. */
+      _reset() {
+        this.editing = false;
+        this._clear();
+      },
+      _clear() {
+        this._snapshot = null;
+        this._unlistenFocusOut();
+        this._owned.clear();
+      },
+      _revert() {
+        (this._snapshot || []).forEach(([el, value]) => {
+          if (!el.isConnected || !writeValue(el, value)) return;
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+      },
+      _syncDisplay() {
+        const control = this._controls()[0];
+        const trigger = this._trigger();
+        const target = trigger == null ? void 0 : trigger.querySelector(".tedi-inline-edit__value");
+        if (!control || !target) return;
+        let text;
+        if (control.tagName === "SELECT") {
+          text = Array.from(control.selectedOptions).map((option) => option.textContent.trim()).join(", ");
+        } else if (control.tagName === "TEXTAREA" || TEXT_INPUT_TYPES.includes(control.getAttribute("type") || "")) {
+          text = control.value;
+        } else {
+          return;
+        }
+        const hasValue = text.trim() !== "";
+        const shown = hasValue ? text : config.placeholder || "";
+        target.textContent = shown;
+        target.classList.toggle("tedi-inline-edit__value--placeholder", !hasValue);
+        const label = config.label || "";
+        const spoken = shown.trim();
+        const name = label && spoken ? `${label}: ${spoken}` : label || spoken;
+        trigger.setAttribute("aria-label", [name, config.action].filter(Boolean).join(", "));
+      },
+      /**
+       * Feedback text and the invalid state onto the editor's first control.
+       * Both are read off the live DOM (the feedback wrapper's children, the
+       * root's `--invalid` class), so a Livewire render that adds or drops
+       * them is followed.
+       */
+      _link() {
+        var _a2;
+        const control = (_a2 = this._editor()) == null ? void 0 : _a2.querySelector(CONTROL_SELECTOR);
+        if (!control) return;
+        const feedback = this._root.querySelector(":scope > div:not(.tedi-inline-edit__editor)");
+        if ((feedback == null ? void 0 : feedback.id) && feedback.children.length > 0) {
+          const current2 = splitIds(control.getAttribute("aria-describedby"));
+          if (!current2.includes(feedback.id)) {
+            control.setAttribute("aria-describedby", [...current2, feedback.id].join(" "));
+          }
+        }
+        const invalid = this._root.classList.contains("tedi-inline-edit--invalid");
+        if (invalid && !control.matches("fieldset") && control.getAttribute("aria-invalid") !== "true") {
+          control.setAttribute("aria-invalid", "true");
+        }
+      },
+      _afterMorph() {
+        if (this.editing && !this._editor()) {
+          this._reset();
+          return;
+        }
+        this._link();
+      }
+    };
+  }
+
   // resources/js/tedi.js
   function register(Alpine) {
     Alpine.data("tediBreakpoint", breakpoint);
@@ -4667,6 +5503,9 @@
     Alpine.data("tediResizer", resizer);
     Alpine.data("tediSplitPane", splitPane);
     Alpine.data("tediSidenav", sidenav);
+    Alpine.data("tediSkipLinks", skipLinks);
+    Alpine.data("tediFileDropzone", fileDropzone);
+    Alpine.data("tediInlineEdit", inlineEdit);
   }
   if (window.Alpine) {
     register(window.Alpine);

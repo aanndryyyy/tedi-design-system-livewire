@@ -50,10 +50,10 @@
 @use 'components/content/heading-with-icon/heading-with-icon.component';
 @use 'components/content/list/list.component';
 @use 'components/content/section/section.module';
-// React's text-group.module, loaded scoped under `.tedi-table-card` (CONVENTIONS.md
-// §13.7), plus the card separator. Must precede table-card.module: see the file.
-@use 'components/content/table-card/table-card.composition' as table-card-composition;
-@use 'components/content/table-card/table-card.module';
+@use 'components/content/table-card/table-card-actions/table-card-actions.component';
+@use 'components/content/table-card/table-card-group/table-card-group.component';
+@use 'components/content/table-card/table-card-summary/table-card-summary.component';
+@use 'components/content/table-card/table-card.component';
 @use 'components/content/table/table-columns-menu/table-columns-menu.component';
 @use 'components/content/table/table-header-button/table-header-button.component';
 @use 'components/content/table/table-toolbar/table-toolbar.component';
@@ -72,12 +72,13 @@
 @use 'components/form/date-picker/date-picker.component';
 @use 'components/form/date-time-field/date-time-field.module';
 @use 'components/form/feedback-text/feedback-text.component';
-// Both sheets, in the order the Angular component lists them in `styleUrls`.
-// They share a Sass module namespace, so one is aliased.
-@use 'components/form/file-dropzone/file-dropzone.react' as file-dropzone-react;
+// The deprecated community dropzone: both of its sheets, loaded scoped under
+// its root so they cannot restyle the TEDI-Ready one (see the glue file).
+@use 'components/form/community-file-dropzone/community-file-dropzone.composition';
 @use 'components/form/file-dropzone/file-dropzone.component';
 @use 'components/form/file-upload/file-upload.component';
 @use 'components/form/form-field/form-field.component';
+@use 'components/form/inline-edit/inline-edit.component';
 @use 'components/form/input-group/input-group.component';
 @use 'components/form/label-row/label-row.component';
 @use 'components/form/label/label.component';
@@ -147,6 +148,7 @@
 @use 'components/layout/sidenav/sidenav-overlay/sidenav-overlay.component';
 @use 'components/layout/sidenav/sidenav-toggle/sidenav-toggle.component';
 @use 'components/layout/sidenav/sidenav.component';
+@use 'components/layout/skip-links/skip-links.component';
 @use 'components/layout/split-pane/split-pane.module';
 @use 'components/layout/top-nav/top-nav.module';
 @use 'components/loader/progress-bar/progress-bar.component';
@@ -182,7 +184,7 @@
 // modal's).
 @use 'components/form/date-field/date-field-modal/date-field-modal.component';
 @use 'components/overlay/popover/popover.component';
-@use 'components/overlay/sheet/sheet.module';
+@use 'components/overlay/sheet/sheet.component';
 @use 'components/overlay/tooltip/tooltip.component';
 @use 'components/tags/status-badge/status-badge.component';
 @use 'components/tags/status-indicator/status-indicator.component';

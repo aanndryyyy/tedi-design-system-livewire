@@ -6,9 +6,9 @@ use Illuminate\Support\Facades\Blade;
 use Tedi\Livewire\Tests\TestCase;
 
 /**
- * Class-string parity for the React-sourced sheet (CONVENTIONS.md §13) —
- * react/src/tedi/components/overlays/sheet. Expected class strings come from
- * each subcomponent's `cn(styles[…])` call.
+ * Class-string parity for angular/tedi/components/overlay/sheet. Expected
+ * class strings come from each part's `host` bindings and from
+ * sheet.component.html / sheet-header.component.html.
  */
 class SheetComponentsTest extends TestCase
 {
@@ -20,35 +20,63 @@ class SheetComponentsTest extends TestCase
             .'</tedi:sheet>');
     }
 
-    public function test_sheet_root_is_a_classless_alpine_scope(): void
+    /** The opening tag of the first element whose attributes match. */
+    private function tag(string $html, string $pattern): string
+    {
+        $this->assertSame(1, preg_match('/<[a-z0-9-]+\b(?=[^>]*'.$pattern.')[^>]*>/s', $html, $match), 'No element matches '.$pattern);
+
+        return $match[0];
+    }
+
+    private function js(): string
+    {
+        return file_get_contents(__DIR__.'/../../resources/js/src/sheet.js');
+    }
+
+    /** host: { class: "tedi-sheet" } — `display: contents` in the stylesheet. */
+    public function test_sheet_root_is_the_tedi_sheet_host(): void
     {
         $html = $this->sheet('<tedi:sheet-content>x</tedi:sheet-content>', 'id="s"');
 
-        $this->assertMatchesRegularExpression('/<div id="s" x-data="tediSheet\(/', $html);
+        $this->assertMatchesRegularExpression('/<div class="tedi-sheet" id="s" x-data="tediSheet\(/', $html);
         $this->assertStringContainsString('x-ref="trigger"', $html);
         $this->assertStringContainsString('x-on:click="toggle()"', $html);
     }
 
-    /** Closed: still in the DOM (CONVENTIONS.md §8), hidden, `unmounted`. */
+    /** Closed: still in the DOM (CONVENTIONS.md §8), the overlay `hidden`, `closed`. */
     public function test_closed_sheet_is_in_the_dom_and_hidden(): void
     {
         $html = $this->sheet('<tedi:sheet-content>x</tedi:sheet-content>');
 
-        $this->assertHasClass('tedi-sheet__overlay', $html, on: 'tedi-sheet__overlay');
-        $this->assertHasClass('tedi-sheet__overlay--hidden', $html, on: 'tedi-sheet__overlay');
+        $this->assertSame(['tedi-sheet__overlay'], $this->classesOf($html, 'tedi-sheet__overlay'));
+        $this->assertMatchesRegularExpression('/class="tedi-sheet__overlay"\s+hidden\s/', $html);
         $this->assertHasClass('tedi-sheet__panel', $html, on: 'tedi-sheet__panel');
-        $this->assertMatchesRegularExpression('/role="dialog"[^>]*\shidden\s/', $html);
-        $this->assertStringContainsString('data-status="unmounted"', $html);
-        $this->assertStringContainsString('style="position: fixed; inset: 0; overflow: clip"', $html);
+        $this->assertDoesNotMatchRegularExpression('/role="dialog"[^>]*\shidden\s/', $html);
+        $this->assertSame(2, substr_count($html, 'data-status="closed"'));
+        $this->assertStringContainsString('x-bind:hidden="status === \'closed\'"', $html);
+        // The CDK pane's job: fixed over the viewport.
+        $this->assertStringContainsString('style="position: fixed; inset: 0; z-index: var(--z-index-modal)"', $html);
     }
 
     public function test_open_sheet_renders_the_open_state(): void
     {
         $html = $this->sheet('<tedi:sheet-content>x</tedi:sheet-content>', 'open');
 
-        $this->assertMissingClass('tedi-sheet__overlay--hidden', $html, on: 'tedi-sheet__overlay');
-        $this->assertStringContainsString('data-status="open"', $html);
-        $this->assertDoesNotMatchRegularExpression('/role="dialog"[^>]*\shidden\s/', $html);
+        $this->assertDoesNotMatchRegularExpression('/class="tedi-sheet__overlay"\s+hidden\s/', $html);
+        $this->assertSame(2, substr_count($html, 'data-status="open"'));
+    }
+
+    public function test_panel_carries_upstreams_attributes(): void
+    {
+        $html = $this->sheet('<tedi:sheet-content id="p" panel-class="mine">x</tedi:sheet-content>');
+        $panel = $this->tag($html, 'id="p"');
+
+        $this->assertStringContainsString('tabindex="-1"', $panel);
+        $this->assertStringContainsString('role="dialog"', $panel);
+        $this->assertStringContainsString('aria-modal="true"', $panel);
+        $this->assertSame(['tedi-sheet__panel', 'mine', 'tedi-sheet__panel--draggable'], $this->classesOf($html, 'tedi-sheet__panel'));
+        // The trigger points at the panel id while open.
+        $this->assertStringContainsString("trigger.setAttribute('aria-controls', panel.id)", $this->js());
     }
 
     public function test_content_modifiers(): void
@@ -57,7 +85,7 @@ class SheetComponentsTest extends TestCase
         $this->assertHasClass('tedi-sheet__panel--draggable', $default, on: 'tedi-sheet__panel');
         $this->assertMissingClass('tedi-sheet__panel--padding-small', $default, on: 'tedi-sheet__panel');
         $this->assertMissingClass('tedi-sheet__overlay--no-overlay', $default, on: 'tedi-sheet__overlay');
-        $this->assertStringContainsString('tedi-sheet__handle-zone', $default);
+        $this->assertStringContainsString('<div class="tedi-sheet__handle-zone" aria-hidden="true"><span class="tedi-sheet__handle"></span></div>', $default);
 
         $tuned = $this->sheet('<tedi:sheet-content padding="small" :show-handle="false" :show-overlay="false">x</tedi:sheet-content>');
         $this->assertHasClass('tedi-sheet__panel--padding-small', $tuned, on: 'tedi-sheet__panel');
@@ -66,27 +94,43 @@ class SheetComponentsTest extends TestCase
         $this->assertStringNotContainsString('tedi-sheet__handle-zone', $tuned);
     }
 
+    /** showBackdrop = showOverlay && !collapsed. */
+    public function test_backdrop_is_hidden_while_collapsed(): void
+    {
+        $collapsed = $this->sheet('<tedi:sheet-content>x</tedi:sheet-content>', 'open collapsed');
+        $this->assertHasClass('tedi-sheet__overlay--no-overlay', $collapsed, on: 'tedi-sheet__overlay');
+        $this->assertStringContainsString("'tedi-sheet__overlay--no-overlay': collapsed", $collapsed);
+
+        $hidden = $this->sheet('<tedi:sheet-content :show-overlay="false">x</tedi:sheet-content>', 'open');
+        $this->assertStringContainsString("'tedi-sheet__overlay--no-overlay': true", $hidden);
+    }
+
     public function test_panel_grabbing_cursor_native_drag_guard_and_closing_inert(): void
     {
-        // React 21 (#1051): --grabbing is bound to the press state, a native
-        // drag is blocked during a sheet drag, and the overlay is inert while
-        // it animates out.
         $html = $this->sheet('<tedi:sheet-content>x</tedi:sheet-content>');
         $this->assertStringContainsString('x-bind:class="{ \'tedi-sheet__panel--grabbing\': grabbing }"', $html);
         $this->assertStringContainsString('x-on:dragstart="nativeDragStart($event)"', $html);
+        $this->assertStringContainsString('x-on:contextmenu="resetDrag()"', $html);
         $this->assertStringContainsString('x-bind:inert="status === \'close\'"', $html);
+        $this->assertStringContainsString('x-on:click="onOverlayClick($event)"', $html);
+        // The panel is handed to tediSheet, so a scope nested around the content does not hide it.
+        $this->assertStringContainsString('x-init="register(', $html);
+        $this->assertMatchesRegularExpression('/x-init="register\(.*, \$el\)"/', $html);
 
-        $js = file_get_contents(__DIR__.'/../../resources/js/src/sheet.js');
-        $this->assertMatchesRegularExpression('/this\.grabbing = true;\s*\/\/[^\n]*\n[^\n]*\n\s*try \{\s*currentTarget\.setPointerCapture/s', $js);
+        $this->assertMatchesRegularExpression('/this\.grabbing = true;\s*\/\/[^\n]*\n[^\n]*\n\s*try \{\s*currentTarget\.setPointerCapture/s', $this->js());
     }
 
-    public function test_radius_is_a_custom_property_override(): void
+    /** [class.tedi-sheet__panel--radius-card] / [class.tedi-sheet__panel--radius-none]. */
+    public function test_radius_classes(): void
     {
-        $this->assertStringNotContainsString('--tedi-sheet-radius', $this->sheet('<tedi:sheet-content>x</tedi:sheet-content>'));
-        $this->assertStringContainsString('--tedi-sheet-radius: var(--card-radius-rounded)',
+        $this->assertSame(['tedi-sheet__panel', 'tedi-sheet__panel--draggable'],
+            $this->classesOf($this->sheet('<tedi:sheet-content>x</tedi:sheet-content>'), 'tedi-sheet__panel'));
+        $this->assertHasClass('tedi-sheet__panel--radius-card',
+            $this->sheet('<tedi:sheet-content radius="card">x</tedi:sheet-content>'), on: 'tedi-sheet__panel');
+        $this->assertHasClass('tedi-sheet__panel--radius-none',
+            $this->sheet('<tedi:sheet-content radius="none">x</tedi:sheet-content>'), on: 'tedi-sheet__panel');
+        $this->assertStringNotContainsString('--tedi-sheet-radius',
             $this->sheet('<tedi:sheet-content radius="card">x</tedi:sheet-content>'));
-        $this->assertStringContainsString('--tedi-sheet-radius: 0',
-            $this->sheet('<tedi:sheet-content radius="none">x</tedi:sheet-content>'));
     }
 
     public function test_heights_and_snap_points(): void
@@ -94,6 +138,10 @@ class SheetComponentsTest extends TestCase
         $max = $this->sheet('<tedi:sheet-content max-height="32rem" min-height="10rem">x</tedi:sheet-content>');
         $this->assertStringContainsString('max-height: 32rem', $max);
         $this->assertStringContainsString('min-height: 10rem', $max);
+
+        // min-height is not applied while collapsed.
+        $collapsed = $this->sheet('<tedi:sheet-content min-height="10rem">x</tedi:sheet-content>', 'collapsed');
+        $this->assertStringNotContainsString('min-height: 10rem', explode('x-init', $collapsed)[0]);
 
         // Snap points cap the height at the tallest and open at it by default…
         $snaps = $this->sheet('<tedi:sheet-content :snap-points="[0.9, 0.4]" max-height="32rem">x</tedi:sheet-content>');
@@ -104,6 +152,17 @@ class SheetComponentsTest extends TestCase
         // …or at the requested index into the sorted list.
         $low = $this->sheet('<tedi:sheet-content :snap-points="[0.4, 0.9]" :default-snap-point="0">x</tedi:sheet-content>');
         $this->assertStringContainsString('height: 40dvh', $low);
+
+        // snapPointChange.
+        $this->assertStringContainsString("new CustomEvent('tedi-sheet:snap-point-change', { detail: { snapPoint: snaps[nearest] }, bubbles: true })", $this->js());
+    }
+
+    public function test_keep_mounted_is_accepted_and_changes_nothing(): void
+    {
+        $this->assertSame(
+            $this->sheet('<tedi:sheet-content id="p">x</tedi:sheet-content>'),
+            $this->sheet('<tedi:sheet-content id="p" keep-mounted>x</tedi:sheet-content>'),
+        );
     }
 
     public function test_dialog_is_named_by_the_header_title(): void
@@ -117,105 +176,162 @@ class SheetComponentsTest extends TestCase
         $labelled = $this->sheet('<tedi:sheet-content aria-label="Seaded">x</tedi:sheet-content>');
         $this->assertStringContainsString('aria-label="Seaded"', $labelled);
         $this->assertStringNotContainsString('aria-labelledby', $labelled);
+
+        // Custom header content: the sheet is labelled by the consumer.
+        $custom = $this->sheet('<tedi:sheet-content aria-labelledby="t"><tedi:sheet-header title="Peidus">'
+            .'<x-slot:content><h3 id="t">Seaded</h3></x-slot:content></tedi:sheet-header></tedi:sheet-content>');
+        $this->assertStringContainsString('aria-labelledby="t"', $custom);
+        $this->assertStringNotContainsString('Peidus', $custom);
     }
 
-    public function test_role_and_modal_flags(): void
+    /** The dismiss buttons are the panel's first and last children, labelled `close`. */
+    public function test_role_and_dismiss_buttons(): void
     {
         $alert = $this->sheet('<tedi:sheet-content>x</tedi:sheet-content>', 'role="alertdialog"');
         $this->assertStringContainsString('role="alertdialog"', $alert);
         $this->assertStringContainsString('aria-modal="true"', $alert);
-        $this->assertSame(2, substr_count($alert, 'data-tedi-sheet-dismiss'));
+        $dismiss = '<button type="button" tabindex="-1" class="tedi-sheet__dismiss sr-only" x-on:click="close()">Close</button>';
+        $this->assertSame(2, substr_count($alert, $dismiss));
+        $this->assertMatchesRegularExpression('/x-on:dragstart="nativeDragStart\(\$event\)"\s*>\s*'.preg_quote($dismiss, '/').'\s*<div class="tedi-sheet__handle-zone"/', $alert);
+        $this->assertMatchesRegularExpression('/x\s*'.preg_quote($dismiss, '/').'\s*<\/div>\s*<\/div>/', $alert);
 
         $docked = $this->sheet('<tedi:sheet-content :trap-focus="false">x</tedi:sheet-content>');
         $this->assertStringContainsString('aria-modal="false"', $docked);
-        $this->assertStringNotContainsString('data-tedi-sheet-dismiss', $docked);
+        $this->assertStringNotContainsString('tedi-sheet__dismiss', $docked);
+
+        $off = $this->sheet('<tedi:sheet-content :visually-hidden-dismiss="false">x</tedi:sheet-content>');
+        $this->assertStringNotContainsString('tedi-sheet__dismiss', $off);
     }
 
     public function test_header_variants_and_title_position(): void
     {
-        $brand = Blade::render('<tedi:sheet-header title="Seaded" />');
-        $this->assertHasClass('tedi-sheet__header', $brand, on: 'tedi-sheet__header');
-        $this->assertHasClass('tedi-sheet__header--brand', $brand, on: 'tedi-sheet__header');
-        $this->assertMissingClass('tedi-sheet__header--center', $brand, on: 'tedi-sheet__header');
-        $this->assertHasClass('tedi-text--h6', $brand, on: 'tedi-sheet__title');
-        $this->assertStringContainsString('<h3', $brand);
-        // Angular's closing button has no white variant — see the docblock.
-        $this->assertHasClass('tedi-button--neutral-inverted', $brand, on: 'tedi-button');
+        $plain = Blade::render('<tedi:sheet-header title="Seaded" />');
+        $this->assertSame(['tedi-sheet-header', 'tedi-sheet-header--default'], $this->classesOf($plain, 'tedi-sheet-header'));
+        $this->assertStringNotContainsString('tedi-closing-button', $plain);
+        $this->assertSame(['tedi-text--inherit', 'tedi-text--h6', 'tedi-sheet-header__title'], $this->classesOf($plain, 'tedi-sheet-header__title'));
+        $this->assertStringContainsString('<h3', $plain);
 
-        $default = Blade::render('<tedi:sheet-header title="Seaded" variant="default" title-position="center" heading-level="h2" />');
-        $this->assertHasClass('tedi-sheet__header--default', $default, on: 'tedi-sheet__header');
-        $this->assertHasClass('tedi-sheet__header--center', $default, on: 'tedi-sheet__header');
-        $this->assertStringContainsString('<h2', $default);
-        $this->assertStringContainsString('tedi-closing-button', $default);
+        $brand = Blade::render('<tedi:sheet-header title="Seaded" variant="brand" close-button />');
+        $this->assertSame(['tedi-sheet-header', 'tedi-sheet-header--brand'], $this->classesOf($brand, 'tedi-sheet-header'));
+        // The stylesheet recolours the closing button on the brand header.
+        $this->assertHasClass('tedi-sheet-header__close', $brand, on: 'tedi-closing-button');
+        $this->assertStringContainsString('x-on:click="close()"', $brand);
+        $this->assertStringNotContainsString('neutral-inverted', $brand);
+
+        $center = Blade::render('<tedi:sheet-header title="Seaded" title-position="center" heading-level="h2" />');
+        $this->assertSame(['tedi-sheet-header', 'tedi-sheet-header--default', 'tedi-sheet-header--center'], $this->classesOf($center, 'tedi-sheet-header'));
+        $this->assertStringContainsString('<h2', $center);
     }
 
-    public function test_header_slots_collapse_toggle_and_close_button(): void
+    public function test_header_layout_slots_and_collapse_toggle(): void
     {
         $html = Blade::render(
-            '<tedi:sheet-header title="Teated" collapsible :close-button="false">'
+            '<tedi:sheet-header title="Teated" variant="brand" collapsible>'
             .'<x-slot:start>S</x-slot:start> <x-slot:end>E</x-slot:end> <x-slot:actions>A</x-slot:actions> '
             .'</tedi:sheet-header>'
         );
 
-        $this->assertHasClass('tedi-sheet__header-start', $html, on: 'tedi-sheet__header-start');
-        $this->assertHasClass('tedi-sheet__header-actions', $html, on: 'tedi-sheet__header-actions');
-        $this->assertHasClass('tedi-sheet__collapse-toggle', $html, on: 'tedi-collapse-button');
+        $this->assertHasClass('tedi-sheet-header__layout', $html, on: 'tedi-sheet-header__layout');
+        $this->assertStringContainsString('<div class="tedi-sheet-header__start">S</div>', $html);
+        $this->assertHasClass('tedi-sheet-header__actions', $html, on: 'tedi-sheet-header__actions');
+        $this->assertHasClass('tedi-sheet-header__collapse-toggle', $html, on: 'tedi-collapse-button');
         $this->assertHasClass('tedi-collapse-button--inverted', $html, on: 'tedi-collapse-button');
         $this->assertStringContainsString('expanded = ! expanded', $html);
         $this->assertStringNotContainsString('tedi-closing-button', $html);
-        $this->assertStringNotContainsString('neutral-inverted', $html);
         // Upstream's order inside the action group: end, collapse, actions, close.
         $this->assertMatchesRegularExpression('/E.*tedi-collapse-button.*A/s', $html);
 
+        // The start column is always rendered, and empty — the stylesheet hides `:empty`.
         $untitled = Blade::render('<tedi:sheet-header />');
-        $this->assertStringNotContainsString('tedi-sheet__title', $untitled);
-        $this->assertStringNotContainsString('tedi-sheet__header-start', $untitled);
+        $this->assertStringContainsString('<div class="tedi-sheet-header__start"></div>', $untitled);
+        $this->assertStringNotContainsString('tedi-sheet-header__title', $untitled);
     }
 
-    public function test_header_default_slot_replaces_the_layout(): void
+    public function test_header_custom_content_replaces_the_layout(): void
     {
-        $html = Blade::render('<tedi:sheet-header title="Peidus">Oma sisu</tedi:sheet-header>');
-
-        $this->assertStringContainsString('Oma sisu', $html);
+        $html = Blade::render('<tedi:sheet-header title="Peidus"><x-slot:content class="flex gap-2">Oma sisu</x-slot:content></tedi:sheet-header>');
+        $this->assertStringContainsString('<div tedi-sheet-header-content class="flex gap-2">Oma sisu</div>', $html);
         $this->assertStringNotContainsString('Peidus', $html);
-        $this->assertStringNotContainsString('tedi-sheet__header-actions', $html);
+        $this->assertStringNotContainsString('tedi-sheet-header__layout', $html);
+
+        // The React-era default slot still works.
+        $legacy = Blade::render('<tedi:sheet-header title="Peidus">Oma sisu</tedi:sheet-header>');
+        $this->assertStringContainsString('<div tedi-sheet-header-content>Oma sisu</div>', $legacy);
+        $this->assertStringNotContainsString('Peidus', $legacy);
     }
 
     public function test_body_padding_and_collapse(): void
     {
         $body = Blade::render('<tedi:sheet-body>x</tedi:sheet-body>');
-        $this->assertHasClass('tedi-sheet__body', $body, on: 'tedi-sheet__body');
-        $this->assertMissingClass('tedi-sheet__body--no-padding', $body, on: 'tedi-sheet__body');
+        $this->assertSame(['tedi-sheet-body'], $this->classesOf($body, 'tedi-sheet-body'));
         $this->assertStringContainsString('x-bind:hidden="collapsed"', $body);
 
         $flush = Blade::render('<tedi:sheet-body padding="none">x</tedi:sheet-body>');
-        $this->assertHasClass('tedi-sheet__body--no-padding', $flush, on: 'tedi-sheet__body');
+        $this->assertSame(['tedi-sheet-body', 'tedi-sheet-body--no-padding'], $this->classesOf($flush, 'tedi-sheet-body'));
 
         // Collapsed sheets render the body hidden, not removed.
         $collapsed = $this->sheet('<tedi:sheet-content><tedi:sheet-body>x</tedi:sheet-body></tedi:sheet-content>', 'open collapsed');
-        $this->assertMatchesRegularExpression('/<div\s+hidden\s+class="tedi-sheet__body"/', $collapsed);
+        $this->assertMatchesRegularExpression('/<div\s+hidden\s+class="tedi-sheet-body"/', $collapsed);
     }
 
-    public function test_footer_alignment_union_and_split_layout(): void
+    public function test_footer_alignment_full_width_and_end_items(): void
     {
         foreach (['left', 'center', 'right'] as $align) {
             $html = Blade::render('<tedi:sheet-footer align="'.$align.'">x</tedi:sheet-footer>');
-            $this->assertHasClass('tedi-sheet__footer--'.$align, $html, on: 'tedi-sheet__footer');
-            $this->assertMissingClass('tedi-sheet__footer--split', $html, on: 'tedi-sheet__footer');
+            $this->assertSame(['tedi-sheet-footer', 'tedi-sheet-footer--'.$align], $this->classesOf($html, 'tedi-sheet-footer'));
         }
 
-        $split = Blade::render('<tedi:sheet-footer align="center" full-width>x<x-slot:end>Rohkem</x-slot:end> </tedi:sheet-footer>');
-        $this->assertHasClass('tedi-sheet__footer--split', $split, on: 'tedi-sheet__footer');
-        $this->assertMissingClass('tedi-sheet__footer--center', $split, on: 'tedi-sheet__footer');
-        $this->assertHasClass('tedi-sheet__footer--full-width', $split, on: 'tedi-sheet__footer');
-        $this->assertHasClass('tedi-sheet__footer-side--end', $split, on: 'tedi-sheet__footer-side--end');
+        // Children are the footer's own: the stylesheet's rules are direct-child selectors.
+        $html = Blade::render('<tedi:sheet-footer full-width><tedi:button>A</tedi:button><tedi:button tedi-sheet-footer-end>B</tedi:button></tedi:sheet-footer>');
+        $this->assertSame(['tedi-sheet-footer', 'tedi-sheet-footer--left', 'tedi-sheet-footer--full-width'], $this->classesOf($html, 'tedi-sheet-footer'));
+        $this->assertMatchesRegularExpression('/x-bind:hidden="collapsed"\s*><button/', $html);
+        $this->assertMatchesRegularExpression('/<button\s[^>]*tedi-sheet-footer-end/', $html);
+
+        // The deprecated `end` slot becomes one end element.
+        $legacy = Blade::render('<tedi:sheet-footer>x<x-slot:end>Rohkem</x-slot:end> </tedi:sheet-footer>');
+        $this->assertStringContainsString('<div tedi-sheet-footer-end style="display: flex; gap: var(--button-gutter-x); align-items: center">Rohkem</div>', $legacy);
     }
 
-    public function test_closer_wraps_its_child_in_a_closing_click(): void
+    public function test_close_marks_its_child(): void
     {
-        $html = Blade::render('<tedi:sheet-closer><button type="button">Tühista</button></tedi:sheet-closer>');
+        $html = Blade::render('<tedi:sheet-close><button type="button">Tühista</button></tedi:sheet-close>');
+        $this->assertSame('<button data-tedi-sheet-close type="button">Tühista</button>', trim($html));
 
-        $this->assertMatchesRegularExpression('/<span\s+data-tedi-contents x-on:click="hide\(\)"><button type="button">Tühista<\/button><\/span>/', $html);
+        // Attributes go onto the child, so `tedi-sheet-footer-end` reaches the footer's child.
+        $end = Blade::render('<tedi:sheet-close tedi-sheet-footer-end><tedi:button>X</tedi:button></tedi:sheet-close>');
+        $this->assertMatchesRegularExpression('/^<button data-tedi-sheet-close tedi-sheet-footer-end="tedi-sheet-footer-end"\s/', trim($end));
+
+        // Text first: nothing to mark, so a contents wrapper carries the marker.
+        $text = Blade::render('<tedi:sheet-close>Sulge</tedi:sheet-close>');
+        $this->assertMatchesRegularExpression('/^<span\s+data-tedi-contents data-tedi-sheet-close>Sulge<\/span>$/', trim($text));
+
+        // `class` / `style` would shadow the child's own, so they go on a wrapper.
+        $styled = Blade::render('<tedi:sheet-closer class="x"><button type="button" class="y">Tühista</button></tedi:sheet-closer>');
+        $this->assertMatchesRegularExpression('/^<span\s+class="x" data-tedi-contents data-tedi-sheet-close><button type="button" class="y">/', trim($styled));
+
+        $this->assertStringContainsString("target.closest('[data-tedi-sheet-close]')", $this->js());
+    }
+
+    public function test_closer_is_a_deprecated_alias_of_close(): void
+    {
+        $this->assertSame(
+            Blade::render('<tedi:sheet-close><button type="button">Tühista</button></tedi:sheet-close>'),
+            Blade::render('<tedi:sheet-closer><button type="button">Tühista</button></tedi:sheet-closer>'),
+        );
+    }
+
+    public function test_behaviour_follows_upstream(): void
+    {
+        $js = $this->js();
+
+        // The drag zone is the handle and Angular's header class.
+        $this->assertStringContainsString("var DRAG_ZONE_SELECTOR = '.tedi-sheet__handle-zone, .tedi-sheet-header';", $js);
+        // Escape without modifiers.
+        $this->assertStringContainsString("event.key === 'Escape' && !hasModifierKey(event)", $js);
+        // cdkFocusInitial, then the first tabbable element.
+        $this->assertStringContainsString("panel.querySelector('[cdkFocusInitial], [cdkfocusinitial]')", $js);
+        // Focus returns only while it is in the sheet or lost.
+        $this->assertStringContainsString('if (active && active !== document.body && !(panel && panel.contains(active))) return;', $js);
     }
 
     public function test_trigger_aria_is_reapplied_after_a_livewire_morph(): void
@@ -223,7 +339,7 @@ class SheetComponentsTest extends TestCase
         // The trigger is the consumer's element, so tediSheet writes its ARIA
         // from JS; Livewire's morph strips it, so the hook must restore it and
         // be unregistered on destroy.
-        $js = file_get_contents(__DIR__.'/../../resources/js/src/sheet.js');
+        $js = $this->js();
 
         $this->assertStringContainsString("livewire.hook('morph.updated'", $js);
         $this->assertStringContainsString('self._syncTrigger();', $js);

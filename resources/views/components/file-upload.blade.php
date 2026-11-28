@@ -180,34 +180,19 @@
     $showTags = (bool) $multiple || $fileCount > 1;
     $isEditable = ! $disabled && ! $readOnly;
 
-    // utils/file.util.ts — formatFileSize(): 1024-based, toFixed(1) with a
-    // trailing ".0" dropped, up to GB; '' for a negative or non-finite size.
-    $formatFileSize = function ($bytes): string {
-        if (! is_numeric($bytes) || ! is_finite((float) $bytes) || $bytes < 0) {
-            return '';
-        }
-
-        $round = fn ($value) => preg_replace('/\.0$/', '', number_format($value, 1, '.', ''));
-
-        return match (true) {
-            $bytes < 1024 => $bytes.' B',
-            $bytes < 1024 ** 2 => $round($bytes / 1024).' KB',
-            $bytes < 1024 ** 3 => $round($bytes / 1024 ** 2).' MB',
-            default => $round($bytes / 1024 ** 3).' GB',
-        };
-    };
-
     // hintText(): the restrictions, then `hint`. None in read-only mode.
     $hintText = null;
     if (! $readOnly) {
         $hintText = implode('. ', array_filter([
             $showRestrictions && filled($accept) ? __('tedi::tedi.file-upload.accept').' '.str_replace(',', ', ', $accept) : null,
-            $showRestrictions && $maxSize ? __('tedi::tedi.file-upload.max-size').' '.$formatFileSize($maxSize) : null,
+            // A max size of 0 still counts (Angular 10.0.0); sizes read in the app locale.
+            $showRestrictions && is_numeric($maxSize) ? __('tedi::tedi.file-upload.max-size').' '.\Tedi\Livewire\Tedi::formatFileSize($maxSize) : null,
             filled($hint) ? $hint : null,
         ])) ?: null;
     }
 
-    $successText = $errorText === null && filled($success) ? $success : null;
+    // Hidden whenever the field is invalid, not only when it has error text.
+    $successText = ! $invalid && filled($success) ? $success : null;
 
     $feedbackIds = [
         'error' => $inputId.'-error',
@@ -257,7 +242,7 @@
         'inputId' => $inputId,
         'multiple' => (bool) $multiple,
         'accept' => filled($accept) ? (string) $accept : null,
-        'maxSize' => is_numeric($maxSize) && $maxSize > 0 ? $maxSize + 0 : null,
+        'maxSize' => is_numeric($maxSize) ? $maxSize + 0 : null,
         'keepRejectedFiles' => (bool) $keepRejectedFiles,
         'validator' => filled($validator) ? (string) $validator : null,
         'labels' => [

@@ -30,7 +30,7 @@
  *   src/table-of-contents.js  tediTableOfContents, tediTableOfContentsCollapsible
  *   src/scroll-visibility.js  tediScrollVisibility — hide/reveal past a scroll threshold
  *   src/hash-trigger.js       tediHashTrigger — scroll to the element the URL hash names
- *   src/sheet.js              tediSheet — the React bottom sheet: open/close, focus, drag and snap points
+ *   src/sheet.js              tediSheet — the bottom sheet: open/close, focus, drag and snap points
  *   src/process-timeline.js   tediProcessTimeline — horizontal process timeline falls back to vertical when it overflows
  *   src/rating.js             tediRating — the rating's hover preview and live selected/caption state
  *   src/date-field.js         tediDateField — resolves a breakpoint-name date-field `modal` (popover vs modal)
@@ -40,6 +40,10 @@
  *   src/resizer.js            tediResizer — the community resizer: mouse drag of a box's width or height between limits
  *   src/split-pane.js         tediSplitPane — the community split pane: divider drag, touch and keyboard, ratio events
  *   src/sidenav.js            tediSidenav — the sidenav's collapse and mobile-drawer state, scroll lock and the open drawer's focus trap
+ *   src/skip-links.js         tediSkipLinks — focus the element a skip link names, closing an open mobile sidenav
+ *   src/file-dropzone.js      tediFileDropzone — the TEDI-Ready dropzone's selection pipeline (duplicates, accept / maxSize / validator, rejected files), drag and drop, label naming, announcements and focus after removal
+ *   src/file-selection.js     the pure helpers file-upload and file-dropzone share (accept matching, rejection summary, input files)
+ *   src/inline-edit.js        tediInlineEdit — enter, commit and cancel an inline edit: keys, focus-out, revert, focus return
  */
 import { breakpoint } from './src/breakpoint.js';
 import { carousel } from './src/carousel.js';
@@ -61,10 +65,13 @@ import { resizer } from './src/resizer.js';
 import { scrollVisibility } from './src/scroll-visibility.js';
 import { sheet } from './src/sheet.js';
 import { sidenav } from './src/sidenav.js';
+import { skipLinks } from './src/skip-links.js';
 import { search } from './src/search.js';
 import { splitPane } from './src/split-pane.js';
 import { tableOfContents, tableOfContentsCollapsible } from './src/table-of-contents.js';
 import { toastContainer } from './src/toast-container.js';
+import { fileDropzone } from './src/file-dropzone.js';
+import { inlineEdit } from './src/inline-edit.js';
 
 function register(Alpine) {
     Alpine.data('tediBreakpoint', breakpoint);
@@ -93,6 +100,9 @@ function register(Alpine) {
     Alpine.data('tediResizer', resizer);
     Alpine.data('tediSplitPane', splitPane);
     Alpine.data('tediSidenav', sidenav);
+    Alpine.data('tediSkipLinks', skipLinks);
+    Alpine.data('tediFileDropzone', fileDropzone);
+    Alpine.data('tediInlineEdit', inlineEdit);
 }
 
 if (window.Alpine) {

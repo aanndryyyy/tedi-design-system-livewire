@@ -35,8 +35,8 @@ resources/scss/components/<group>/<component>/*.scss       # copied verbatim fro
 `helpers`, `layout`, `loader`, `navigation`, `notifications`, `overlay`, `tags`.
 
 Usage is the Flux-style short syntax, registered via
-`Blade::anonymousComponentNamespace()` (the one class component,
-`tedi:form-field`, is the exception explained in §5):
+`Blade::anonymousComponentNamespace()` (the two class components,
+`tedi:form-field` and `tedi:inline-edit`, are the exception explained in §5):
 
 ```blade
 <tedi:button variant="primary">Salvesta</tedi:button>
@@ -313,6 +313,11 @@ Four rules follow from this:
   the `field-context` prop through `tedi:date-input` to its `tedi:text-field`.
   A standalone date input passes on whatever context it sits in, so it paints
   its own surface.
+- A provider whose control sits in a **slot** it does not own needs the form
+  field's shape instead: `tedi:inline-edit` is a class component too and
+  builds Angular's inline-edit `childContext` (`FieldContext::inlineEdit()`:
+  small, the control paints its own surface, no clear button, the row's
+  invalid / disabled) in its constructor, before its `control` slot renders.
 - Explicit props on the form field (`value`, `characterCount`, `disabled`,
   `invalid`, `valid`) still win over what the control registers, for wrappers
   that know better.
@@ -321,6 +326,12 @@ Four rules follow from this:
   `getConsumableComponentData()` and explicit props only.
 
 #### Exception: `tedi:form-field` is the one class component
+
+(`tedi:inline-edit` is the second, for the same reason, and follows the same
+three points. Its frame carries only `fieldContext` and the written `disabled`
+/ `invalid`; its other props reach the view through `render()`, so its `size`
+never reaches the editor through `@aware`. See
+`src/View/Components/InlineEdit.php`.)
 
 Every other component is anonymous (§2). The form field is a class because
 only a constructor runs **before** the slot. An anonymous template runs after
@@ -479,7 +490,7 @@ or is shared by several components — currently `tediBreakpoint`,
 `tediModal`, `tediTableOfContents`, `tediTableOfContentsCollapsible`,
 `tediScrollVisibility`, `tediHashTrigger`, `tediSheet`, `tediProcessTimeline`,
 `tediRating`, `tediDateField`, `tediToastContainer`, `tediNumberField`,
-`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane` and `tediSidenav`. The header comment
+`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav`, `tediSkipLinks` and `tediInlineEdit`. The header comment
 of `resources/js/tedi.js` lists them with one line each.
 
 **The JS layout.** `resources/js/tedi.js` is the entry point and holds nothing
@@ -504,7 +515,7 @@ under `resources/js/src/`, exporting a factory of the same name:
 | `src/table-of-contents.js` | `tableOfContents`, `tableOfContentsCollapsible` | Controlled `activeId`, active-trail `isOpen`, `scrollActiveIntoView`; the collapsible's sheet and hide-on-scroll |
 | `src/scroll-visibility.js` | `scrollVisibility` | Scroll-threshold visibility for `scroll-visibility`; owns a `scroll` listener, so it is a module rather than inline |
 | `src/hash-trigger.js` | `hashTrigger` | `hashchange` + `scrollIntoView` for `hash-trigger` |
-| `src/sheet.js` | `sheet` | The React bottom sheet: open/close, focus, drag and snap points |
+| `src/sheet.js` | `sheet` | The bottom sheet (Angular `overlay/sheet`): open/close, focus, drag and snap points |
 | `src/process-timeline.js` | `processTimeline` | The community process timeline's overflow fallback: a horizontal timeline whose stages don't fit turns vertical, measured in the horizontal layout as upstream does. Writes the layout classes and separator axis onto the server markup and re-applies them after a Livewire morph |
 | `src/rating.js` | `rating` | The rating's hover preview and the live `--selected` / `--hover` classes, star glyph variant and star caption. Reads the checked radio; never writes the value (the radios are native, so `wire:model` / `x-model` own it) |
 | `src/toast-container.js` | `toastContainer`, `TediToast` | Upstream's `ToastService` + `toast-container.component.ts`. Clones a `tedi:toast` `<template>` prototype per toast, keeps the position groups, and runs the timer, pause on hover/focus, exit and close as upstream. Announces through `announcer.js`. The window `tedi-toast` listener and `window.TediToast` are registered once at module load and route to the most recent container, so several containers on a page never duplicate a toast. Slotted server toasts are adopted on init; the root is `wire:ignore`d |
@@ -513,6 +524,10 @@ under `resources/js/src/`, exporting a factory of the same name:
 | `src/dock-panel.js` | `dockPanel`, `dockPanelSheet` | The community dock panel: collapse state, events, and the mobile presentation — moves the content/footer/action slot nodes between the docked panel and a `tediSheet`-based sheet (`dockPanelSheet` composes `sheet()` by property descriptors and reroutes Escape / drag-dismiss to the panel). Resizable mode: measures the panel and workspace, drives `tediResizer` with upstream's limits, clamps on workspace resize. Restores the server layout on Livewire `morph` and re-applies on `morphed`; private state lives in a closure, not on the Alpine object |
 | `src/resizer.js` | `resizer` | The community resizer: mouse drag of the wrapper's inline width/height between limits; re-applies the size after a Livewire morph. `configure()` / `size()` let `tediDockPanel` drive it |
 | `src/split-pane.js` | `splitPane` | The community split pane: mouse/touch drag and keyboard on the `role="separator"`, live `flex-grow` / `aria-valuenow`, `tedi:ratio-change` / `tedi:close`; re-applies the ratio after a Livewire morph |
+| `src/skip-links.js` | `skipLinks` | The skip links' click handler: focuses the target by id (as written, then URI-decoded) instead of following the fragment, so a `<base href>` cannot reroute it; leaves modifier clicks and non-`_self` targets alone; closes an open mobile sidenav unless the target is inside it; a non-focusable target gets `tabindex="-1"` and `tedi-skip-links__target` until blur |
+| `src/file-dropzone.js` | `fileDropzone` | The TEDI-Ready dropzone: `file-upload.js`'s pipeline shape (capture `change` listener, `input.files` rewritten, prototypes re-applied after a morph from `data-state`) plus `duplicates` skip / rename / replace, drag and drop handed to the input as a `change`, the single-file trim, kept rejected rows cloned ahead of the server's valid rows, label naming of the zone, and focus to the previous row after a removal |
+| `src/file-selection.js` | — | Pure helpers shared by `file-upload.js` and `file-dropzone.js`: accept matching, the rejection summary, count-worded messages, the validator call and writing `input.files` |
+| `src/inline-edit.js` | `inlineEdit` | The inline edit's enter / commit / cancel: Enter and Escape on the root (with upstream's exceptions, and React's open-menu Escape), a document `focusout` listener while editing that treats elements named in `aria-controls` / `aria-owns` as inside, focus to the editor on entry and back to the trigger on a keyboard exit, the revert of the editor's values on cancel, and the optional client-side read-view update. The feedback link and `aria-invalid` on the editor's control are re-applied after a Livewire morph |
 | `src/sidenav.js` | `sidenav` | The sidenav's collapse and mobile-drawer state (item count, drawer offset, scroll lock), formerly inline, and the open drawer's focus trap: focus in, Tab wraps, everything but the nav, the toggle and the kept regions `inert` (upstream's `hideOutside()`), Escape closes, focus returns to the toggle. Property names are unchanged because `tedi:sidenav.item` reads them through Alpine's data stack |
 
 A new behaviour is a new file in `src/` plus two lines in `tedi.js` (an import
@@ -811,6 +826,23 @@ the two class-existence guardrails in `tests/IntegrityTest.php` only harvest
 community `table-of-contents` used unprefixed classes; the `tedi/` one that
 replaced it in Angular 9 does not.)
 
+### 12.1 When `tedi/` ships a component under a community name
+
+A community component and a newer TEDI-Ready one can share the Angular
+selector (and so the Blade tag) while differing in API. `floating-button` and
+`table-of-contents` were simply re-ported in place. When the community one is
+merely deprecated upstream rather than removed, and the two APIs differ
+enough that a re-port would silently break markup, the rule is:
+
+1. The TEDI-Ready component takes the tag (`<tedi:file-dropzone>`).
+2. The community one moves to `<tedi:community-<name>>`, markup and props
+   unchanged, and its docblock says it is deprecated.
+3. If both stylesheets style the same classes, the community sheets load
+   scoped under a `data-tedi-community-<name>` attribute on the community
+   root, through a glue file (§13.7's technique; an attribute rather than a
+   class keeps the community class list as Angular renders it).
+4. It is a breaking change: CHANGELOG, README "Upgrading", and both get tests.
+
 Upstream's own `CLAUDE.md` warns that `community/` is "not a reference for TEDI
 patterns" — that is a warning about *their* code style, not about the rendered
 markup. The port still mirrors the markup and class list exactly, per §4.
@@ -857,7 +889,8 @@ properties they reference. **Before porting, grep core for every `var(--…)` th
 stylesheet uses.** `sheet.module.scss` wants the `--sheet-*` tokens
 (`--sheet-border`, `--sheet-header-background-brand`, …). Core 6.5 does not
 define them and core 6.12 does, so the sheet became portable only with the
-6.12 bump. A component whose tokens are missing does not port — and it fails
+6.12 bump. (Angular 10.0.0 has since shipped its own sheet, which is now the
+source.) A component whose tokens are missing does not port — and it fails
 silently, as an unstyled element rather than a build error.
 
 React's `community/` stylesheets can fail it: some depend on tokens
@@ -960,7 +993,10 @@ mechanical overwrite.
 
 Sometimes a React-only component is built on a React primitive whose stylesheet
 **collides** with the Angular one this package already ships under the same
-class names. `content/table-card` is the case: its rows are React's
+class names. `content/table-card` was the case until Angular 10.0.0 shipped its
+own table card, which this package now ports instead (§13: Angular wins where
+both exist). **No component uses scoped vendoring today**; the rule and the
+worked example below are kept for the next one. The table card's rows were React's
 `TextGroupList`, styled by React's `text-group.module.scss`, which also styles
 `.tedi-text-group` and `.tedi-text-group--horizontal`, the classes Angular's
 `<tedi:text-group>` uses. A global `@use` would restyle every Angular text group

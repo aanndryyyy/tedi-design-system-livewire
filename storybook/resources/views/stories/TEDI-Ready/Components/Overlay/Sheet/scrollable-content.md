@@ -1,1 +1,1 @@
-`max-height` limits the sheet height. The body scrolls while the header and footer remain visible.
+`max-height` limits the sheet height; the body scrolls between the header and footer.

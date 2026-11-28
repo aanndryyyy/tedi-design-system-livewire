@@ -96,32 +96,6 @@
 <tedi:date-time-field />
 <tedi:date-time-field display="01.01.2026 10:00" :clearable="false" />
 
-{{-- Overlay / Sheet (react/src/tedi/components/overlays/sheet) --}}
-@foreach ([['default', 'default', 'start'], ['small', 'card', 'center'], ['default', 'none', 'start']] as [$padding, $radius, $titlePosition])
-    <tedi:sheet open>
-        <tedi:sheet-trigger><tedi:button>Ava</tedi:button></tedi:sheet-trigger>
-        <tedi:sheet-content :padding="$padding" :radius="$radius">
-            <tedi:sheet-header title="Seaded" :title-position="$titlePosition" collapsible>
-                <x-slot:start>A</x-slot:start>
-            </tedi:sheet-header>
-            <tedi:sheet-body>Sisu</tedi:sheet-body>
-            <tedi:sheet-footer full-width>
-                <tedi:sheet-closer><tedi:button variant="secondary">Tühista</tedi:button></tedi:sheet-closer>
-                <x-slot:end>B</x-slot:end>
-            </tedi:sheet-footer>
-        </tedi:sheet-content>
-    </tedi:sheet>
-@endforeach
-<tedi:sheet collapsed :close-on-backdrop-click="false">
-    <tedi:sheet-content :show-overlay="false" :show-handle="false" :trap-focus="false" :snap-points="[0.4, 0.9]">
-        <tedi:sheet-header title="Vali" variant="default" />
-        <tedi:sheet-body padding="none">Sisu</tedi:sheet-body>
-        @foreach (['left', 'center', 'right'] as $align)
-            <tedi:sheet-footer :align="$align">C</tedi:sheet-footer>
-        @endforeach
-    </tedi:sheet-content>
-</tedi:sheet>
-
 {{-- Navigation / CardStepper (react/src/tedi/components/navigation/card-stepper) --}}
 @php
     $cardSteps = [

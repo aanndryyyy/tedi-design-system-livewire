@@ -58,7 +58,7 @@
     'sticky' => true,
     /** CSS length at which the sticky TOC pins (default 1.5rem). */
     'stickyOffset' => null,
-    /** Overrides the sticky height cap. */
+    /** Overrides the sticky max height; the whole card scrolls past it. */
     'stickyMaxHeight' => null,
     /** Accessible name for the nav landmark. */
     'ariaLabel' => null,

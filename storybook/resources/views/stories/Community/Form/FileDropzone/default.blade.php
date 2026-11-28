@@ -80,7 +80,7 @@
     ],
 ])
 
-<tedi:file-dropzone
+<tedi:community-file-dropzone
     :accept="$accept"
     :max-size="(int) $maxSize"
     :size-display-standard="$sizeDisplayStandard"
