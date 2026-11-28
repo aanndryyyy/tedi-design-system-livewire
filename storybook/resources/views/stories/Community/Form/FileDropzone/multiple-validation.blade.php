@@ -36,7 +36,7 @@
     ],
 ])
 
-<tedi:file-dropzone
+<tedi:community-file-dropzone
     :input-id="$inputId"
     :name="$name"
     :accept="$accept"

@@ -72,9 +72,9 @@
 @use 'components/form/date-picker/date-picker.component';
 @use 'components/form/date-time-field/date-time-field.module';
 @use 'components/form/feedback-text/feedback-text.component';
-// Both sheets, in the order the Angular component lists them in `styleUrls`.
-// They share a Sass module namespace, so one is aliased.
-@use 'components/form/file-dropzone/file-dropzone.react' as file-dropzone-react;
+// The deprecated community dropzone: both of its sheets, loaded scoped under
+// its root so they cannot restyle the TEDI-Ready one (see the glue file).
+@use 'components/form/community-file-dropzone/community-file-dropzone.composition';
 @use 'components/form/file-dropzone/file-dropzone.component';
 @use 'components/form/file-upload/file-upload.component';
 @use 'components/form/form-field/form-field.component';

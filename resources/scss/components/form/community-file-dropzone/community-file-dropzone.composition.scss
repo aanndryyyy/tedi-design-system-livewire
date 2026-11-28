@@ -1,0 +1,47 @@
+// Not vendored: glue for the deprecated community dropzone
+// (`<tedi:community-file-dropzone>`, angular/src/community/components/form/
+// file-dropzone). Its two sheets sit beside this file verbatim, in the order
+// the Angular component lists them in `styleUrls`.
+//
+// Why scoped. Angular 10 ships a TEDI-Ready `tedi-file-dropzone` too
+// (`<tedi:file-dropzone>`), and both stylesheets style `.tedi-file-dropzone`:
+// the TEDI-Ready one as its host (a flex column), the community one as the
+// inner `<button>` surface (border, padding, background, `--disabled` with
+// `pointer-events: none`). Angular only injects a component's styles once it
+// renders; this package ships one global bundle, so loaded globally the
+// community rules would paint a border and padding round every TEDI-Ready
+// dropzone and switch off its pointer events while disabled. The same
+// CONVENTIONS.md §13.7 technique the table card uses applies: the vendored
+// files stay byte-identical, and every selector in them is loaded under the
+// community root's `data-tedi-community-file-dropzone` attribute.
+//
+// The §13.7 checks, for this file:
+// 1. The collision is the only obstacle. Same tokens as before; the community
+//    markup cannot reuse the TEDI-Ready rules (a `<button>` surface with a
+//    label wrapper, not a `role="button"` zone).
+// 2. Nothing leaks out. Every community selector now carries the attribute
+//    prefix. Against the previous, global build the diff is those prefixes
+//    alone (and the TEDI-Ready sheet, which is new).
+// 3. What leaks in. Of the TEDI-Ready sheet's classes, the community markup
+//    shares `.tedi-file-dropzone` (on its button), `--disabled` (same button)
+//    and `__input`. `__input` agrees (`display: none`). `--disabled` is only a
+//    TEDI-Ready descendant selector (`--disabled .__zone`), which matches
+//    nothing in the community markup. `.tedi-file-dropzone` survives: the
+//    community button becomes a flex column with a `gap`. It has one child,
+//    the label wrapper, which is itself a centring flex row, so the result
+//    renders the same; it is the cascade Angular itself produces on a page
+//    that renders both dropzones.
+// 4. Neither vendored sheet has a top-level `:root`, `html`, `:global` or
+//    `@media print` block.
+// 5. The scoped rules gain one attribute of specificity, which only widens the
+//    margin by which they already beat the TEDI-Ready host rule.
+//
+// An attribute, not a class: the community root keeps exactly the class list
+// Angular renders (CONVENTIONS.md §4), and the attribute is DOM only this
+// package adds.
+@use 'sass:meta';
+
+[data-tedi-community-file-dropzone] {
+  @include meta.load-css('file-dropzone.react');
+  @include meta.load-css('file-dropzone.component');
+}

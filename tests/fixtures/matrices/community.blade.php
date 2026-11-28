@@ -1,7 +1,7 @@
 <div class="gx-sec">
     <h2>Community components</h2>
     <p>The components that exist only in Angular's <code>community/</code> entry point
-        (CONVENTIONS.md §12): <code>choicegroup</code>, <code>file-dropzone</code>,
+        (CONVENTIONS.md §12): <code>choicegroup</code>, <code>file-dropzone</code> (now <code>tedi:community-file-dropzone</code>),
         <code>vertical-stepper</code>, <code>multiselect</code> and <code>process-timeline</code>. This matrix exists to harvest every interpolated
         modifier class they emit — see <code>tests/IntegrityTest.php</code>.</p>
 
@@ -29,18 +29,18 @@
         <div class="gx-case__label">state × error × disabled</div>
         <div class="gx-case__demo">
             @foreach (['none', 'valid', 'invalid'] as $state)
-                <tedi:file-dropzone :state="$state" name="matrix-{{ $state }}" accept=".pdf,.docx" :max-size="5242880" />
+                <tedi:community-file-dropzone :state="$state" name="matrix-{{ $state }}" accept=".pdf,.docx" :max-size="5242880" />
             @endforeach
 
-            <tedi:file-dropzone name="matrix-error" has-error error="Faili ei õnnestunud laadida" />
-            <tedi:file-dropzone name="matrix-disabled" disabled />
+            <tedi:community-file-dropzone name="matrix-error" has-error error="Faili ei õnnestunud laadida" />
+            <tedi:community-file-dropzone name="matrix-disabled" disabled />
         </div>
     </div>
 
     <div class="gx-case">
         <div class="gx-case__label">file list</div>
         <div class="gx-case__demo">
-            <tedi:file-dropzone
+            <tedi:community-file-dropzone
                 name="matrix-files"
                 multiple
                 :files="[

@@ -197,14 +197,16 @@ summary:
 | `truncate` | `max-length` is a number only (breakpoint object not ported); `[(expanded)]` sets the initial state only. `tedi-truncate__text` dropped — no rule |
 | `skeleton`, `skeleton-block` | Breakpoint `xs`–`xxl` override objects not ported. The completed-label announcement goes through a body-level live region in place of CDK `LiveAnnouncer` |
 | `print` | Directive ported as a wrapper `<div>`; `visibility` is Angular's `tediPrint`. Cannot cancel a `no-print` on the same element — put `class="show-print"` on that component |
-| `file-dropzone` | Markup subset — Angular's `FileService`, `ControlValueAccessor` and async validators are the server's job here (see the table above) |
+| `file-dropzone` | The TEDI-Ready dropzone. The list is server state (`:files`, rejected entries first); the selection pipeline runs in the bundled `tediFileDropzone` before Livewire sees the files, as `file-upload`'s does, plus `duplicates` (`skip` / `rename` / `replace`), drag and drop into the input, and the single-file trim. `validator` is a JavaScript expression; `file-template` is a PHP callable standing in for the `tediFileDropzoneFile` template, and rows the client adds always use the built-in attachment. `keep-rejected-files` works in multiple zones only. Under `wire:model` a multiple zone sends Livewire only the new files, because Livewire 4 appends each multiple upload to the bound array; the server list is then the record, so `duplicates="replace"` cannot drop the listed namesake client-side (do it in `updatedX`). A plain `id` is the input's. `tedi-file-dropzone__icon` / `__instructions` dropped — no rule |
+| `community-file-dropzone` | Deprecated (was `file-dropzone` until the Angular 10.0.0 sync). Markup subset — Angular's `FileService`, `ControlValueAccessor` and async validators are the server's job here (see the table above). Its stylesheets are loaded scoped under its root's `data-tedi-community-file-dropzone` attribute so they cannot restyle the TEDI-Ready dropzone |
 
-Five classes are emitted that TEDI ships **no CSS rule** for
+Six classes are emitted that TEDI ships **no CSS rule** for
 (`tedi-empty-state--default`, `tedi-empty-state--separate`,
 `tedi-feedback-text--hint`, `tedi-text-group--vertical`,
-`tedi-breadcrumbs__dropdown-item`). These are faithful — the Angular components
-emit them too, and upstream documents the last one as the hook for restyling
-collapsed crumbs — and are allowlisted as `$deadUpstream` in
+`tedi-breadcrumbs__dropdown-item`, `tedi-file-dropzone__file`). These are
+faithful — the Angular components emit them too, upstream documents
+`tedi-breadcrumbs__dropdown-item` as the hook for restyling collapsed crumbs,
+and the dropzone's focus restoration finds its rows by `__file` — and are allowlisted as `$deadUpstream` in
 `tests/IntegrityTest.php`, which fails if an entry ever goes stale.
 
 Everywhere else the guardrail wins and the class is **dropped**: a class with no
@@ -230,6 +232,17 @@ block already *is* the primary appearance).
 - **`file-dropzone`** (community): its default label key is now
   `file-dropzone.instructions`; `file-dropzone.label` is gone from the
   translations. Override it in your own lang files under the new key.
+- **`file-dropzone`** is now the **TEDI-Ready** dropzone (Angular 10.0.0),
+  with a different API and markup: a `role="button"` zone, `instructions`
+  instead of `label`, `error` / `success` / `hint` / `invalid` instead of
+  `state` / `has-error`, `duplicates`, `keep-rejected-files`, `validator`,
+  `show-file-size`, and file entries using `isValid` / `error` /
+  `removeAttributes`. It needs the bundled JS (`@tediScripts`). The community
+  dropzone, deprecated upstream, keeps its old markup and props under a new
+  tag: rename `<tedi:file-dropzone>` to `<tedi:community-file-dropzone>` to
+  keep the old component, or move to the new one. A published override of
+  `components/file-dropzone.blade.php` now overrides the TEDI-Ready one; move
+  it to `components/community-file-dropzone.blade.php`.
 
 ### Breaking changes in the Angular 10.0.0-rc.27 sync
 
@@ -493,6 +506,7 @@ React. As of Angular 10.0.0-rc.21 that covers every directory under
 | `form/date-field` | `<tedi:date-field>`, `<tedi:date-input>` ⁴ |
 | `form/date-picker` | `<tedi:date-picker>` + `-header`, `-calendar-grid`, `-month-grid`, `-year-grid` |
 | `form/feedback-text` | `<tedi:feedback-text>` |
+| `form/file-dropzone` | `<tedi:file-dropzone>` |
 | `form/form-field` | `<tedi:form-field>` |
 | `form/input-group` | `<tedi:input-group>` |
 | `form/label-row` | `<tedi:label-row>` |
@@ -573,7 +587,8 @@ back in through `:columns` / `:rows` (see the divergences table above).
 | `<tedi:time-picker>` | All three variants' markup | The variant host classes, which TEDI ships no rules for |
 | `<tedi:date-field>`, `<tedi:time-field>` | Input, tags, trigger, and the panel under an `open` prop, anchored below the field; `date-field`'s modal branch (`modal`, `calendar-full-width`, `draft`) | Open/close behaviour, CDK's flip/fallback placement, `date-field`'s `fullscreen` (inert), and `time-field`'s mobile modal branch |
 | `<tedi:file-upload>` | The full markup and ARIA, a native `<input type="file">` that `wire:model` binds, the file list rendered from `:files` (`isValid`, `isLoading`), the restrictions hint, error / success / hint texts, the form-field context, and Alpine for the picker, label naming, announcements and the client-side selection pipeline: appending, `accept` / `max-size` / `validator` checks, duplicate skipping, `keep-rejected-files` and the rejection summary | The ControlValueAccessor (`rejectedFiles` error, touched / dirty) and the `fileRemove` / `filesChange` outputs; `keep-rejected-files` in a single-file field; `validator` as a function (it is a JS expression). The below-`md` switch is the explicit `stacked` prop |
-| `<tedi:file-dropzone>` | Full markup, a native `<input type="file">` that `wire:model` binds, drag-and-drop into that input, and the file list / states rendered from `:files`, `state`, `has-error`, `error` | Angular's client-side file pipeline: `FileService` (append/replace, duplicate renaming), the `ControlValueAccessor`, and the `validators` / `validateIndividually` async validation that wrote `uploadState` |
+| `<tedi:file-dropzone>` | The TEDI-Ready dropzone: the full markup and ARIA (a `role="button"` zone named by its label, instructions and `required` note), a native `<input type="file">` that `wire:model` binds, the file list rendered from `:files` (rejected first, `size` with `show-file-size`, `file-template` rows), error / success / hint texts, and Alpine for the picker, keyboard, drag and drop, label naming, announcements, focus after a removal and the client-side selection pipeline: `duplicates`, `accept` / `max-size` / `validator` checks, appending, the single-file trim, `keep-rejected-files` and the rejection summary | The ControlValueAccessor (`rejectedFiles` error, touched) and the `fileRemove` / `filesChange` outputs; `keep-rejected-files` in a single-file zone; `validator` as a function (it is a JS expression); a `file-template` for the rejected rows the client adds |
+| `<tedi:community-file-dropzone>` | Deprecated. Full markup, a native `<input type="file">` that `wire:model` binds, drag-and-drop into that input, and the file list / states rendered from `:files`, `state`, `has-error`, `error` | Angular's client-side file pipeline: `FileService` (append/replace, duplicate renaming), the `ControlValueAccessor`, and the `validators` / `validateIndividually` async validation that wrote `uploadState` |
 | `<tedi:multiselect>` | The full combobox: trigger, selected-value tags, clear button, and an anchored listbox panel with select-all and selectable groups | Per-option custom content, and pointing the panel's width at an arbitrary element (`dropdownWidthRef`) — it is the trigger's width or `auto` |
 | `<tedi:table-of-contents>`, `<tedi:table-of-contents-collapsible>` | Every input, both variants, sticky geometry, numbering, the active trail, `scroll-active-into-view`, the bottom bar + sheet with Escape/backdrop/link close and `hide-on-scroll` | The CDK Dialog (sheet rendered in place, fixed) and its focus trap |
 
@@ -589,7 +604,7 @@ The five components that exist **only** there are ported:
 | Angular component | Blade tag |
 |---|---|
 | `community/form/choicegroup` | `<tedi:choicegroup>` ⁶ |
-| `community/form/file-dropzone` | `<tedi:file-dropzone>` ⁷ |
+| `community/form/file-dropzone` | `<tedi:community-file-dropzone>` ⁷ ¹⁰ |
 | `community/form/select/multiselect` | `<tedi:multiselect>` ⁷ ⁸ |
 | `community/navigation/vertical-stepper` | `<tedi:vertical-stepper>`, `<tedi:vertical-stepper-item>` |
 | `community/helpers/process-timeline` | `<tedi:process-timeline>`, `<tedi:process-timeline-item>`, `<tedi:process-timeline-title>`, `<tedi:process-timeline-description>` |
@@ -599,6 +614,9 @@ so it ports as a wrapper element carrying the same four host classes. It is the
 community predecessor of `tedi/`'s `<tedi:radio-card>` / `<tedi:checkbox-card>`,
 which is what TEDI-Ready ships — prefer those in new code.
 ⁷ Documented subsets — see the table above.
+¹⁰ Deprecated upstream in favour of the TEDI-Ready dropzone, which took over
+`<tedi:file-dropzone>` in the Angular 10.0.0 sync; this one moved to
+`<tedi:community-file-dropzone>` (see "Upgrading").
 ⁸ Deprecated upstream in favour of TEDI-Ready Select with `multiple`, but
 `tedi/`'s `select` is ported here as a native-`<select>` subset, so a
 tag-rendering multi-select combobox still has no other home in this package. It was buildable only once §11's anchoring engine existed — the
@@ -713,12 +731,11 @@ because it also redefines core's button tokens.
 
 ### Not ported
 
-Angular 10.0.0 added TEDI-Ready components that are not ported yet:
+Angular 10.0.0 added TEDI-Ready components that are not ported yet (`form/file-dropzone` is now ported as `<tedi:file-dropzone>`):
 
 | Angular component | Status |
 |---|---|
 | `form/inline-edit` | Not ported. A new component (read view, editor, save/cancel, keyboard handling) |
-| `form/file-dropzone` | Not ported. The community `<tedi:file-dropzone>` (deprecated upstream) is still what this package ships |
 | `overlay/sheet`, `content/table-card` | Ported from React (see above). Angular now ships both; switching their source to Angular (CONVENTIONS.md §13) is pending |
 
 Beyond those, what remains are the documented subsets above plus four places
@@ -756,7 +773,8 @@ start immediately.
 and runs `php artisan blast:launch`. Both processes are needed — Storybook Server
 renders each story by making an HTTP request back to the Laravel app.
 
-Two stories (`FileUpload`: Controlled Clearing, With Reactive Forms) mount real
+Three stories (`FileUpload`: Controlled Clearing, With Reactive Forms;
+`FileDropzone`: With Reactive Forms) mount real
 Livewire components from `storybook/resources/views/livewire/`. Blast registers
 its `/storybook_preview` routes outside the `web` middleware group, so
 `storybook/bootstrap/app.php` adds `web` to them; without that, a story page has
@@ -789,7 +807,7 @@ its story directory contains any `.md` file:
 
 Both are ported verbatim from the Angular story file — its `parameters.docs.description.component` /
 `.story` if present, otherwise the doc comment above the `export default` / `export const`.
-All 90 components have a `README.md`; 215 stories have a per-story description,
+All 91 components have a `README.md`; 222 stories have a per-story description,
 which is every upstream story that carries one.
 
 Two known gaps. `Community/Form/FormField` has no description because the Angular
@@ -825,7 +843,7 @@ the community `radio` / `checkbox` stories, which belong to components the
 
 ### Angular stories with no Blade equivalent
 
-699 stories across 90 components are ported. Some Angular stories exist purely
+710 stories across 91 components are ported. Some Angular stories exist purely
 to demonstrate behaviour this package documents as not ported (see the
 divergences table above). Those are deliberately absent rather than faked:
 
@@ -836,6 +854,7 @@ divergences table above). Those are deliberately absent rather than faked:
 | `Select`: ValueType, EllipsisTags, Examples, Tooltip, ReactiveForms, CustomSearchFunction, Outputs, VirtualScroll, OpenForVisualTest, ClearButtonOnInteraction | The searchable/multi-select combobox; the port is the native-`<select>` subset |
 | `Ellipsis`: NoTooltip | Needs the `ResizeObserver` overflow measurement the CSS-clamp subset does not do |
 | `FileUpload` Docs page: the "With Reactive Forms" description | Documents Angular reactive forms (`FormControl`, `Validators.required`, the `rejectedFiles` error). Replaced by a note describing the Livewire equivalent (`wire:model` plus server validation) |
+| `FileDropzone` Docs page: the "Validation: keeping rejected files" and "With Reactive Forms" descriptions | Document the Angular form value and reactive forms. Replaced by notes describing the server-state equivalent |
 | `FileUpload` Docs page: the "Controlled Clearing" description | Documents Angular's two-way `[(files)]` binding, and says a one-way binding never reaches the field again — untrue for `:files`, which re-renders on every request. Replaced by a note |
 | `Tabs`: OverflowBehavior, WithSubTabs · `Pagination`: ResponsiveVisibility, ShowAll | The overflow "More" dropdown and the option-picker modal — both primitives now exist, but `tabs.list` and `pagination` are not wired to them |
 | `Card`: BreakpointProps · `TextGroup`, `ProgressBar`: Responsive · `Pagination`: ResponsiveAlign | Breakpoint props |
@@ -846,7 +865,7 @@ divergences table above). Those are deliberately absent rather than faked:
 | `DatePicker`, `TimePicker`, `TimeField`, `DateField`, `Filter`: WithReactiveForms · `TextField`, `Textarea`: WithTemplateDrivenForms, WithReactiveForms | Angular reactive / template-driven forms — use `wire:model` instead |
 | `Search`: AutocompleteAsync, WithReactiveForms | The debounce and loading transition is consumer runtime (a Livewire round-trip); reactive forms: use `wire:model` |
 | `DateField`, `TimeField`: NativePicker · `TimeField`: MobileModal · `DateField`: CustomFormatAndParse, CustomLocale | Breakpoint props, the unported time-field modal branch, JS format/parse callables, and `localeCode` |
-| `FileDropzone`: Replace | Exercises the `mode` input, part of the unported `FileService` file pipeline |
+| Community `FileDropzone`: Replace | Exercises the `mode` input, part of the unported `FileService` file pipeline |
 | `DateField`, `TimeField`: OpenForVisualTest | Hidden upstream (`!dev`), visual-regression only, driven by a play function |
 | `DateField`: Range — the "min/max limits" field | Open-ended `minDate`/`maxDate` cannot be expressed as the flat `disabledDays` list |
 

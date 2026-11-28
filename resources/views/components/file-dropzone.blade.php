@@ -1,205 +1,382 @@
 {{--
-    TEDI File Dropzone (community).
-    Port of angular/community/components/form/file-dropzone/file-dropzone.component.{ts,html}
+    TEDI File Dropzone (TEDI-Ready) — DOCUMENTED SUBSET.
+    Port of angular/src/tedi/components/form/file-dropzone/
+    {file-dropzone.component.ts,html}, file-dropzone.types.ts,
+    file-dropzone-file.directive.ts and utils/file.util.ts (Angular 10.0.0).
 
-    Ported from the `community/` tree — see CONVENTIONS.md §12. Angular's
-    selector is the element `tedi-file-dropzone`, so per §4 the root is that
-    literal custom element — note that `.tedi-file-dropzone` itself belongs to
-    the inner `<button>`, which is the dropzone surface, not to the host.
+    Replaces the community dropzone at this tag; that one is deprecated
+    upstream and lives on as `<tedi:community-file-dropzone>`.
 
-    SUBSET — the same shape as `tedi:select` and `tedi:table` (CONVENTIONS.md
-    §7.4). What you get is the full markup plus the browser's own file input;
-    what is not ported is Angular's client-side file *pipeline*: `FileService`
-    (duplicate-name renaming, append/replace modes), the `ControlValueAccessor`,
-    and the async validator machinery (`validators`, `validateFileSize`,
-    `validateFileType`, `runValidators`, `uploadState`). In Livewire the file
-    list and its validation live on the server — `wire:model` on the input, a
-    validation rule, and the resulting list rendered back through `:files`.
+    Angular's selector is the element `tedi-file-dropzone`, so per
+    CONVENTIONS.md §4 the root is that literal element with the host classes
+    `tedi-file-dropzone` and `--disabled`. The zone is a `role="button"` div
+    (Enter / Space open the picker), and the input after it is hidden and out
+    of the tab order, as upstream.
 
-    Consequently:
+    `{{ $attributes }}` sits on the hidden native `<input type="file">`, not the
+    root, so `wire:model` binds the control (CONVENTIONS.md §6), as in
+    file-upload.blade.php. A consumer `class` therefore lands on the input too:
+    wrap the dropzone to style it. A plain `id` is taken as `input-id`. A
+    consumer `aria-describedby` is merged onto the zone before the error /
+    success / hint ids (upstream's `controlDescribedBy()`). Do not put
+    `required` on the input: a hidden invalid control blocks a native submit.
+    Use the `required` prop, which joins the zone's name as upstream (ARIA
+    gives a button no `aria-required`), and mark the label required.
 
-    | Angular | here |
-    |---|---|
-    | `defaultFiles` + the internal file list | the `files` prop, rendered server-side |
-    | `uploadState` ('valid'/'invalid'), set by the validator | the `state` prop |
-    | `validateIndividually` + per-file `helper` | an `error` key on each `files` entry |
-    | the aggregated `uploadError` | the `error` prop / `error-text` slot |
-    | `mode` ('append'/'replace'), `validators` | not ported — the server decides |
-    | `fileChange` / `fileDelete` outputs | bind `wire:change` / your own handler (CONVENTIONS.md §7.2) |
+    THE FILE LIST IS SERVER STATE, as in `tedi:file-upload`. Upstream's
+    `files` is a two-way `model()` and a ControlValueAccessor; here it is
+    rendered by Blade from `:files`: with `wire:model` on the input, Livewire
+    uploads on change and your component renders the result back. Each entry
+    has upstream's FileDropzoneFile fields:
 
-    `accept` and `max-size` still do two real things: they set the native
-    `accept` attribute, and they generate the hint line under the dropzone
-    (upstream's `getDefaultHelpers`, ported below along with `formatBytes`).
-    `max-size` is not enforced client-side — it was not really enforced upstream
-    either, since the validator ran on the form control.
+        ['name' => 'a.pdf', 'id' => …, 'size' => 1200, 'isValid' => false,
+         'error' => 'Fail on liiga suur', 'isLoading' => false,
+         'removeAttributes' => ['wire:click' => "removeFile('a.pdf')"]]
 
-    Alpine adds only what the markup cannot do by itself: click-through from the
-    dropzone surface to the hidden input, the drag-over class, and dropping
-    files into the input so `wire:model` sees them. The label and icon swap by
-    `x-text` on the existing nodes rather than by adding elements, so the DOM
-    stays the one upstream renders.
+    Rejected entries (`isValid => false`) are listed first, in their order,
+    then the rest, as upstream's `fileRows()`. `size` is shown with
+    `show-file-size`, formatted by `Tedi::formatFileSize()` (upstream's
+    `formatFileSize()`, file.util.ts). `removeAttributes` is this port's: it is
+    forwarded to the row's remove button, because removing a file is the
+    server's job here (upstream's `fileRemove` output has no equivalent,
+    CONVENTIONS.md §7 item 2). `isLoading` is carried for a `file-template`;
+    the built-in row ignores it, as upstream's does.
 
-    `{{ $attributes }}` sits on the `<input>`, not the wrapper, so `wire:model`
-    binds the control (CONVENTIONS.md §6).
+    THE SELECTION PIPELINE RUNS ON THE CLIENT (`tediFileDropzone`,
+    resources/js/src/file-dropzone.js): duplicates (`skip` / `rename` /
+    `replace`), the `accept` / `max-size` / `validator` checks, appending or
+    replacing `input.files`, drag and drop into the input, the rejection
+    summary or the kept rejected rows, announcements, and focus after a
+    removal. See that file's header. Under `wire:model` a multiple zone sends
+    only the new files (Livewire 4 appends each multiple upload to the bound
+    array), so `duplicates="replace"` cannot drop the listed namesake there:
+    do it on the server. Server validation still decides: the
+    client checks are a convenience. The dropzone needs the bundle
+    (`@tediScripts`): without it the zone cannot open the picker.
+
+    `validator` is a JavaScript expression, exactly as file-upload's: Alpine
+    evaluates it with `file` in scope and calls a function result with the
+    file. It must never contain user input, and needs Alpine's non-CSP build.
+
+    `file-template` stands in for upstream's `tediFileDropzoneFile`
+    directive: a PHP callable `fn (array $file, array $row)` returning an
+    Htmlable (or text, escaped) that replaces the attachment inside each row's
+    `<li>`. `$row` carries upstream's context: `removeLabel`, `removeIcon`,
+    `disabled`, and `removeAttributes` — a ComponentAttributeBag holding the
+    entry's `removeAttributes` plus this port's click hook, to spread on the
+    row's remove control (`:attributes="$row['removeAttributes']"`). The
+    ordering stays with the dropzone. Kept rejected rows the client adds are
+    always the built-in attachment: a PHP callable cannot run in the browser.
+
+    NOT PORTED: the ControlValueAccessor / Validator (`rejectedFiles`),
+    touched tracking, and the `fileRemove` / `filesChange` outputs.
+    `keep-rejected-files` in a single-file zone: upstream lets a rejected file
+    take the one slot, which the client cannot do to server state, so such a
+    zone discards and summarises instead. Upstream clears `input.value` after
+    each selection so the same file can be picked again; here the input is the
+    value, so it is kept (picking it again is a skipped duplicate).
+
+    CLASSES WITH NO RULE (CONVENTIONS.md §4): upstream's
+    `tedi-file-dropzone__icon` (the zone's icon) and
+    `tedi-file-dropzone__instructions` (its text) are dropped; the vendored
+    SCSS styles neither. `tedi-file-dropzone__file` on each row is kept
+    although it has no rule either: it is the hook upstream's (and this
+    port's) focus restoration finds the rows by. It is on IntegrityTest's
+    `$deadUpstream` list.
+
+    `input-id` falls back to `Tedi::id('tedi-file-dropzone')` rather than
+    upstream's module counter; the instructions, required, error, success and
+    hint ids derive from it exactly as upstream.
 --}}
 @props([
-    /** Comma-separated accepted types, e.g. ".pdf,.docx" or "image/*". */
-    'accept' => '',
-    /** Maximum size in bytes. Shown in the hint; not enforced client-side. */
-    'maxSize' => 0,
-    /** SI (1 kB = 1000 B) | IEC (1 KiB = 1024 B) — how sizes are formatted. */
-    'sizeDisplayStandard' => 'IEC',
-    /** Allow selecting several files. */
-    'multiple' => false,
-    /** Allow picking a directory (`webkitdirectory`). */
-    'uploadFolder' => false,
-    /** Id of the input; also what a `tedi:form.label` should point at. */
-    'inputId' => null,
-    /** Name attribute of the input. */
-    'name' => null,
-    /** Dropzone label. Defaults to the translated `file-dropzone.instructions`. */
-    'label' => null,
-    /** none|valid|invalid — the validated state border. Overridden by `has-error`. */
-    'state' => 'none',
-    /** Forces the error border regardless of `state`. */
-    'hasError' => false,
-    /** Aggregated error message shown under the list. Ignored when the `error-text` slot is used. */
-    'error' => null,
-    'disabled' => false,
-    /**
-     * Files to list under the dropzone. Each entry:
-     * ['name' => string, 'size' => int|null, 'error' => string|null, 'invalid' => bool|null,
-     *  'label' => string|null, 'disabled' => bool|null]
-     */
+    /** Files held by the dropzone: arrays with `name`, and optional `id`, `size`, `isValid`, `error`, `isLoading`, `removeAttributes`. Rendered server-side. */
     'files' => [],
+    /** Id of the file input, generated when not set. A `label` whose `for` matches names the zone. */
+    'inputId' => null,
+    /** `name` attribute of the file input. */
+    'name' => null,
+    /** The sentence inside the dropzone, falling back to the translated `file-dropzone.instructions`. Not the field's label. */
+    'instructions' => null,
+    /** Announces the field as required (the word joins the zone's name). Mark the label required too for the asterisk. */
+    'required' => false,
+    /** Allowed file types as comma-separated extensions and MIME types (`.pdf`, `image/*`). Checked on selection; validate on the server too. */
+    'accept' => null,
+    /** Largest accepted file size, in bytes. 0 is a limit. Checked on selection; validate on the server too. */
+    'maxSize' => null,
+    /** JavaScript expression checked for each selected file (`file` in scope; a function result is called with it), returning the rejection message or nothing. Never put user input in it. */
+    'validator' => null,
+    /** Whether more than one file can be held. Null follows `upload-folder`. */
+    'multiple' => null,
+    /** Lists rejected files, each with its own reason, instead of discarding them and summarising. Multiple zones only. */
+    'keepRejectedFiles' => false,
+    /** skip|rename|replace — what a file the list already holds does when picked again. */
+    'duplicates' => 'skip',
+    /** Lets the user pick a whole folder (`webkitdirectory`); turns `multiple` on unless it is set. */
+    'uploadFolder' => false,
+    /** Summarises the allowed types and maximum size in the hint. */
+    'showRestrictions' => true,
+    /** Shows each file's size next to its name. */
+    'showFileSize' => false,
+    /** Guidance of your own, shown after the allowed types and maximum size. */
+    'hint' => null,
+    /** An error of your own, joined after the dropzone's own rejection message. Marks the zone invalid. */
+    'error' => null,
+    /** A success message, shown only while the dropzone has no error. */
+    'success' => null,
+    'disabled' => false,
+    /** Marks the dropzone as invalid, on top of `error` and rejected files. */
+    'invalid' => false,
+    /** PHP callable `fn (array $file, array $row)` returning the row content (Htmlable). Replaces the built-in attachment. */
+    'fileTemplate' => null,
 ])
 
 @php
-    $inputId = $inputId ?? \Tedi\Livewire\Tedi::id('tedi-file-dropzone');
-    $label = $label ?? __('tedi::tedi.file-dropzone.instructions');
+    // A plain `id` is read as `input-id`: every derived id has to agree with it.
+    $inputId = $inputId ?? $attributes->get('id') ?? \Tedi\Livewire\Tedi::id('tedi-file-dropzone');
+    $disabled = (bool) $disabled;
+    $required = (bool) $required;
+    // Own `multiple` wins; unset, a folder upload implies it.
+    $isMultiple = $multiple === null || $multiple === '' ? (bool) $uploadFolder : (bool) $multiple;
+    $duplicates = in_array($duplicates, ['skip', 'rename', 'replace'], true) ? $duplicates : 'skip';
 
-    // utils.ts — roundNumber() + formatBytes(), including the SI/IEC unit names.
-    $formatBytes = function ($bytes) use ($sizeDisplayStandard) {
-        $kB = $sizeDisplayStandard === 'SI' ? 1000 : 1024;
-        $mB = $kB * $kB;
+    $files = array_values($files ?? []);
+    $isRejected = fn ($file) => ($file['isValid'] ?? null) === false;
+    // fileRows(): rejected files lead the list, each group in its own order.
+    $rows = array_merge(
+        array_values(array_filter($files, $isRejected)),
+        array_values(array_filter($files, fn ($file) => ! $isRejected($file))),
+    );
 
-        $round = function ($number) {
-            $rounded = number_format($number, 2, '.', '');
+    $errorText = filled($error) ? (string) $error : null;
+    $isInvalid = (bool) $invalid || $errorText !== null;
+    $successText = ! $isInvalid && filled($success) ? (string) $success : null;
+    $isValid = $successText !== null;
 
-            return str_contains($rounded, '.') ? rtrim(rtrim($rounded, '0'), '.') : $rounded;
-        };
+    $resolvedInstructions = filled($instructions) ? $instructions : __('tedi::tedi.file-dropzone.instructions');
 
-        if ($bytes >= $mB) {
-            return $round($bytes / $mB).' '.($sizeDisplayStandard === 'SI' ? 'MB' : 'MiB');
-        }
+    // hintText(): the restrictions, then `hint`; a max size of 0 still counts.
+    $hintText = implode('. ', array_filter([
+        $showRestrictions && filled($accept) ? __('tedi::tedi.file-upload.accept').' '.str_replace(',', ', ', $accept) : null,
+        $showRestrictions && is_numeric($maxSize) ? __('tedi::tedi.file-upload.max-size').' '.\Tedi\Livewire\Tedi::formatFileSize($maxSize) : null,
+        filled($hint) ? $hint : null,
+    ])) ?: null;
 
-        if ($bytes >= $kB) {
-            return $round($bytes / $kB).' '.($sizeDisplayStandard === 'SI' ? 'kB' : 'KiB');
-        }
+    $ids = [
+        'instructions' => $inputId.'-instructions',
+        'required' => $inputId.'-required',
+        'error' => $inputId.'-error',
+        'success' => $inputId.'-success',
+        'hint' => $inputId.'-hint',
+    ];
 
-        return $bytes.' B';
+    $ownDescribedBy = preg_split('/\s+/', trim((string) $attributes->get('aria-describedby', '')), -1, PREG_SPLIT_NO_EMPTY);
+    $describedBy = array_values(array_unique(array_merge($ownDescribedBy, array_filter([
+        $errorText !== null ? $ids['error'] : null,
+        $successText !== null ? $ids['success'] : null,
+        $hintText !== null ? $ids['hint'] : null,
+    ]))));
+
+    $removeWord = __('tedi::tedi.remove');
+
+    // Our handler and a consumer's `x-on:click` / `@click` both run, as in
+    // file-upload.blade.php.
+    $withClick = function ($attributes, string $own): array {
+        $attributes = $attributes instanceof \Illuminate\View\ComponentAttributeBag ? $attributes->getAttributes() : (array) $attributes;
+        $clicks = array_values(array_filter([$attributes['x-on:click'] ?? null, $attributes['@click'] ?? null]));
+        unset($attributes['x-on:click'], $attributes['@click']);
+
+        return ['x-on:click' => implode('; ', array_merge([$own], $clicks))] + $attributes;
     };
 
-    // utils.ts — getDefaultHelpers()
-    $hintParts = array_filter([
-        $accept ? __('tedi::tedi.file-upload.accept').' '.str_replace(',', ', ', $accept) : null,
-        $maxSize ? __('tedi::tedi.file-upload.max-size').' '.$formatBytes($maxSize) : null,
+    $rowFor = function (array $file) use ($isRejected, $removeWord, $disabled, $withClick, $showFileSize) {
+        $name = (string) ($file['name'] ?? '');
+
+        return [
+            'name' => $name,
+            'removeLabel' => $removeWord.' '.$name,
+            'removeIcon' => $isRejected($file) ? 'close' : 'delete',
+            'disabled' => $disabled,
+            'size' => $showFileSize && is_numeric($file['size'] ?? null) ? \Tedi\Livewire\Tedi::formatFileSize($file['size']) : null,
+            'removeAttributes' => new \Illuminate\View\ComponentAttributeBag(
+                $withClick($file['removeAttributes'] ?? [], 'fileRemoved('.\Illuminate\Support\Js::from($name).', $event)')
+            ),
+        ];
+    };
+
+    $renderTemplate = function ($value) {
+        return $value instanceof \Illuminate\Contracts\Support\Htmlable ? $value->toHtml() : e((string) ($value ?? ''));
+    };
+
+    // Count-worded strings are choice strings in en/et: both forms go to the
+    // browser, which knows the count (as file-upload.blade.php).
+    $choice = fn (string $key) => [
+        trans_choice('tedi::tedi.file-upload.'.$key, 1, ['count' => ':count', 'files' => ':files']),
+        trans_choice('tedi::tedi.file-upload.'.$key, 2, ['count' => ':count', 'files' => ':files']),
+    ];
+    [$added, $addedPlural] = $choice('added');
+    [$extensionRejected, $extensionRejectedPlural] = $choice('extension-rejected');
+    [$sizeRejected, $sizeRejectedPlural] = $choice('size-rejected');
+    [$duplicatesSkipped, $duplicatesSkippedPlural] = $choice('duplicates-skipped');
+
+    $alpine = \Illuminate\Support\Js::from([
+        'inputId' => $inputId,
+        'multiple' => $isMultiple,
+        'accept' => filled($accept) ? (string) $accept : null,
+        'maxSize' => is_numeric($maxSize) ? $maxSize + 0 : null,
+        'keepRejectedFiles' => (bool) $keepRejectedFiles,
+        'duplicates' => $duplicates,
+        'validator' => filled($validator) ? (string) $validator : null,
+        'required' => $required,
+        'labels' => [
+            'added' => $added,
+            'addedPlural' => $addedPlural,
+            'extensionRejected' => $extensionRejected,
+            'extensionRejectedPlural' => $extensionRejectedPlural,
+            'sizeRejected' => $sizeRejected,
+            'sizeRejectedPlural' => $sizeRejectedPlural,
+            'duplicatesSkipped' => $duplicatesSkipped,
+            'duplicatesSkippedPlural' => $duplicatesSkippedPlural,
+            'removed' => __('tedi::tedi.file-upload.removed'),
+            'singleFileKept' => __('tedi::tedi.file-dropzone.single-file-kept'),
+            'fileRejectedExtension' => __('tedi::tedi.file-dropzone.file-rejected-extension'),
+            'fileRejectedSize' => __('tedi::tedi.file-dropzone.file-rejected-size'),
+            'remove' => $removeWord,
+        ],
     ]);
-    $hint = implode('. ', $hintParts);
+
+    // What the behaviour combines its own state with, refreshed by every morph.
+    $clientState = json_encode([
+        'count' => count($files),
+        'invalidCount' => count(array_filter($files, $isRejected)),
+        'names' => array_map(fn ($file) => (string) ($file['name'] ?? ''), $files),
+        'error' => $errorText,
+        'success' => $successText !== null,
+        'hint' => $hintText !== null,
+        'invalid' => $isInvalid,
+        'disabled' => $disabled,
+        'describedBy' => $ownDescribedBy,
+    ]);
 @endphp
 
-<tedi-file-dropzone
-    x-data="{ dragActive: false }"
-    x-on:dragenter.prevent="dragActive = true"
-    x-on:dragover.prevent
-    x-on:dragleave.prevent="dragActive = false"
-    x-on:drop.prevent="
-        dragActive = false;
-        if ($event.dataTransfer && $event.dataTransfer.files.length) {
-            $refs.input.files = $event.dataTransfer.files;
-            $refs.input.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-    "
->
+<tedi-file-dropzone @class([
+    'tedi-file-dropzone',
+    'tedi-file-dropzone--disabled' => $disabled,
+]) x-data="tediFileDropzone({{ $alpine }})">
+    <div
+        x-ref="zone"
+        role="button"
+        @class([
+            'tedi-file-dropzone__zone',
+            'tedi-file-dropzone__zone--invalid' => $isInvalid,
+            'tedi-file-dropzone__zone--valid' => $isValid,
+        ])
+        x-bind:class="{ 'tedi-file-dropzone__zone--drop-over': isDragActive }"
+        tabindex="{{ $disabled ? -1 : 0 }}"
+        @if ($disabled) aria-disabled="true" @endif
+        @if ($isInvalid) aria-invalid="true" @endif
+        @if ($describedBy !== []) aria-describedby="{{ implode(' ', $describedBy) }}" @endif
+        x-on:click="openPicker()"
+        x-on:keydown="handleKeydown($event)"
+        x-on:dragenter="handleDragEnter($event)"
+        x-on:dragover="handleDragOver($event)"
+        x-on:dragleave="handleDragLeave()"
+        x-on:drop="handleDrop($event)"
+    >
+        <tedi:icon name="attach_file" :size="24" color="inherit" />
+        <span id="{{ $ids['instructions'] }}">{{ $resolvedInstructions }}</span>
+        @if ($required)
+            <span class="sr-only" id="{{ $ids['required'] }}">{{ __('tedi::tedi.file-dropzone.required') }}</span>
+        @endif
+    </div>
+
     <input
-        x-ref="input"
         type="file"
-        class="tedi-file-dropzone__input"
-        id="{{ $inputId }}"
-        @if ($name) name="{{ $name }}" @endif
-        @if ($accept) accept="{{ $accept }}" @endif
-        @if ($multiple) multiple @endif
+        tabindex="-1"
+        aria-hidden="true"
+        @if ($isMultiple) multiple @endif
         @if ($uploadFolder) webkitdirectory @endif
         @disabled($disabled)
-        {{ $attributes }}
+        x-ref="input"
+        @if (filled($consumerChange = implode('; ', array_filter([$attributes->get('x-on:change'), $attributes->get('@change')]))))
+        x-on:change="{{ $consumerChange }}"
+        @endif
+        {{ $attributes->except(['aria-describedby', 'id', 'x-on:change', '@change'])->class(['tedi-file-dropzone__input'])->merge(array_filter([
+            'id' => $inputId,
+            'name' => filled($name) ? $name : null,
+            'accept' => filled($accept) ? $accept : null,
+        ])) }}
     />
 
-    <button
-        type="button"
-        @disabled($disabled)
-        x-on:click="$refs.input.click()"
-        {{-- Real class list first, bound class after (CONVENTIONS.md §4). --}}
-        class="{{ collect([
-            'tedi-file-dropzone',
-            $disabled ? 'tedi-file-dropzone--disabled' : null,
-            $hasError ? 'tedi-file-dropzone--invalid' : ($state !== 'none' ? 'tedi-file-dropzone--'.$state : null),
-        ])->filter()->implode(' ') }}"
-        x-bind:class="{ 'tedi-file-dropzone--drop-over': dragActive }"
-    >
-        <div class="tedi-file-dropzone__label-wrapper">
-            <tedi:icon
-                name="attach_file"
-                :color="$disabled ? 'tertiary' : 'secondary'"
-                x-text="dragActive ? 'file_upload' : 'attach_file'"
-            />
-            @php
-                // Directives such as @js are not compiled inside a component
-                // tag's attributes, so the expression is built here.
-                $labelXText = 'dragActive ? '.\Illuminate\Support\Js::from(__('tedi::tedi.file-upload.drag-and-drop'))
-                    .' : '.\Illuminate\Support\Js::from((string) $label);
-            @endphp
-            <tedi:form.label
-                :for="$inputId"
-                class="tedi-file-dropzone__label"
-                :x-text="$labelXText"
-            >{{ $label }}</tedi:form.label>
-        </div>
-    </button>
-
-    @if (isset($helperText) && $helperText->isNotEmpty())
-        {{ $helperText }}
-    @elseif ($hint)
-        <tedi:feedback-text :text="$hint" type="hint" position="left" />
+    @if ($errorText !== null)
+        <tedi:feedback-text :id="$ids['error']" :text="$errorText" type="error" />
+    @elseif ($successText !== null)
+        <tedi:feedback-text :id="$ids['success']" :text="$successText" type="valid" />
     @endif
 
-    @if (isset($fileList) && $fileList->isNotEmpty())
-        {{ $fileList }}
-    @else
-        @foreach ($files as $file)
-            <div class="tedi-file-dropzone__file-list">
-                <tedi:attachment
-                    :name="$file['label'] ?? $file['name']"
-                    :file-size="isset($file['size']) ? $formatBytes($file['size']) : null"
-                    :invalid="(bool) ($file['invalid'] ?? false)"
-                    :error="$file['error'] ?? null"
-                >
-                    <x-slot:actions>
-                        <tedi:button
-                            variant="neutral"
-                            icon-only
-                            icon-start="delete"
-                            :aria-label="__('tedi::tedi.remove').' '.($file['label'] ?? $file['name'])"
-                            :disabled="(bool) ($file['disabled'] ?? false)"
-                        />
-                    </x-slot:actions>
-                </tedi:attachment>
-            </div>
-        @endforeach
+    @if ($hintText !== null)
+        <tedi:feedback-text :id="$ids['hint']" :text="$hintText" />
     @endif
 
-    @if (isset($errorText) && $errorText->isNotEmpty())
-        {{ $errorText }}
-    @elseif ($error)
-        <tedi:feedback-text :text="$error" type="error" position="left" />
+    @if ($rows !== [])
+        <ul class="tedi-file-dropzone__files" role="list" aria-label="{{ __('tedi::tedi.file-dropzone.selected-files') }}">
+            @foreach ($rows as $file)
+                @php $row = $rowFor($file); @endphp
+                <li class="tedi-file-dropzone__file">
+                    @if ($fileTemplate !== null)
+                        {!! $renderTemplate($fileTemplate($file, $row)) !!}
+                    @else
+                        <tedi:attachment
+                            :name="$row['name']"
+                            :file-size="$row['size']"
+                            :error="filled($file['error'] ?? null) ? $file['error'] : null"
+                            :invalid="$isRejected($file)"
+                        >
+                            <x-slot:actions>
+                                {{-- The tooltip repeats the aria-label on screen only, so the
+                                     trigger is non-interactive: no aria-describedby. --}}
+                                <tedi:tooltip>
+                                    <tedi:tooltip-trigger :interactive="false">
+                                        <tedi:button
+                                            variant="neutral"
+                                            icon-only
+                                            :disabled="$disabled"
+                                            :aria-label="$row['removeLabel']"
+                                            :attributes="$row['removeAttributes']"
+                                        ><tedi:icon :name="$row['removeIcon']" :size="18" color="inherit" /></tedi:button>
+                                    </tedi:tooltip-trigger>
+                                    <tedi:tooltip-content>{{ $row['removeLabel'] }}</tedi:tooltip-content>
+                                </tedi:tooltip>
+                            </x-slot:actions>
+                        </tedi:attachment>
+                    @endif
+                </li>
+            @endforeach
+        </ul>
     @endif
+
+    {{-- Inert prototypes for the client-side pipeline, and the server state
+         it combines with (see the header). --}}
+    <template x-ref="prototypes" data-state="{{ $clientState }}">
+        <ul class="tedi-file-dropzone__files" role="list" aria-label="{{ __('tedi::tedi.file-dropzone.selected-files') }}" data-prototype="list"></ul>
+        <li class="tedi-file-dropzone__file" data-prototype="row">
+            <tedi:attachment name="" error="-">
+                <x-slot:actions>
+                    <tedi:tooltip>
+                        <tedi:tooltip-trigger :interactive="false">
+                            <tedi:button
+                                variant="neutral"
+                                icon-only
+                                :disabled="$disabled"
+                                aria-label=""
+                                data-remove-label
+                                x-on:click="removeRejected($event)"
+                            ><tedi:icon name="close" :size="18" color="inherit" /></tedi:button>
+                        </tedi:tooltip-trigger>
+                        <tedi:tooltip-content data-remove-label></tedi:tooltip-content>
+                    </tedi:tooltip>
+                </x-slot:actions>
+            </tedi:attachment>
+        </li>
+        <tedi:feedback-text data-prototype="error" :id="$ids['error']" text="" type="error" />
+    </template>
 </tedi-file-dropzone>

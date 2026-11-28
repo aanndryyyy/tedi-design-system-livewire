@@ -80,18 +80,20 @@
 //                      duplicatesSkipped; plus removed, cleared.
 
 import { announce, ensureRegions } from './announcer.js';
-
-/** Upstream's private ADD_ANNOUNCE_DELAY. */
-const ADD_ANNOUNCE_DELAY = 300;
+import {
+    ADD_ANNOUNCE_DELAY,
+    acceptTokens as parseAccept,
+    counted,
+    fileIdentity as identity,
+    formatCounted,
+    rejectionReasons,
+    rejectionSummary,
+    runValidator,
+    setInputFiles,
+} from './file-selection.js';
 
 /** Marks the nodes this behaviour inserted, so `apply()` can find them again. */
 const CLIENT = 'data-tedi-file-upload-client';
-
-/** Upstream's `fileIdentity`: name alone collides across devices. */
-const identity = (file) => `${file.name}:${file.size}:${file.lastModified}`;
-
-/** Upstream's translate() with a `count` compared as a string: "1" or not. */
-const counted = (one, other, count) => (String(count) === '1' ? one : other || one) || '';
 
 export function fileUpload(config = {}) {
     const {
@@ -104,10 +106,7 @@ export function fileUpload(config = {}) {
         labels = {},
     } = config;
 
-    const acceptTokens = (accept || '')
-        .split(',')
-        .map((token) => token.trim().toLowerCase())
-        .filter(Boolean);
+    const acceptTokens = parseAccept(accept);
 
     // A single-file field cannot keep a rejected file: see the header.
     const keepsRejected = !!keepRejectedFiles && !!multiple;
@@ -235,71 +234,22 @@ export function fileUpload(config = {}) {
             this._addTimeout = setTimeout(() => announce(message, 'assertive'), ADD_ANNOUNCE_DELAY);
         },
 
-        /** isAcceptedType() + the size check. */
+        /** isAcceptedType() + the size check (file-selection.js). */
         _reasons(file) {
-            const reasons = [];
-
-            if (acceptTokens.length) {
-                // A suffix match, so `.tar.gz` accepts `backup.tar.gz` (Angular 10.0.0).
-                const name = file.name.toLowerCase();
-                const mimeType = (file.type || '').toLowerCase();
-                const ok = acceptTokens.some((token) => {
-                    if (token.startsWith('.')) return name.endsWith(token);
-                    if (token.endsWith('/*')) return mimeType.startsWith(token.slice(0, -1));
-
-                    return token === mimeType;
-                });
-                if (!ok) reasons.push('extension');
-            }
-
-            if (maxSize != null && file.size > maxSize) reasons.push('size');
-
-            return reasons;
+            return rejectionReasons(file, acceptTokens, maxSize);
         },
 
         _validate(file) {
-            const Alpine = window.Alpine;
-            if (!validator || !Alpine || typeof Alpine.evaluate !== 'function') return undefined;
-
-            try {
-                const result = Alpine.evaluate(this._root, validator, { scope: { file }, params: [file] });
-
-                return typeof result === 'string' && result ? result : undefined;
-            } catch (error) {
-                console.error('tedi:file-upload validator failed', error);
-
-                return undefined;
-            }
+            return runValidator(this._root, validator, file, 'tedi:file-upload');
         },
 
-        /**
-         * One message for every rejection: built-in reasons first, grouped by
-         * reason, then each validator message followed by the files it refused.
-         */
+        /** rejectionSummary() (file-selection.js). */
         _summary(rejections) {
-            const builtIn = { extension: [], size: [] };
-            const custom = new Map();
-
-            for (const { name, reasons, message } of rejections) {
-                const quoted = `'${name}'`;
-                reasons.forEach((reason) => builtIn[reason].push(quoted));
-                if (message) custom.set(message, [...(custom.get(message) || []), quoted]);
-            }
-
-            const parts = [
-                ...Object.entries(builtIn)
-                    .filter(([, names]) => names.length)
-                    .map(([reason, names]) =>
-                        this._format(labels[`${reason}Rejected`], labels[`${reason}RejectedPlural`], names.join(', '), names.length),
-                    ),
-                ...Array.from(custom, ([message, names]) => `${message.replace(/[\s.]+$/, '')}: ${names.join(', ')}`),
-            ];
-
-            return parts.join('. ') || null;
+            return rejectionSummary(rejections, labels);
         },
 
         _format(one, other, files, count) {
-            return counted(one, other, count).replace(':files', files).replace(':count', String(count));
+            return formatCounted(one, other, files, count);
         },
 
         /** rejectionError(): what the field's error text says about the files. */
@@ -308,16 +258,7 @@ export function fileUpload(config = {}) {
         },
 
         _setFiles(files) {
-            const input = this.$refs.input;
-            if (!input) return;
-
-            try {
-                const transfer = new DataTransfer();
-                files.forEach((file) => transfer.items.add(file));
-                input.files = transfer.files;
-            } catch (error) {
-                // No DataTransfer constructor (very old Safari): leave the input.
-            }
+            setInputFiles(this.$refs.input, files);
         },
 
         // -- buttons ----------------------------------------------------------
