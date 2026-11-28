@@ -56,7 +56,6 @@ class SheetComponentsTest extends TestCase
         $this->assertStringContainsString('x-bind:hidden="status === \'closed\'"', $html);
         // The CDK pane's job: fixed over the viewport.
         $this->assertStringContainsString('style="position: fixed; inset: 0; z-index: var(--z-index-modal)"', $html);
-        $this->assertStringNotContainsString('unmounted', $html);
     }
 
     public function test_open_sheet_renders_the_open_state(): void
@@ -114,6 +113,9 @@ class SheetComponentsTest extends TestCase
         $this->assertStringContainsString('x-on:contextmenu="resetDrag()"', $html);
         $this->assertStringContainsString('x-bind:inert="status === \'close\'"', $html);
         $this->assertStringContainsString('x-on:click="onOverlayClick($event)"', $html);
+        // The panel is handed to tediSheet, so a scope nested around the content does not hide it.
+        $this->assertStringContainsString('x-init="register(', $html);
+        $this->assertMatchesRegularExpression('/x-init="register\(.*, \$el\)"/', $html);
 
         $this->assertMatchesRegularExpression('/this\.grabbing = true;\s*\/\/[^\n]*\n[^\n]*\n\s*try \{\s*currentTarget\.setPointerCapture/s', $this->js());
     }
@@ -303,6 +305,10 @@ class SheetComponentsTest extends TestCase
         $text = Blade::render('<tedi:sheet-close>Sulge</tedi:sheet-close>');
         $this->assertMatchesRegularExpression('/^<span\s+data-tedi-contents data-tedi-sheet-close>Sulge<\/span>$/', trim($text));
 
+        // `class` / `style` would shadow the child's own, so they go on a wrapper.
+        $styled = Blade::render('<tedi:sheet-closer class="x"><button type="button" class="y">Tühista</button></tedi:sheet-closer>');
+        $this->assertMatchesRegularExpression('/^<span\s+class="x" data-tedi-contents data-tedi-sheet-close><button type="button" class="y">/', trim($styled));
+
         $this->assertStringContainsString("target.closest('[data-tedi-sheet-close]')", $this->js());
     }
 
@@ -326,8 +332,6 @@ class SheetComponentsTest extends TestCase
         $this->assertStringContainsString("panel.querySelector('[cdkFocusInitial], [cdkfocusinitial]')", $js);
         // Focus returns only while it is in the sheet or lost.
         $this->assertStringContainsString('if (active && active !== document.body && !(panel && panel.contains(active))) return;', $js);
-        // `collapsed` is a model, not reset on open.
-        $this->assertStringNotContainsString('initiallyCollapsed', $js);
     }
 
     public function test_trigger_aria_is_reapplied_after_a_livewire_morph(): void

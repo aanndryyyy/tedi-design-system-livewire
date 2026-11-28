@@ -632,7 +632,7 @@ export function dockPanelSheet(config) {
 
         _focusFirst() {
             this.$nextTick(() => {
-                const panel = this.$refs.panel;
+                const panel = this._panelElement();
                 if (!panel) return;
                 const first = Array.prototype.find.call(panel.querySelectorAll(TABBABLE_SELECTOR), (el) => el.tabIndex >= 0 && !el.closest('[hidden]'));
                 (first || panel).focus({ preventScroll: true });

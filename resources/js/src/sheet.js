@@ -92,19 +92,26 @@ function hasModifierKey(event) {
     return event.altKey || event.shiftKey || event.ctrlKey || event.metaKey;
 }
 
-/** CDK's `FocusTrap.focusInitialElement`: `cdkFocusInitial`, else the first tabbable element. */
+/**
+ * CDK's `FocusTrap.focusInitialElement`: a focusable `cdkFocusInitial`
+ * element, else the first tabbable element inside it, else (with no marked
+ * element) the first tabbable element. `null` means the panel takes focus.
+ */
 function initialFocusTarget(panel) {
     var marked = panel.querySelector('[cdkFocusInitial], [cdkfocusinitial]');
     if (marked) {
-        if (marked.matches(TABBABLE_SELECTOR) && !marked.closest('[hidden], [inert]')) return marked;
-        var inside = tabbables(marked)[0];
-        if (inside) return inside;
+        if (marked.matches(TABBABLE_SELECTOR + ', [tabindex]') && !marked.closest('[hidden], [inert]')) return marked;
+        return tabbables(marked)[0] || null;
     }
     return tabbables(panel)[0] || null;
 }
 
 export function sheet(config) {
     var cfg = config || {};
+    // Handed over by `register()`: an `x-ref` is filed under the nearest
+    // `x-data`, so the root cannot see it through a scope nested around the
+    // content (the Content navigation story has one).
+    var panelElement = null;
 
     return {
         open: !!cfg.open,
@@ -120,6 +127,8 @@ export function sheet(config) {
         // from then on, so its cursor (`--grabbing`) is the one shown.
         grabbing: false,
         _onClickOutside: null,
+        _onPointerDown: null,
+        _pressStartedInside: false,
         _onCloseClick: null,
         _onKeydown: null,
         _onBlur: null,
@@ -157,6 +166,13 @@ export function sheet(config) {
             this._onClickOutside = function (event) {
                 self._outsideClick(event);
             };
+            // CDK skips a click whose press began inside the overlay, e.g. a
+            // text selection that is released over the page.
+            this._onPointerDown = function (event) {
+                var panel = self._panelElement();
+                var overlay = panel ? panel.parentElement : null;
+                self._pressStartedInside = !!(overlay && event.target instanceof Node && overlay.contains(event.target));
+            };
             this._onCloseClick = function (event) {
                 // The innermost sheet handles it; an outer one sees it bubble on.
                 if (event.__tediSheetClose) return;
@@ -178,6 +194,7 @@ export function sheet(config) {
 
             // Capture, as CDK's outside-click listener: a handler that stops
             // propagation on the page does not keep the sheet open.
+            document.addEventListener('pointerdown', this._onPointerDown, true);
             document.addEventListener('click', this._onClickOutside, true);
             root.addEventListener('click', this._onCloseClick);
             document.addEventListener('keydown', this._onKeydown);
@@ -207,6 +224,7 @@ export function sheet(config) {
             if (this._offMorph) this._offMorph();
             this._offMorph = null;
             clearTimeout(this._timer);
+            document.removeEventListener('pointerdown', this._onPointerDown, true);
             document.removeEventListener('click', this._onClickOutside, true);
             this.$el.removeEventListener('click', this._onCloseClick);
             document.removeEventListener('keydown', this._onKeydown);
@@ -215,8 +233,9 @@ export function sheet(config) {
             this._unlockScroll();
         },
 
-        /** Called by `tedi:sheet-content` with its own options. */
-        register: function (contentConfig) {
+        /** Called by `tedi:sheet-content` with its own options and its panel. */
+        register: function (contentConfig, panel) {
+            if (panel) panelElement = panel;
             this.content = contentConfig || {};
             if (this.content.defaultSnapPoint !== null && this.content.defaultSnapPoint !== undefined) {
                 this.snapIndex = this.content.defaultSnapPoint;
@@ -229,6 +248,10 @@ export function sheet(config) {
         toggle: function () { this.open = !this.open; },
         show: function () { this.open = true; },
         hide: function () { this.open = false; },
+
+        _panelElement: function () {
+            return panelElement || (this.$refs && this.$refs.panel) || null;
+        },
 
         // -- trigger ----------------------------------------------------------
 
@@ -243,7 +266,7 @@ export function sheet(config) {
 
         _syncTrigger: function () {
             var trigger = this._triggerElement();
-            var panel = this.$refs.panel;
+            var panel = this._panelElement();
             if (!trigger) return;
 
             trigger.setAttribute('aria-haspopup', 'dialog');
@@ -275,7 +298,7 @@ export function sheet(config) {
             if (this.content.lockScroll !== false) this._lockScroll();
 
             this.$nextTick(function () {
-                var panel = self.$refs.panel;
+                var panel = self._panelElement();
                 if (!panel || !self.open) return;
 
                 // A sheet open on page load does not take focus, as upstream's
@@ -311,7 +334,7 @@ export function sheet(config) {
 
         /** Only while focus is still in the sheet (or lost), so closing a docked sheet doesn't pull focus back from the page. */
         _restoreFocus: function () {
-            var panel = this.$refs.panel;
+            var panel = this._panelElement();
             var active = document.activeElement;
 
             if (active && active !== document.body && !(panel && panel.contains(active))) return;
@@ -340,9 +363,11 @@ export function sheet(config) {
 
         /** Without a backdrop the page receives the clicks, so they arrive here as outside the sheet. */
         _outsideClick: function (event) {
-            if (!this.open || cfg.closeOnBackdropClick === false) return;
+            var startedInside = this._pressStartedInside;
+            this._pressStartedInside = false;
+            if (!this.open || cfg.closeOnBackdropClick === false || startedInside) return;
 
-            var panel = this.$refs.panel;
+            var panel = this._panelElement();
             var overlay = panel ? panel.parentElement : null;
             var trigger = this.$refs.trigger;
             var target = event.target;
@@ -359,7 +384,7 @@ export function sheet(config) {
         onPanelKeydown: function (event) {
             if (event.key !== 'Tab' || !this.open || this.content.trapFocus === false) return;
 
-            var panel = this.$refs.panel;
+            var panel = this._panelElement();
             var items = tabbables(panel);
 
             if (items.length === 0) {
@@ -531,7 +556,7 @@ export function sheet(config) {
                     });
                     this.snapIndex = nearest;
                     // Upstream's `snapPointChange` output.
-                    var panel = this.$refs.panel;
+                    var panel = this._panelElement();
                     if (panel) {
                         panel.dispatchEvent(new CustomEvent('tedi-sheet:snap-point-change', { detail: { snapPoint: snaps[nearest] }, bubbles: true }));
                     }

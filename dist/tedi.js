@@ -417,14 +417,14 @@
   function initialFocusTarget(panel) {
     var marked = panel.querySelector("[cdkFocusInitial], [cdkfocusinitial]");
     if (marked) {
-      if (marked.matches(TABBABLE_SELECTOR) && !marked.closest("[hidden], [inert]")) return marked;
-      var inside = tabbables(marked)[0];
-      if (inside) return inside;
+      if (marked.matches(TABBABLE_SELECTOR + ", [tabindex]") && !marked.closest("[hidden], [inert]")) return marked;
+      return tabbables(marked)[0] || null;
     }
     return tabbables(panel)[0] || null;
   }
   function sheet(config) {
     var cfg = config || {};
+    var panelElement = null;
     return {
       open: !!cfg.open,
       collapsed: !!cfg.collapsed,
@@ -439,6 +439,8 @@
       // from then on, so its cursor (`--grabbing`) is the one shown.
       grabbing: false,
       _onClickOutside: null,
+      _onPointerDown: null,
+      _pressStartedInside: false,
       _onCloseClick: null,
       _onKeydown: null,
       _onBlur: null,
@@ -471,6 +473,11 @@
         this._onClickOutside = function(event) {
           self._outsideClick(event);
         };
+        this._onPointerDown = function(event) {
+          var panel = self._panelElement();
+          var overlay2 = panel ? panel.parentElement : null;
+          self._pressStartedInside = !!(overlay2 && event.target instanceof Node && overlay2.contains(event.target));
+        };
         this._onCloseClick = function(event) {
           if (event.__tediSheetClose) return;
           var target = event.target;
@@ -488,6 +495,7 @@
         this._onBlur = function() {
           self.resetDrag();
         };
+        document.addEventListener("pointerdown", this._onPointerDown, true);
         document.addEventListener("click", this._onClickOutside, true);
         root.addEventListener("click", this._onCloseClick);
         document.addEventListener("keydown", this._onKeydown);
@@ -510,6 +518,7 @@
         if (this._offMorph) this._offMorph();
         this._offMorph = null;
         clearTimeout(this._timer);
+        document.removeEventListener("pointerdown", this._onPointerDown, true);
         document.removeEventListener("click", this._onClickOutside, true);
         this.$el.removeEventListener("click", this._onCloseClick);
         document.removeEventListener("keydown", this._onKeydown);
@@ -517,8 +526,9 @@
         this.resetDrag();
         this._unlockScroll();
       },
-      /** Called by `tedi:sheet-content` with its own options. */
-      register: function(contentConfig) {
+      /** Called by `tedi:sheet-content` with its own options and its panel. */
+      register: function(contentConfig, panel) {
+        if (panel) panelElement = panel;
         this.content = contentConfig || {};
         if (this.content.defaultSnapPoint !== null && this.content.defaultSnapPoint !== void 0) {
           this.snapIndex = this.content.defaultSnapPoint;
@@ -538,6 +548,9 @@
       hide: function() {
         this.open = false;
       },
+      _panelElement: function() {
+        return panelElement || this.$refs && this.$refs.panel || null;
+      },
       // -- trigger ----------------------------------------------------------
       _triggerElement: function() {
         var ref = this.$refs.trigger;
@@ -546,7 +559,7 @@
       },
       _syncTrigger: function() {
         var trigger = this._triggerElement();
-        var panel = this.$refs.panel;
+        var panel = this._panelElement();
         if (!trigger) return;
         trigger.setAttribute("aria-haspopup", "dialog");
         trigger.setAttribute("aria-expanded", this.open ? "true" : "false");
@@ -570,7 +583,7 @@
         this._syncTrigger();
         if (this.content.lockScroll !== false) this._lockScroll();
         this.$nextTick(function() {
-          var panel = self.$refs.panel;
+          var panel = self._panelElement();
           if (!panel || !self.open) return;
           if (!onMount) {
             (initialFocusTarget(panel) || panel).focus({ preventScroll: true });
@@ -595,7 +608,7 @@
       },
       /** Only while focus is still in the sheet (or lost), so closing a docked sheet doesn't pull focus back from the page. */
       _restoreFocus: function() {
-        var panel = this.$refs.panel;
+        var panel = this._panelElement();
         var active2 = document.activeElement;
         if (active2 && active2 !== document.body && !(panel && panel.contains(active2))) return;
         var target = this._previouslyFocused || this._triggerElement();
@@ -618,8 +631,10 @@
       },
       /** Without a backdrop the page receives the clicks, so they arrive here as outside the sheet. */
       _outsideClick: function(event) {
-        if (!this.open || cfg.closeOnBackdropClick === false) return;
-        var panel = this.$refs.panel;
+        var startedInside = this._pressStartedInside;
+        this._pressStartedInside = false;
+        if (!this.open || cfg.closeOnBackdropClick === false || startedInside) return;
+        var panel = this._panelElement();
         var overlay2 = panel ? panel.parentElement : null;
         var trigger = this.$refs.trigger;
         var target = event.target;
@@ -632,7 +647,7 @@
       /** Tab cycling inside the panel — the CDK focus trap. */
       onPanelKeydown: function(event) {
         if (event.key !== "Tab" || !this.open || this.content.trapFocus === false) return;
-        var panel = this.$refs.panel;
+        var panel = this._panelElement();
         var items = tabbables(panel);
         if (items.length === 0) {
           event.preventDefault();
@@ -777,7 +792,7 @@
               }
             });
             this.snapIndex = nearest;
-            var panel = this.$refs.panel;
+            var panel = this._panelElement();
             if (panel) {
               panel.dispatchEvent(new CustomEvent("tedi-sheet:snap-point-change", { detail: { snapPoint: snaps[nearest] }, bubbles: true }));
             }
@@ -1256,7 +1271,7 @@
       },
       _focusFirst() {
         this.$nextTick(() => {
-          const panel = this.$refs.panel;
+          const panel = this._panelElement();
           if (!panel) return;
           const first = Array.prototype.find.call(panel.querySelectorAll(TABBABLE_SELECTOR2), (el) => el.tabIndex >= 0 && !el.closest("[hidden]"));
           (first || panel).focus({ preventScroll: true });

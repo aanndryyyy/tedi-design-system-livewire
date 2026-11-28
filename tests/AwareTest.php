@@ -705,7 +705,7 @@ class AwareTest extends TestCase
 
     // -- top-nav -> top-nav-item @aware(['submenuFit', 'panelId']) ----------
     //    top-nav -> top-nav-submenu @aware(['panelId', 'maxWidth'])
-    //    (angular/tedi/components/overlay/sheet.)
+    //    (CONVENTIONS.md §13 — the React-sourced components.)
 
     public function test_top_nav_submenu_fit_and_panel_id_reach_the_item(): void
     {

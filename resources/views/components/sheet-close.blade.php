@@ -15,16 +15,18 @@
     `> [tedi-sheet-footer-end]`), so the button has to be the footer's child.
     `<tedi:sheet-close tedi-sheet-footer-end>` therefore works as upstream's
     `<button tediSheetClose tedi-sheet-footer-end>` does. Attributes are added,
-    not merged: put `class` and `style` on the child itself.
+    not merged, so put `class` and `style` on the child itself.
 
-    When the slot does not start with an element (text first), there is
-    nothing to mark, and a `display: contents` wrapper `<span>` carries the
-    marker instead.
+    When the slot does not start with an element (text first), or `class` /
+    `style` is passed (which would shadow the child's own), a
+    `display: contents` wrapper `<span>` carries the marker and the
+    attributes instead, as `tedi:sheet-closer` always did.
 --}}
 @php
     $html = (string) $slot;
     $marker = trim('data-tedi-sheet-close '.$attributes->toHtml());
-    $marked = preg_replace('/^(\s*<[a-zA-Z][a-zA-Z0-9-]*)(?=[\s>\/])/', '$1 '.str_replace(['\\', '$'], ['\\\\', '\\$'], $marker), $html, 1, $count);
+    $count = 0;
+    $marked = $attributes->hasAny(['class', 'style']) ? null : preg_replace('/^(\s*<[a-zA-Z][a-zA-Z0-9-]*)(?=[\s>\/])/', '$1 '.str_replace(['\\', '$'], ['\\\\', '\\$'], $marker), $html, 1, $count);
 @endphp
 @if ($count === 1)
 {!! $marked !!}

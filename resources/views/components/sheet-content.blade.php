@@ -180,7 +180,7 @@
         data-status="{{ $status }}"
         {{ $panelAttributes }}
         x-ref="panel"
-        x-init="register(@js($config))"
+        x-init="register(@js($config), $el)"
         x-bind:data-status="status"
         x-bind:style="panelStyle"
         x-bind:class="{ 'tedi-sheet__panel--grabbing': grabbing }"
