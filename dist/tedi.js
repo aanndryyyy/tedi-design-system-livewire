@@ -2024,11 +2024,70 @@
     }, ANNOUNCE_DELAY);
   }
 
-  // resources/js/src/file-upload.js
+  // resources/js/src/file-selection.js
   var ADD_ANNOUNCE_DELAY = 300;
-  var CLIENT = "data-tedi-file-upload-client";
-  var identity = (file) => `${file.name}:${file.size}:${file.lastModified}`;
+  var fileIdentity = (file) => `${file.name}:${file.size}:${file.lastModified}`;
+  var fileIdentityWithPath = (file) => {
+    var _a2;
+    return `${(_a2 = file.webkitRelativePath) != null ? _a2 : ""}:${fileIdentity(file)}`;
+  };
   var counted = (one, other, count) => (String(count) === "1" ? one : other || one) || "";
+  var formatCounted = (one, other, files, count) => counted(one, other, count).replace(":files", files).replace(":count", String(count));
+  var acceptTokens = (accept) => (accept || "").split(",").map((token) => token.trim().toLowerCase()).filter(Boolean);
+  function rejectionReasons(file, tokens, maxSize) {
+    const reasons = [];
+    if (tokens.length) {
+      const name = file.name.toLowerCase();
+      const mimeType = (file.type || "").toLowerCase();
+      const ok = tokens.some((token) => {
+        if (token.startsWith(".")) return name.endsWith(token);
+        if (token.endsWith("/*")) return !!mimeType && mimeType.startsWith(token.slice(0, -1));
+        return token === mimeType;
+      });
+      if (!ok) reasons.push("extension");
+    }
+    if (maxSize != null && file.size > maxSize) reasons.push("size");
+    return reasons;
+  }
+  function runValidator(root, validator, file, component) {
+    const Alpine = window.Alpine;
+    if (!validator || !Alpine || typeof Alpine.evaluate !== "function") return void 0;
+    try {
+      const result = Alpine.evaluate(root, validator, { scope: { file }, params: [file] });
+      return typeof result === "string" && result ? result : void 0;
+    } catch (error) {
+      console.error(`${component} validator failed`, error);
+      return void 0;
+    }
+  }
+  function rejectionSummary(rejections, labels) {
+    const builtIn = { extension: [], size: [] };
+    const custom = /* @__PURE__ */ new Map();
+    for (const { name, reasons, message } of rejections) {
+      const quoted = `'${name}'`;
+      reasons.forEach((reason) => builtIn[reason].push(quoted));
+      if (message) custom.set(message, [...custom.get(message) || [], quoted]);
+    }
+    const parts = [
+      ...Object.entries(builtIn).filter(([, names]) => names.length).map(
+        ([reason, names]) => formatCounted(labels[`${reason}Rejected`], labels[`${reason}RejectedPlural`], names.join(", "), names.length)
+      ),
+      ...Array.from(custom, ([message, names]) => `${message.replace(/[\s.]+$/, "")}: ${names.join(", ")}`)
+    ];
+    return parts.join(". ") || null;
+  }
+  function setInputFiles(input, files) {
+    if (!input) return;
+    try {
+      const transfer = new DataTransfer();
+      files.forEach((file) => transfer.items.add(file));
+      input.files = transfer.files;
+    } catch (error) {
+    }
+  }
+
+  // resources/js/src/file-upload.js
+  var CLIENT = "data-tedi-file-upload-client";
   function fileUpload(config = {}) {
     const {
       inputId = null,
@@ -2039,7 +2098,7 @@
       validator = null,
       labels = {}
     } = config;
-    const acceptTokens = (accept || "").split(",").map((token) => token.trim().toLowerCase()).filter(Boolean);
+    const acceptTokens2 = acceptTokens(accept);
     const keepsRejected = !!keepRejectedFiles && !!multiple;
     return {
       _addTimeout: null,
@@ -2099,10 +2158,10 @@
         if (!input || event.target !== input) return;
         const selected = Array.from(input.files || []);
         if (!selected.length) return;
-        const listed = new Set([...this._held, ...this._rejected.map((entry) => entry.file)].map(identity));
+        const listed = new Set([...this._held, ...this._rejected.map((entry) => entry.file)].map(fileIdentity));
         const duplicates = [];
         const fresh = [];
-        for (const file of selected) (listed.has(identity(file)) ? duplicates : fresh).push(file);
+        for (const file of selected) (listed.has(fileIdentity(file)) ? duplicates : fresh).push(file);
         const rejections = [];
         const accepted = [];
         const rejected = [];
@@ -2141,69 +2200,26 @@
         const message = messages.join(". ");
         this._addTimeout = setTimeout(() => announce(message, "assertive"), ADD_ANNOUNCE_DELAY);
       },
-      /** isAcceptedType() + the size check. */
+      /** isAcceptedType() + the size check (file-selection.js). */
       _reasons(file) {
-        const reasons = [];
-        if (acceptTokens.length) {
-          const name = file.name.toLowerCase();
-          const mimeType = (file.type || "").toLowerCase();
-          const ok = acceptTokens.some((token) => {
-            if (token.startsWith(".")) return name.endsWith(token);
-            if (token.endsWith("/*")) return mimeType.startsWith(token.slice(0, -1));
-            return token === mimeType;
-          });
-          if (!ok) reasons.push("extension");
-        }
-        if (maxSize != null && file.size > maxSize) reasons.push("size");
-        return reasons;
+        return rejectionReasons(file, acceptTokens2, maxSize);
       },
       _validate(file) {
-        const Alpine = window.Alpine;
-        if (!validator || !Alpine || typeof Alpine.evaluate !== "function") return void 0;
-        try {
-          const result = Alpine.evaluate(this._root, validator, { scope: { file }, params: [file] });
-          return typeof result === "string" && result ? result : void 0;
-        } catch (error) {
-          console.error("tedi:file-upload validator failed", error);
-          return void 0;
-        }
+        return runValidator(this._root, validator, file, "tedi:file-upload");
       },
-      /**
-       * One message for every rejection: built-in reasons first, grouped by
-       * reason, then each validator message followed by the files it refused.
-       */
+      /** rejectionSummary() (file-selection.js). */
       _summary(rejections) {
-        const builtIn = { extension: [], size: [] };
-        const custom = /* @__PURE__ */ new Map();
-        for (const { name, reasons, message } of rejections) {
-          const quoted = `'${name}'`;
-          reasons.forEach((reason) => builtIn[reason].push(quoted));
-          if (message) custom.set(message, [...custom.get(message) || [], quoted]);
-        }
-        const parts = [
-          ...Object.entries(builtIn).filter(([, names]) => names.length).map(
-            ([reason, names]) => this._format(labels[`${reason}Rejected`], labels[`${reason}RejectedPlural`], names.join(", "), names.length)
-          ),
-          ...Array.from(custom, ([message, names]) => `${message.replace(/[\s.]+$/, "")}: ${names.join(", ")}`)
-        ];
-        return parts.join(". ") || null;
+        return rejectionSummary(rejections, labels);
       },
       _format(one, other, files, count) {
-        return counted(one, other, count).replace(":files", files).replace(":count", String(count));
+        return formatCounted(one, other, files, count);
       },
       /** rejectionError(): what the field's error text says about the files. */
       rejectionError() {
         return keepsRejected ? this._summary(this._rejected.map((entry) => entry.rejection)) : this._selectionError;
       },
       _setFiles(files) {
-        const input = this.$refs.input;
-        if (!input) return;
-        try {
-          const transfer = new DataTransfer();
-          files.forEach((file) => transfer.items.add(file));
-          input.files = transfer.files;
-        } catch (error) {
-        }
+        setInputFiles(this.$refs.input, files);
       },
       // -- buttons ----------------------------------------------------------
       openPicker() {
@@ -4683,6 +4699,445 @@
     };
   }
 
+  // resources/js/src/file-dropzone.js
+  var CLIENT2 = "data-tedi-file-dropzone-client";
+  var FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  function withFreeNames(listedNames, incoming, extensions) {
+    const taken = new Set(listedNames.map((name) => name.toLowerCase()));
+    return incoming.map((file) => {
+      if (!taken.has(file.name.toLowerCase())) {
+        taken.add(file.name.toLowerCase());
+        return file;
+      }
+      const lower = file.name.toLowerCase();
+      const configured = extensions.filter((candidate) => lower.endsWith(candidate)).sort((a, b) => b.length - a.length)[0];
+      const dot = configured ? file.name.length - configured.length : file.name.lastIndexOf(".");
+      const stem = dot > 0 ? file.name.slice(0, dot) : file.name;
+      const extension = dot > 0 ? file.name.slice(dot) : "";
+      let counter = 1;
+      let name = `${stem} (${counter})${extension}`;
+      while (taken.has(name.toLowerCase())) {
+        counter += 1;
+        name = `${stem} (${counter})${extension}`;
+      }
+      taken.add(name.toLowerCase());
+      const renamed = new File([file], name, { type: file.type, lastModified: file.lastModified });
+      if (file.webkitRelativePath) {
+        Object.defineProperty(renamed, "webkitRelativePath", {
+          value: file.webkitRelativePath.replace(/[^/]+$/, name),
+          configurable: true
+        });
+      }
+      return renamed;
+    });
+  }
+  var hasFiles = (event) => {
+    var _a2;
+    return Array.from(((_a2 = event == null ? void 0 : event.dataTransfer) == null ? void 0 : _a2.types) || []).includes("Files");
+  };
+  function fileDropzone(config = {}) {
+    const {
+      inputId = null,
+      multiple = false,
+      accept = null,
+      maxSize = null,
+      keepRejectedFiles = false,
+      duplicates = "skip",
+      validator = null,
+      required = false,
+      labels = {}
+    } = config;
+    const acceptTokens2 = acceptTokens(accept);
+    const extensions = acceptTokens2.filter((token) => token.startsWith("."));
+    const keepsRejected = !!keepRejectedFiles && !!multiple;
+    return {
+      dragDepth: 0,
+      _addTimeout: null,
+      _offMorph: null,
+      _label: null,
+      _listeners: [],
+      _held: [],
+      _rejected: [],
+      _selectionError: null,
+      _serverCount: null,
+      _ownRemoval: false,
+      _pendingFocus: null,
+      _morphQueued: false,
+      _keySeed: 0,
+      _root: null,
+      init() {
+        ensureRegions();
+        this._root = this.$el;
+        const input = this.$refs.input;
+        this._held = input ? Array.from(input.files || []) : [];
+        this._serverCount = this._state().count;
+        this._listen(this._root, "click", (event) => {
+          if (event.target === this.$refs.input && !this._livewireAppends()) this._held = Array.from(event.target.files || []);
+        });
+        this._listen(this._root, "change", (event) => this.handleSelection(event));
+        this._listen(this._root, "cancel", (event) => {
+          if (event.target === this.$refs.input) setInputFiles(this.$refs.input, this._held);
+        });
+        this.applyLabel();
+        this.apply();
+        const livewire = window.Livewire;
+        if (livewire && typeof livewire.hook === "function") {
+          const off = livewire.hook("morph.updated", ({ el }) => {
+            const ours = el === this._label || el === this._root || this._root.contains(el);
+            if (!ours || this._morphQueued) return;
+            this._morphQueued = true;
+            queueMicrotask(() => {
+              this._morphQueued = false;
+              this._afterMorph();
+            });
+          });
+          this._offMorph = typeof off === "function" ? off : null;
+        }
+      },
+      destroy() {
+        var _a2;
+        clearTimeout(this._addTimeout);
+        this._listeners.forEach(([target, type, handler]) => target.removeEventListener(type, handler, true));
+        this._listeners = [];
+        (_a2 = this._offMorph) == null ? void 0 : _a2.call(this);
+        this._offMorph = null;
+      },
+      get isDragActive() {
+        return this.dragDepth > 0;
+      },
+      // -- the zone -----------------------------------------------------------
+      openPicker() {
+        const input = this.$refs.input;
+        if (input && !input.disabled && !this._state().disabled) input.click();
+      },
+      /** A `role="button"` div gets no keyboard activation of its own. */
+      handleKeydown(event) {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          this.openPicker();
+        }
+      },
+      handleDragEnter(event) {
+        if (this._state().disabled || !hasFiles(event)) return;
+        event.preventDefault();
+        this.dragDepth += 1;
+      },
+      handleDragOver(event) {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = this._state().disabled ? "none" : "copy";
+      },
+      handleDragLeave() {
+        this.dragDepth = Math.max(0, this.dragDepth - 1);
+      },
+      handleDrop(event) {
+        var _a2;
+        this.dragDepth = 0;
+        event.preventDefault();
+        if (this._state().disabled) return;
+        const dropped = Array.from(((_a2 = event.dataTransfer) == null ? void 0 : _a2.files) || []);
+        const input = this.$refs.input;
+        if (!dropped.length || !input) return;
+        if (!this._livewireAppends()) this._held = Array.from(input.files || []);
+        setInputFiles(input, dropped);
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      },
+      // -- the pipeline -------------------------------------------------------
+      handleSelection(event) {
+        const input = this.$refs.input;
+        if (!input || event.target !== input) return;
+        const selected = Array.from(input.files || []);
+        if (!selected.length) return;
+        const { duplicates: skipped, fresh } = this._resolveDuplicates(selected);
+        const rejections = [];
+        const accepted = [];
+        const rejected = [];
+        for (const file of fresh) {
+          const rejection2 = {
+            name: file.name,
+            reasons: rejectionReasons(file, acceptTokens2, maxSize),
+            message: runValidator(this._root, validator, file, "tedi:file-dropzone")
+          };
+          if (!rejection2.reasons.length && !rejection2.message) {
+            accepted.push(file);
+          } else {
+            rejections.push(rejection2);
+            rejected.push({ key: `r${++this._keySeed}`, file, rejection: rejection2, error: this._fileError(rejection2) });
+          }
+        }
+        const single = accepted[0];
+        const trimmed = !multiple && accepted.length > 1 ? single : null;
+        if (accepted.length) {
+          this._held = multiple ? [...this._retained(accepted), ...accepted] : [single];
+          if (multiple && duplicates === "replace") this._rejected = this._retainedRejected(accepted);
+          setInputFiles(input, multiple && this._livewireAppends() ? accepted : this._held);
+        } else {
+          setInputFiles(input, this._held);
+          event.stopPropagation();
+        }
+        if (keepsRejected) this._rejected = [...this._rejected, ...rejected];
+        const rejection = rejectionSummary(rejections, labels);
+        this._selectionError = rejection && !keepsRejected ? rejection : null;
+        const messages = [];
+        if (rejection) messages.push(rejection);
+        if (skipped.length) {
+          messages.push(
+            formatCounted(labels.duplicatesSkipped, labels.duplicatesSkippedPlural, skipped.map((file) => `'${file.name}'`).join(", "), skipped.length)
+          );
+        }
+        if (trimmed) {
+          messages.push((labels.singleFileKept || "").replace(":file", trimmed.name));
+        } else if (accepted.length) {
+          const count = multiple ? accepted.length : 1;
+          messages.push(counted(labels.added, labels.addedPlural, count).replace(":count", String(count)));
+        }
+        this.apply();
+        clearTimeout(this._addTimeout);
+        const message = messages.join(". ");
+        this._addTimeout = setTimeout(() => announce(message, "assertive"), ADD_ANNOUNCE_DELAY);
+      },
+      /** Whether Livewire's `wire:model` binds the input (and so appends uploads). */
+      _livewireAppends() {
+        const input = this.$refs.input;
+        return !!window.Livewire && !!input && Array.from(input.attributes).some((attribute) => attribute.name.startsWith("wire:model"));
+      },
+      /** The per-file error a kept rejected file carries: every reason, then the validator's. */
+      _fileError(rejection) {
+        return [
+          ...rejection.reasons.map((reason) => reason === "extension" ? labels.fileRejectedExtension : labels.fileRejectedSize),
+          rejection.message
+        ].filter(Boolean).join(". ");
+      },
+      /** Every name the list shows: the server's, what the input holds, and the kept rejected files. */
+      _listedNames() {
+        return [...this._state().names, ...this._held.map((file) => file.name), ...this._rejected.map((entry) => entry.file.name)];
+      },
+      _resolveDuplicates(selected) {
+        if (duplicates === "rename") {
+          return { duplicates: [], fresh: withFreeNames(this._listedNames(), selected, extensions) };
+        }
+        if (duplicates === "replace") return { duplicates: [], fresh: selected };
+        const listed = new Set([...this._held, ...this._rejected.map((entry) => entry.file)].map((file) => fileIdentityWithPath(file)));
+        return {
+          duplicates: selected.filter((file) => listed.has(fileIdentityWithPath(file))),
+          fresh: selected.filter((file) => !listed.has(fileIdentityWithPath(file)))
+        };
+      },
+      /** `retained()`: with `replace`, only a file that passed displaces its namesake. */
+      _retained(accepted) {
+        if (duplicates !== "replace") return this._held;
+        const displaced = new Set(accepted.map((file) => file.name.toLowerCase()));
+        return this._held.filter((file) => !displaced.has(file.name.toLowerCase()));
+      },
+      _retainedRejected(accepted) {
+        const displaced = new Set(accepted.map((file) => file.name.toLowerCase()));
+        return this._rejected.filter((entry) => !displaced.has(entry.file.name.toLowerCase()));
+      },
+      /** rejectionError(): the summary of the last selection, when files are discarded. */
+      rejectionError() {
+        return this._selectionError;
+      },
+      // -- removal ------------------------------------------------------------
+      /** A server-rendered row's remove button. The server drops it from the list. */
+      fileRemoved(name, event) {
+        if (this._state().disabled) return;
+        const index = this._rowIndex(event);
+        const held = this._held.findIndex((file) => file.name === name);
+        if (held !== -1) {
+          this._held = this._held.filter((_, i) => i !== held);
+          setInputFiles(this.$refs.input, this._held);
+        }
+        this._ownRemoval = true;
+        this._pendingFocus = index;
+        this._clearRejectionWhenEmpty(this._state().count - 1);
+        this.apply();
+        this._announceRemoval(name);
+      },
+      /** A kept rejected file's remove button. */
+      removeRejected(event) {
+        var _a2, _b;
+        if (this._state().disabled) return;
+        const item = (_b = (_a2 = event == null ? void 0 : event.target) == null ? void 0 : _a2.closest) == null ? void 0 : _b.call(_a2, `[${CLIENT2}="row"]`);
+        const entry = this._rejected.find((candidate) => candidate.key === (item == null ? void 0 : item.dataset.key));
+        if (!entry) return;
+        const index = this._rowIndex(event);
+        this._rejected = this._rejected.filter((candidate) => candidate !== entry);
+        this._clearRejectionWhenEmpty(this._state().count);
+        this.apply();
+        this._announceRemoval(entry.file.name);
+        this._restoreFocus(index);
+      },
+      /** The summary names files that were never listed, so it goes with the last row. */
+      _clearRejectionWhenEmpty(serverCount) {
+        if (serverCount <= 0 && !this._rejected.length) this._selectionError = null;
+      },
+      _announceRemoval(name) {
+        clearTimeout(this._addTimeout);
+        announce((labels.removed || "").replace(":file", name || ""), "polite");
+      },
+      _rows() {
+        return Array.from(this._root.querySelectorAll(".tedi-file-dropzone__file"));
+      },
+      _rowIndex(event) {
+        var _a2, _b;
+        const row = (_b = (_a2 = event == null ? void 0 : event.target) == null ? void 0 : _a2.closest) == null ? void 0 : _b.call(_a2, ".tedi-file-dropzone__file");
+        return row ? this._rows().indexOf(row) : -1;
+      },
+      /**
+       * Focus goes to the *previous* row rather than the next, so repeated
+       * presses cannot walk destructively down the list; to the zone once
+       * the list is empty or the row has nothing focusable.
+       */
+      _restoreFocus(removedIndex) {
+        this.$nextTick(() => {
+          var _a2, _b;
+          const rows = this._rows();
+          const zone = this.$refs.zone;
+          if (!rows.length) {
+            zone == null ? void 0 : zone.focus();
+            return;
+          }
+          const row = rows[Math.min(Math.max(removedIndex - 1, 0), rows.length - 1)];
+          (_b = (_a2 = row == null ? void 0 : row.querySelector(FOCUSABLE)) != null ? _a2 : zone) == null ? void 0 : _b.focus();
+        });
+      },
+      // -- the DOM ------------------------------------------------------------
+      _afterMorph() {
+        const count = this._state().count;
+        if (this._serverCount > 0 && count === 0 && !this._ownRemoval) {
+          this._rejected = [];
+          this._selectionError = null;
+          this._held = [];
+          if (this.$refs.input) this.$refs.input.value = "";
+        }
+        this._serverCount = count;
+        this._ownRemoval = false;
+        this.applyLabel();
+        this.apply();
+        if (this._pendingFocus !== null) {
+          const index = this._pendingFocus;
+          this._pendingFocus = null;
+          this._restoreFocus(index);
+        }
+      },
+      /** The server render's state, refreshed by every morph. */
+      _state() {
+        var _a2;
+        const fallback = { count: 0, invalidCount: 0, names: [], describedBy: [] };
+        const raw = (_a2 = this.$refs.prototypes) == null ? void 0 : _a2.dataset.state;
+        try {
+          return __spreadValues(__spreadValues({}, fallback), raw ? JSON.parse(raw) : {});
+        } catch (error) {
+          return fallback;
+        }
+      },
+      _prototype(name) {
+        var _a2, _b;
+        return ((_b = (_a2 = this.$refs.prototypes) == null ? void 0 : _a2.content.querySelector(`[data-prototype="${name}"]`)) == null ? void 0 : _b.cloneNode(true)) || null;
+      },
+      _clientRow(entry) {
+        const item = this._prototype("row");
+        if (!item) return null;
+        item.removeAttribute("data-prototype");
+        item.setAttribute(CLIENT2, "row");
+        item.dataset.key = entry.key;
+        const name = entry.file.name || "";
+        const removeLabel = `${labels.remove || ""} ${name}`;
+        const title = item.querySelector(".tedi-attachment__title");
+        if (title) title.textContent = name;
+        const feedback = item.querySelector(".tedi-attachment__feedback");
+        if (feedback) {
+          feedback.textContent = entry.error;
+          feedback.id = `${inputId}-${entry.key}-error`;
+        }
+        item.querySelectorAll("[data-remove-label]").forEach((node) => {
+          if (node.hasAttribute("aria-label")) node.setAttribute("aria-label", removeLabel);
+          else node.textContent = removeLabel;
+        });
+        return item;
+      },
+      /** Every client-side DOM write: idempotent, and re-run after a morph. */
+      apply() {
+        var _a2;
+        const prototypes = this.$refs.prototypes;
+        if (!prototypes) return;
+        const state = this._state();
+        const root = this._root;
+        root.querySelectorAll(`[${CLIENT2}]`).forEach((node) => node.remove());
+        if (this._rejected.length) {
+          let list = root.querySelector(":scope > .tedi-file-dropzone__files");
+          if (!list) {
+            list = this._prototype("list");
+            if (list) {
+              list.removeAttribute("data-prototype");
+              list.setAttribute(CLIENT2, "list");
+              prototypes.before(list);
+            }
+          }
+          if (list) {
+            const serverRows = Array.from(list.children);
+            const anchor = serverRows[state.invalidCount] || null;
+            this._rejected.forEach((entry) => {
+              const row = this._clientRow(entry);
+              if (row) list.insertBefore(row, anchor);
+            });
+          }
+        }
+        const clientError = this.rejectionError();
+        const errorText = [clientError, state.error].filter(Boolean).join(". ");
+        const errorId = `${inputId}-error`;
+        let error = document.getElementById(errorId);
+        if (clientError) {
+          if (!error || !root.contains(error)) {
+            error = this._prototype("error");
+            if (error) {
+              error.removeAttribute("data-prototype");
+              error.setAttribute(CLIENT2, "error");
+              error.id = errorId;
+              (_a2 = this.$refs.input) == null ? void 0 : _a2.after(error);
+            }
+          }
+          if (error) error.textContent = errorText;
+        } else if (error && root.contains(error) && state.error) {
+          error.textContent = state.error;
+        }
+        const success = document.getElementById(`${inputId}-success`);
+        if (success && root.contains(success)) success.hidden = !!clientError;
+        const invalid = !!state.invalid || !!clientError;
+        const zone = this.$refs.zone;
+        if (zone) {
+          zone.classList.toggle("tedi-file-dropzone__zone--invalid", invalid);
+          zone.classList.toggle("tedi-file-dropzone__zone--valid", !invalid && !!state.success);
+          this._setOrRemove(zone, "aria-invalid", invalid ? "true" : null);
+          const describedBy = [
+            ...state.describedBy,
+            errorText ? errorId : null,
+            !errorText && state.success ? `${inputId}-success` : null,
+            state.hint ? `${inputId}-hint` : null
+          ].filter((id, index, ids) => id && ids.indexOf(id) === index);
+          this._setOrRemove(zone, "aria-describedby", describedBy.join(" ") || null);
+        }
+      },
+      applyLabel() {
+        if (!inputId) return;
+        const label = Array.from(document.querySelectorAll("label")).find((candidate) => candidate.htmlFor === inputId);
+        if (label && !label.id) label.id = `${inputId}-label`;
+        this._label = label || null;
+        const ids = label ? [label.id, `${inputId}-instructions`, required ? `${inputId}-required` : null].filter(Boolean) : [];
+        this._setOrRemove(this.$refs.zone, "aria-labelledby", ids.join(" ") || null);
+      },
+      _listen(target, type, handler) {
+        target.addEventListener(type, handler, true);
+        this._listeners.push([target, type, handler]);
+      },
+      _setOrRemove(element, attribute, value) {
+        if (!element) return;
+        if (value) element.setAttribute(attribute, value);
+        else element.removeAttribute(attribute);
+      }
+    };
+  }
+
   // resources/js/tedi.js
   function register(Alpine) {
     Alpine.data("tediBreakpoint", breakpoint);
@@ -4712,6 +5167,7 @@
     Alpine.data("tediSplitPane", splitPane);
     Alpine.data("tediSidenav", sidenav);
     Alpine.data("tediSkipLinks", skipLinks);
+    Alpine.data("tediFileDropzone", fileDropzone);
   }
   if (window.Alpine) {
     register(window.Alpine);

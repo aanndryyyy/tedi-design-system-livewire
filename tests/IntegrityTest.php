@@ -174,6 +174,9 @@ class IntegrityTest extends TestCase
             // restyling collapsed crumbs (breadcrumbs.component.ts); the SCSS
             // rule went in #541.
             'tedi-breadcrumbs__dropdown-item',
+            // The row hook upstream's focus restoration queries after a
+            // removal (file-dropzone.component.ts); tediFileDropzone does too.
+            'tedi-file-dropzone__file',
         ];
 
         $missing = [];

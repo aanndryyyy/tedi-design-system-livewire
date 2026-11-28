@@ -514,6 +514,8 @@ under `resources/js/src/`, exporting a factory of the same name:
 | `src/resizer.js` | `resizer` | The community resizer: mouse drag of the wrapper's inline width/height between limits; re-applies the size after a Livewire morph. `configure()` / `size()` let `tediDockPanel` drive it |
 | `src/split-pane.js` | `splitPane` | The community split pane: mouse/touch drag and keyboard on the `role="separator"`, live `flex-grow` / `aria-valuenow`, `tedi:ratio-change` / `tedi:close`; re-applies the ratio after a Livewire morph |
 | `src/skip-links.js` | `skipLinks` | The skip links' click handler: focuses the target by id (as written, then URI-decoded) instead of following the fragment, so a `<base href>` cannot reroute it; leaves modifier clicks and non-`_self` targets alone; closes an open mobile sidenav unless the target is inside it; a non-focusable target gets `tabindex="-1"` and `tedi-skip-links__target` until blur |
+| `src/file-dropzone.js` | `fileDropzone` | The TEDI-Ready dropzone: `file-upload.js`'s pipeline shape (capture `change` listener, `input.files` rewritten, prototypes re-applied after a morph from `data-state`) plus `duplicates` skip / rename / replace, drag and drop handed to the input as a `change`, the single-file trim, kept rejected rows cloned ahead of the server's valid rows, label naming of the zone, and focus to the previous row after a removal |
+| `src/file-selection.js` | — | Pure helpers shared by `file-upload.js` and `file-dropzone.js`: accept matching, the rejection summary, count-worded messages, the validator call and writing `input.files` |
 | `src/sidenav.js` | `sidenav` | The sidenav's collapse and mobile-drawer state (item count, drawer offset, scroll lock), formerly inline, and the open drawer's focus trap: focus in, Tab wraps, everything but the nav, the toggle and the kept regions `inert` (upstream's `hideOutside()`), Escape closes, focus returns to the toggle. Property names are unchanged because `tedi:sidenav.item` reads them through Alpine's data stack |
 
 A new behaviour is a new file in `src/` plus two lines in `tedi.js` (an import
@@ -811,6 +813,23 @@ the two class-existence guardrails in `tests/IntegrityTest.php` only harvest
 `tedi-*` tokens, so unprefixed classes are covered by parity tests alone. (The
 community `table-of-contents` used unprefixed classes; the `tedi/` one that
 replaced it in Angular 9 does not.)
+
+### 12.1 When `tedi/` ships a component under a community name
+
+A community component and a newer TEDI-Ready one can share the Angular
+selector (and so the Blade tag) while differing in API. `floating-button` and
+`table-of-contents` were simply re-ported in place. When the community one is
+merely deprecated upstream rather than removed, and the two APIs differ
+enough that a re-port would silently break markup, the rule is:
+
+1. The TEDI-Ready component takes the tag (`<tedi:file-dropzone>`).
+2. The community one moves to `<tedi:community-<name>>`, markup and props
+   unchanged, and its docblock says it is deprecated.
+3. If both stylesheets style the same classes, the community sheets load
+   scoped under a `data-tedi-community-<name>` attribute on the community
+   root, through a glue file (§13.7's technique; an attribute rather than a
+   class keeps the community class list as Angular renders it).
+4. It is a breaking change: CHANGELOG, README "Upgrading", and both get tests.
 
 Upstream's own `CLAUDE.md` warns that `community/` is "not a reference for TEDI
 patterns" — that is a warning about *their* code style, not about the rendered

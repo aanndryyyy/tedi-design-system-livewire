@@ -6,9 +6,9 @@
 
 Syncs Angular 10.0.0-rc.27 → 10.0.0, React 21.0.0-rc.24 → 21.0.0 and core
 6.13.0 → 6.14.0. **Breaking:** `sheet-header`'s defaults, `file-upload`'s size
-format and the community dropzone's label key; the README's "Upgrading"
-section covers all three. Not ported yet: Angular's new `inline-edit` and
-TEDI-Ready `file-dropzone`, and moving `sheet` / `table-card` from their React
+format, the community dropzone's label key, and `<tedi:file-dropzone>` now
+being the TEDI-Ready dropzone; the README's "Upgrading" section covers all
+four. Not ported yet: Angular's new `inline-edit`, and moving `sheet` / `table-card` from their React
 source to Angular's new versions (README → "Not ported").
 
 Dependencies
@@ -26,6 +26,25 @@ Dependencies
   `tediSkipLinks` handler focuses the target by id instead of following the
   fragment, and closes an open mobile sidenav. Stories: Default, Multiple
   Links, Usage Example.
+
+`file-dropzone` (TEDI-Ready, new)
+
+- **BREAKING** `tedi:file-dropzone` is now Angular 10's TEDI-Ready
+  dropzone. The community dropzone, deprecated upstream, keeps its markup
+  and props as `tedi:community-file-dropzone`: rename the tag to keep it. Its two stylesheets now load scoped under the new
+  `data-tedi-community-file-dropzone` root attribute, because both dropzones
+  style `.tedi-file-dropzone`.
+- The new dropzone: a `role="button"` zone named by its label, instructions
+  and `required` note; drag and drop; the client selection pipeline in the
+  new bundled `tediFileDropzone` (`duplicates` skip / rename / replace,
+  `accept` / `max-size` / `validator`, the single-file trim,
+  `keep-rejected-files` rows or the rejection summary, announcements, focus
+  after a removal); the server-rendered list from `:files` with rejected
+  entries first, `show-file-size` and `file-template` rows. Sizes use
+  `Tedi::formatFileSize()`; the pure selection helpers moved from
+  `file-upload.js` into the shared `file-selection.js`.
+- Stories: `TEDI-Ready/Components/Form/FileDropzone`, 11 (With Reactive Forms
+  is a Livewire round trip, as FileUpload's).
 
 `sheet`
 
