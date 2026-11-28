@@ -16,7 +16,7 @@
             <tedi:sheet>
             <tedi:sheet-trigger><tedi:button variant="secondary" icon-start="tune">Seaded</tedi:button></tedi:sheet-trigger>
             <tedi:sheet-content radius="default">
-            <tedi:sheet-header title="Seaded" variant="default" />
+            <tedi:sheet-header close-button title="Seaded" variant="default" />
             <tedi:sheet-body>
                 <tedi:vertical-spacing :size="0.5">
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-radius-default-lengths" name="sheet-radius-default-lengths" value="lengths" checked /> Näita pikkusi</tedi:form.label>
@@ -33,7 +33,7 @@
             <tedi:sheet>
             <tedi:sheet-trigger><tedi:button variant="secondary" icon-start="tune">Seaded</tedi:button></tedi:sheet-trigger>
             <tedi:sheet-content radius="card">
-            <tedi:sheet-header title="Seaded" variant="default" />
+            <tedi:sheet-header close-button title="Seaded" variant="default" />
             <tedi:sheet-body>
                 <tedi:vertical-spacing :size="0.5">
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-radius-card-lengths" name="sheet-radius-card-lengths" value="lengths" checked /> Näita pikkusi</tedi:form.label>
@@ -50,7 +50,7 @@
             <tedi:sheet>
             <tedi:sheet-trigger><tedi:button variant="secondary" icon-start="tune">Seaded</tedi:button></tedi:sheet-trigger>
             <tedi:sheet-content radius="none">
-            <tedi:sheet-header title="Seaded" variant="default" />
+            <tedi:sheet-header close-button title="Seaded" variant="default" />
             <tedi:sheet-body>
                 <tedi:vertical-spacing :size="0.5">
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-radius-none-lengths" name="sheet-radius-none-lengths" value="lengths" checked /> Näita pikkusi</tedi:form.label>

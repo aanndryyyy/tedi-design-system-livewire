@@ -13,7 +13,7 @@
             <tedi:sheet>
             <tedi:sheet-trigger><tedi:button variant="secondary" icon-start="tune">Seaded</tedi:button></tedi:sheet-trigger>
             <tedi:sheet-content padding="default">
-            <tedi:sheet-header title="Seaded" variant="default" />
+            <tedi:sheet-header close-button title="Seaded" variant="default" />
             <tedi:sheet-body>
                 <tedi:vertical-spacing :size="0.5">
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-padding-default-lengths" name="sheet-padding-default-lengths" value="lengths" checked /> Näita pikkusi</tedi:form.label>
@@ -35,7 +35,7 @@
             <tedi:sheet>
             <tedi:sheet-trigger><tedi:button variant="secondary" icon-start="tune">Seaded</tedi:button></tedi:sheet-trigger>
             <tedi:sheet-content padding="small">
-            <tedi:sheet-header title="Seaded" variant="default" />
+            <tedi:sheet-header close-button title="Seaded" variant="default" />
             <tedi:sheet-body>
                 <tedi:vertical-spacing :size="0.5">
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-padding-small-lengths" name="sheet-padding-small-lengths" value="lengths" checked /> Näita pikkusi</tedi:form.label>

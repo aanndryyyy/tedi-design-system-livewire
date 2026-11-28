@@ -256,7 +256,7 @@
 
     @if ($showStepList)
         <tedi:sheet-content :show-handle="false">
-            <tedi:sheet-header :title="$labelModalHeading" variant="default" />
+            <tedi:sheet-header :title="$labelModalHeading" variant="default" close-button />
             <tedi:sheet-body>
                 <tedi:vertical-stepper :aria-label="$labelModalHeading">
                     @foreach ($steps as $index => $step)

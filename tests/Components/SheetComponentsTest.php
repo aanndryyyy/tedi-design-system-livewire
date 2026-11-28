@@ -66,6 +66,17 @@ class SheetComponentsTest extends TestCase
         $this->assertStringNotContainsString('tedi-sheet__handle-zone', $tuned);
     }
 
+    /** React 21.0.0-rc.32: the page stays undimmed while the sheet is collapsed. */
+    public function test_backdrop_is_hidden_while_collapsed(): void
+    {
+        $collapsed = $this->sheet('<tedi:sheet-content>x</tedi:sheet-content>', 'open collapsed');
+        $this->assertHasClass('tedi-sheet__overlay--no-overlay', $collapsed, on: 'tedi-sheet__overlay');
+        $this->assertStringContainsString("'tedi-sheet__overlay--no-overlay': collapsed", $collapsed);
+
+        $hidden = $this->sheet('<tedi:sheet-content :show-overlay="false">x</tedi:sheet-content>', 'open');
+        $this->assertStringContainsString("'tedi-sheet__overlay--no-overlay': true", $hidden);
+    }
+
     public function test_panel_grabbing_cursor_native_drag_guard_and_closing_inert(): void
     {
         // React 21 (#1051): --grabbing is bound to the press state, a native
@@ -133,7 +144,14 @@ class SheetComponentsTest extends TestCase
 
     public function test_header_variants_and_title_position(): void
     {
-        $brand = Blade::render('<tedi:sheet-header title="Seaded" />');
+        // React 21.0.0-rc.32: the default variant, and no close button, unless asked for.
+        $plain = Blade::render('<tedi:sheet-header title="Seaded" />');
+        $this->assertHasClass('tedi-sheet__header--default', $plain, on: 'tedi-sheet__header');
+        $this->assertMissingClass('tedi-sheet__header--brand', $plain, on: 'tedi-sheet__header');
+        $this->assertStringNotContainsString('tedi-closing-button', $plain);
+        $this->assertStringNotContainsString('hide()', $plain);
+
+        $brand = Blade::render('<tedi:sheet-header title="Seaded" variant="brand" close-button />');
         $this->assertHasClass('tedi-sheet__header', $brand, on: 'tedi-sheet__header');
         $this->assertHasClass('tedi-sheet__header--brand', $brand, on: 'tedi-sheet__header');
         $this->assertMissingClass('tedi-sheet__header--center', $brand, on: 'tedi-sheet__header');
@@ -142,7 +160,7 @@ class SheetComponentsTest extends TestCase
         // Angular's closing button has no white variant — see the docblock.
         $this->assertHasClass('tedi-button--neutral-inverted', $brand, on: 'tedi-button');
 
-        $default = Blade::render('<tedi:sheet-header title="Seaded" variant="default" title-position="center" heading-level="h2" />');
+        $default = Blade::render('<tedi:sheet-header title="Seaded" variant="default" title-position="center" heading-level="h2" close-button />');
         $this->assertHasClass('tedi-sheet__header--default', $default, on: 'tedi-sheet__header');
         $this->assertHasClass('tedi-sheet__header--center', $default, on: 'tedi-sheet__header');
         $this->assertStringContainsString('<h2', $default);
@@ -152,7 +170,7 @@ class SheetComponentsTest extends TestCase
     public function test_header_slots_collapse_toggle_and_close_button(): void
     {
         $html = Blade::render(
-            '<tedi:sheet-header title="Teated" collapsible :close-button="false">'
+            '<tedi:sheet-header title="Teated" variant="brand" collapsible>'
             .'<x-slot:start>S</x-slot:start> <x-slot:end>E</x-slot:end> <x-slot:actions>A</x-slot:actions> '
             .'</tedi:sheet-header>'
         );

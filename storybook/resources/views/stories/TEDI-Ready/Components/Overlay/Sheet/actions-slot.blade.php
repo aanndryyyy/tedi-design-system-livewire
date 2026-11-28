@@ -13,7 +13,7 @@
             <tedi:sheet>
             <tedi:sheet-trigger><tedi:button variant="secondary" icon-start="tune">Seaded</tedi:button></tedi:sheet-trigger>
             <tedi:sheet-content>
-            <tedi:sheet-header title="Seaded" variant="default" />
+            <tedi:sheet-header close-button title="Seaded" variant="default" />
             <tedi:sheet-body>
                 <tedi:vertical-spacing :size="0.5">
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-actions-footer-lengths" name="sheet-actions-footer-lengths" value="lengths" checked /> Näita pikkusi</tedi:form.label>
@@ -35,7 +35,7 @@
             <tedi:sheet>
             <tedi:sheet-trigger><tedi:button variant="secondary" icon-start="menu_book">Loe lähemalt</tedi:button></tedi:sheet-trigger>
             <tedi:sheet-content>
-            <tedi:sheet-header title="Loe lähemalt" variant="default" />
+            <tedi:sheet-header close-button title="Loe lähemalt" variant="default" />
             <tedi:sheet-body>
                 <tedi:text as="p">Orav ehk harilik orav ehk punaorav on oravlaste sugukonda kuuluv näriline. See on ainus Eestis pärismaisena elav orava perekonna liik. Orava karvastiku värvus varieerub ka Eesti ulatuses: Saaremaal on see valdavalt hallikam, mandril punakam.</tedi:text>
             </tedi:sheet-body>

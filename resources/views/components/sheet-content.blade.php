@@ -46,7 +46,7 @@
     'trapFocus' => true,
     /** Return focus to the previously focused element on close. */
     'returnFocus' => true,
-    /** Render the dimmed backdrop. */
+    /** Render the dimmed backdrop. Hidden while the sheet is collapsed. */
     'showOverlay' => true,
     /** Lock page scroll while open. */
     'lockScroll' => true,
@@ -146,12 +146,13 @@
 <div
     @class([
         'tedi-sheet__overlay',
-        'tedi-sheet__overlay--no-overlay' => ! $showOverlay,
+        // The page stays undimmed while the sheet is collapsed, so it can still be used.
+        'tedi-sheet__overlay--no-overlay' => ! $showOverlay || $isCollapsed,
         'tedi-sheet__overlay--hidden' => ! $isOpen,
     ])
     style="position: fixed; inset: 0; overflow: clip"
     data-status="{{ $isOpen ? 'open' : 'unmounted' }}"
-    x-bind:class="{ 'tedi-sheet__overlay--hidden': ! active }"
+    x-bind:class="{ 'tedi-sheet__overlay--hidden': ! active, 'tedi-sheet__overlay--no-overlay': {{ $showOverlay ? 'collapsed' : 'true' }} }"
     x-bind:data-status="status"
     {{-- Out of the Tab order, the accessibility tree and pointer input while it animates out. --}}
     x-bind:inert="status === 'close'"

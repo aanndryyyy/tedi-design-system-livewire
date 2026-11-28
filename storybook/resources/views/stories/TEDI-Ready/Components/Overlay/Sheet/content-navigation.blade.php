@@ -43,8 +43,8 @@
     {{-- A nested scope: it still reaches the sheet's open / show() / hide(). --}}
     <div x-data="{ step: 'filters' }" x-effect="if (open) step = 'filters'">
     <tedi:sheet-content>
-        <tedi:sheet-header title="Filtreerimine" variant="default" x-show="step === 'filters'" />
-        <tedi:sheet-header title="Saatja" variant="default" x-show="step === 'senders'" x-cloak>
+        <tedi:sheet-header close-button title="Filtreerimine" variant="default" x-show="step === 'filters'" />
+        <tedi:sheet-header close-button title="Saatja" variant="default" x-show="step === 'senders'" x-cloak>
             <x-slot:start><tedi:button variant="neutral" size="small" icon-start="arrow_back" icon-only aria-label="Tagasi" title="Tagasi" x-on:click="step = 'filters'" /></x-slot:start>
         </tedi:sheet-header>
         <tedi:sheet-body padding="none">

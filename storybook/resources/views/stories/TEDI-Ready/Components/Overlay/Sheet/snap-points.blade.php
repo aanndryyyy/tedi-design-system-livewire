@@ -9,7 +9,7 @@
 <tedi:sheet>
     <tedi:sheet-trigger><tedi:button icon-start="layers">Kihid</tedi:button></tedi:sheet-trigger>
     <tedi:sheet-content :snap-points="[0.4, 0.9]">
-            <tedi:sheet-header title="Kihid" variant="default" collapsible />
+            <tedi:sheet-header close-button title="Kihid" variant="default" collapsible />
             <tedi:sheet-body>
                 <tedi:vertical-spacing :size="0.5">
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="snap-layer-0" name="snap-layer-0" value="Hübriidkaart" /> Hübriidkaart</tedi:form.label>

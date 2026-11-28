@@ -8,8 +8,8 @@
 
 <tedi:sheet :close-on-backdrop-click="false">
     <tedi:sheet-trigger><tedi:button icon-start="calendar_month">Vali aeg</tedi:button></tedi:sheet-trigger>
-    <tedi:sheet-content :show-overlay="false" :trap-focus="false" :lock-scroll="false">
-            <tedi:sheet-header title="Vali aeg" variant="brand" collapsible />
+    <tedi:sheet-content :trap-focus="false" :lock-scroll="false">
+            <tedi:sheet-header close-button title="Vali aeg" variant="brand" collapsible />
             <tedi:sheet-body>
                 <tedi:vertical-spacing :size="1">
                     <tedi:form-field>

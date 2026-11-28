@@ -9,7 +9,7 @@
 <tedi:sheet>
     <tedi:sheet-trigger><tedi:button icon-start="edit">Ava vorm</tedi:button></tedi:sheet-trigger>
     <tedi:sheet-content max-height="32rem">
-            <tedi:sheet-header title="Andmete sisestamine" variant="default" />
+            <tedi:sheet-header close-button title="Andmete sisestamine" variant="default" />
             <tedi:sheet-body>
                 <tedi:vertical-spacing :size="1">
                 <tedi:form-field>

@@ -15,8 +15,8 @@
             <tedi:button variant="neutral" icon-start="check" x-on:click="collapsed = false" x-bind:disabled="! open">Kinnita joonis</tedi:button>
         </div>
     </tedi:vertical-spacing>
-    <tedi:sheet-content :show-overlay="false" :trap-focus="false" :lock-scroll="false">
-        <tedi:sheet-header title="Uus ala" variant="brand" collapsible />
+    <tedi:sheet-content :trap-focus="false" :lock-scroll="false">
+        <tedi:sheet-header close-button title="Uus ala" variant="brand" collapsible />
         <tedi:sheet-body>
                 <tedi:form-field>
                     <x-slot:label><tedi:form.label for="sheet-controlled-collapse-name">Ala nimi</tedi:form.label></x-slot:label>

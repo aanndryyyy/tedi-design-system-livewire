@@ -33,14 +33,14 @@
     'title' => null,
     /** h1–h6 — the semantic level; the visual style stays h6. */
     'headingLevel' => 'h3',
-    /** brand|default — the colour scheme. */
-    'variant' => 'brand',
+    /** default|brand — the colour scheme. */
+    'variant' => 'default',
     /** start|center — where the title sits. */
     'titlePosition' => 'start',
     /** Show a toggle that collapses the sheet to its header. */
     'collapsible' => false,
-    /** Show the close button. */
-    'closeButton' => true,
+    /** Show the close button. Off by default, as upstream (React 21.0.0-rc.32). */
+    'closeButton' => false,
 ])
 
 @aware([

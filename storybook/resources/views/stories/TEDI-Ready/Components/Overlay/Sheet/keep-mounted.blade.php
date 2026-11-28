@@ -11,7 +11,7 @@
 <tedi:sheet>
     <tedi:sheet-trigger><tedi:button icon-start="edit_note">Märkmed</tedi:button></tedi:sheet-trigger>
     <tedi:sheet-content>
-            <tedi:sheet-header title="Märkmed" variant="default" />
+            <tedi:sheet-header close-button title="Märkmed" variant="default" />
             <tedi:sheet-body>
                 <tedi:form-field>
                     <x-slot:label><tedi:form.label for="sheet-persisted-note">Märkus</tedi:form.label></x-slot:label>

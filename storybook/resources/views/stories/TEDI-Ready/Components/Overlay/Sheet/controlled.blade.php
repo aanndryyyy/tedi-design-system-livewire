@@ -12,7 +12,7 @@
 <tedi:sheet>
     <tedi:button x-on:click="show()">Ava seaded</tedi:button>
     <tedi:sheet-content>
-        <tedi:sheet-header title="Seaded" variant="default" />
+        <tedi:sheet-header close-button title="Seaded" variant="default" />
         <tedi:sheet-body>
                 <tedi:vertical-spacing :size="0.5">
                     <tedi:form.label color="primary" class="flex align-items-center gap-2"><tedi:checkbox id="sheet-controlled-lengths" name="sheet-controlled-lengths" value="lengths" checked /> Näita pikkusi</tedi:form.label>
