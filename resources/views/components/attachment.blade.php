@@ -75,7 +75,8 @@
                 <span class="tedi-attachment__title">{{ $name }}</span>
 
                 @if ($hasErrorVisual)
-                    <tedi:icon name="error" color="danger" :size="18" :label="$error" class="tedi-attachment__error-icon" />
+                    {{-- Named only when no error text says it already (Angular 10.0.0). --}}
+                    <tedi:icon name="error" color="danger" :size="18" :label="filled($error) ? null : __('tedi::tedi.file-attachment.invalid')" class="tedi-attachment__error-icon" />
                 @endif
             </div>
 
