@@ -242,7 +242,7 @@
         'inputId' => $inputId,
         'multiple' => (bool) $multiple,
         'accept' => filled($accept) ? (string) $accept : null,
-        'maxSize' => is_numeric($maxSize) && $maxSize >= 0 ? $maxSize + 0 : null,
+        'maxSize' => is_numeric($maxSize) ? $maxSize + 0 : null,
         'keepRejectedFiles' => (bool) $keepRejectedFiles,
         'validator' => filled($validator) ? (string) $validator : null,
         'labels' => [

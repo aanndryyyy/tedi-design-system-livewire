@@ -51,7 +51,7 @@ export function skipLinks() {
 
             event.preventDefault();
 
-            if (document.querySelector('.tedi-sidenav-toggle[aria-expanded="true"]') && !target.closest('.tedi-sidenav')) {
+            if (document.querySelector('button[tedi-sidenav-toggle][aria-expanded="true"]') && !target.closest('.tedi-sidenav')) {
                 window.dispatchEvent(new CustomEvent('tedi-sidenav:toggle', { detail: { open: false } }));
             }
 

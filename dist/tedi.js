@@ -3758,7 +3758,7 @@
         const target = document.getElementById(id) || document.getElementById(decodeId(id));
         if (!target) return;
         event.preventDefault();
-        if (document.querySelector('.tedi-sidenav-toggle[aria-expanded="true"]') && !target.closest(".tedi-sidenav")) {
+        if (document.querySelector('button[tedi-sidenav-toggle][aria-expanded="true"]') && !target.closest(".tedi-sidenav")) {
           window.dispatchEvent(new CustomEvent("tedi-sidenav:toggle", { detail: { open: false } }));
         }
         if (target.tabIndex < 0) {
