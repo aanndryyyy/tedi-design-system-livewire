@@ -21,6 +21,9 @@
     `style` is passed (which would shadow the child's own), a
     `display: contents` wrapper `<span>` carries the marker and the
     attributes instead, as `tedi:sheet-closer` always did.
+    That wrapper is the footer's child, so the footer's direct-child rules
+    (`--full-width`, `tedi-sheet-footer-end`) do not reach the button on that
+    path.
 --}}
 @php
     $html = (string) $slot;
