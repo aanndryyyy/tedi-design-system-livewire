@@ -479,7 +479,7 @@ or is shared by several components — currently `tediBreakpoint`,
 `tediModal`, `tediTableOfContents`, `tediTableOfContentsCollapsible`,
 `tediScrollVisibility`, `tediHashTrigger`, `tediSheet`, `tediProcessTimeline`,
 `tediRating`, `tediDateField`, `tediToastContainer`, `tediNumberField`,
-`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane` and `tediSidenav`. The header comment
+`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav` and `tediSkipLinks`. The header comment
 of `resources/js/tedi.js` lists them with one line each.
 
 **The JS layout.** `resources/js/tedi.js` is the entry point and holds nothing
@@ -513,6 +513,7 @@ under `resources/js/src/`, exporting a factory of the same name:
 | `src/dock-panel.js` | `dockPanel`, `dockPanelSheet` | The community dock panel: collapse state, events, and the mobile presentation — moves the content/footer/action slot nodes between the docked panel and a `tediSheet`-based sheet (`dockPanelSheet` composes `sheet()` by property descriptors and reroutes Escape / drag-dismiss to the panel). Resizable mode: measures the panel and workspace, drives `tediResizer` with upstream's limits, clamps on workspace resize. Restores the server layout on Livewire `morph` and re-applies on `morphed`; private state lives in a closure, not on the Alpine object |
 | `src/resizer.js` | `resizer` | The community resizer: mouse drag of the wrapper's inline width/height between limits; re-applies the size after a Livewire morph. `configure()` / `size()` let `tediDockPanel` drive it |
 | `src/split-pane.js` | `splitPane` | The community split pane: mouse/touch drag and keyboard on the `role="separator"`, live `flex-grow` / `aria-valuenow`, `tedi:ratio-change` / `tedi:close`; re-applies the ratio after a Livewire morph |
+| `src/skip-links.js` | `skipLinks` | The skip links' click handler: focuses the target by id (as written, then URI-decoded) instead of following the fragment, so a `<base href>` cannot reroute it; leaves modifier clicks and non-`_self` targets alone; closes an open mobile sidenav unless the target is inside it; a non-focusable target gets `tabindex="-1"` and `tedi-skip-links__target` until blur |
 | `src/sidenav.js` | `sidenav` | The sidenav's collapse and mobile-drawer state (item count, drawer offset, scroll lock), formerly inline, and the open drawer's focus trap: focus in, Tab wraps, everything but the nav, the toggle and the kept regions `inert` (upstream's `hideOutside()`), Escape closes, focus returns to the toggle. Property names are unchanged because `tedi:sidenav.item` reads them through Alpine's data stack |
 
 A new behaviour is a new file in `src/` plus two lines in `tedi.js` (an import

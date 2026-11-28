@@ -3737,6 +3737,48 @@
     };
   }
 
+  // resources/js/src/skip-links.js
+  var decodeId = (id) => {
+    try {
+      return decodeURIComponent(id);
+    } catch (e) {
+      return id;
+    }
+  };
+  var hasModifierKey = (event) => event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+  var opensInCurrentTab = (link) => (link.getAttribute("target") || "_self").toLowerCase() === "_self";
+  function skipLinks() {
+    return {
+      handleClick(event) {
+        if (event.defaultPrevented || hasModifierKey(event)) return;
+        const link = event.target.closest("a[href^='#']");
+        const href = link ? link.getAttribute("href") : null;
+        if (!link || !href || !opensInCurrentTab(link)) return;
+        const id = href.slice(1);
+        const target = document.getElementById(id) || document.getElementById(decodeId(id));
+        if (!target) return;
+        event.preventDefault();
+        if (document.querySelector('.tedi-sidenav-toggle[aria-expanded="true"]') && !target.closest(".tedi-sidenav")) {
+          window.dispatchEvent(new CustomEvent("tedi-sidenav:toggle", { detail: { open: false } }));
+        }
+        if (target.tabIndex < 0) {
+          const addedTabIndex = !target.hasAttribute("tabindex");
+          if (addedTabIndex) target.setAttribute("tabindex", "-1");
+          target.classList.add("tedi-skip-links__target");
+          target.addEventListener(
+            "blur",
+            () => {
+              target.classList.remove("tedi-skip-links__target");
+              if (addedTabIndex) target.removeAttribute("tabindex");
+            },
+            { once: true }
+          );
+        }
+        target.focus();
+      }
+    };
+  }
+
   // resources/js/src/search.js
   var FIELD_OVERLAY_GAP = 4;
   var FOCUSABLE_SELECTOR2 = [
@@ -4669,6 +4711,7 @@
     Alpine.data("tediResizer", resizer);
     Alpine.data("tediSplitPane", splitPane);
     Alpine.data("tediSidenav", sidenav);
+    Alpine.data("tediSkipLinks", skipLinks);
   }
   if (window.Alpine) {
     register(window.Alpine);
