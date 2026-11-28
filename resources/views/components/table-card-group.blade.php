@@ -17,6 +17,10 @@
     Because the lookup is `@aware`'s, an unrelated outer component written with
     the same name (`padding` on a `tedi:card` around the table card) is
     found when the table card does not set it; set it on the table card then.
+    And when the table card is written inside another Blade component's OWN
+    view, that component's same-named data wins even over the card's values
+    (Laravel checks the current view's data before the component stack). A
+    `padding` that card-content cannot take falls back to the card default.
 
     Breakpoint props (`xs` … `xxl`) are not ported (CONVENTIONS.md §7).
 --}}
@@ -52,6 +56,7 @@
     foreach (TableCardRows::CARD_DEFAULTS as $key => $default) {
         $inputs[$key] = $$key ?? $__env->getConsumableComponentData($key, $default) ?? $default;
     }
+    $inputs['padding'] = TableCardRows::padding($inputs['padding']);
 
     $hasActions = $actions !== null && $actions->isNotEmpty();
 @endphp

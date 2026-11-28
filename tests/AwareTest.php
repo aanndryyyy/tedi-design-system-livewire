@@ -1064,7 +1064,7 @@ class AwareTest extends TestCase
 
         $this->assertStringContainsString('style="grid-column: span 2;"', $html);
         $this->assertSame(3, substr_count($html, 'tedi-label--small'));
-        $this->assertStringContainsString('tedi-table-card-rows tedi-table-card-rows--columns', substr($html, strpos($html, '<tedi-table-card-group')));
+        $this->assertHasClass('tedi-table-card-rows--columns', substr($html, strpos($html, '<tedi-table-card-group')), 'tedi-table-card-rows');
         $this->assertSame(3, substr_count($html, '--card-content-padding-top: 2rem'));
     }
 
@@ -1095,5 +1095,19 @@ class AwareTest extends TestCase
             $this->assertSame($explicit, $omitted, $start);
             $this->assertSame($omitted, $standalone, $start);
         }
+    }
+
+    /** A `padding` card-content cannot take, found on an outer component, falls back to the card's 1. */
+    public function test_table_card_parts_ignore_a_non_card_padding_from_an_outer_component(): void
+    {
+        $html = Blade::render(
+            '<tedi:sheet-body padding="none"><tedi:table-card>'
+            .'<x-slot:groups><tedi:table-card-group><tedi:table-card-row label="B" value="2" /></tedi:table-card-group></x-slot:groups>'
+            .'<x-slot:summary><tedi:table-card-summary label="C">3</tedi:table-card-summary></x-slot:summary>'
+            .'</tedi:table-card></tedi:sheet-body>'
+        );
+
+        // The rows content, the group and the summary.
+        $this->assertSame(3, substr_count($html, '--card-content-padding-top: 1rem'));
     }
 }

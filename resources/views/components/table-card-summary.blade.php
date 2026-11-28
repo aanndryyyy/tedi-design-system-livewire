@@ -33,7 +33,7 @@
     $fromCard = fn (string $key) => $__env->getConsumableComponentData($key, TableCardRows::CARD_DEFAULTS[$key]) ?? TableCardRows::CARD_DEFAULTS[$key];
 
     $resolvedLabelSize = $labelSize ?? $fromCard('labelSize');
-    $resolvedPadding = $padding ?? $fromCard('padding');
+    $resolvedPadding = TableCardRows::padding($padding ?? $fromCard('padding'));
 
     // rowsInputs(): the card's layout, one column, a right-aligned value when horizontal.
     $inputs = [];

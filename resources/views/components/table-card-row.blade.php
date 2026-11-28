@@ -15,7 +15,9 @@
     so a group's own value wins over its card's. The fallbacks equal the card's
     `@props` defaults. Like every `@aware`, the lookup does not stop at the
     card: an unrelated outer component written with a `columns` or `label-size`
-    would also be found when neither the card nor the group sets one.
+    would also be found when neither the card nor the group sets one, and a
+    component whose own view contains the card wins even over the card's value
+    (see `tedi:table-card-group`).
 
     The label: the `label` prop renders as Angular's `tedi-label` (`tedi:form.label`),
     a `<label for>` when `label-for` is set, else a `<span>`; `label-id` is its

@@ -111,6 +111,17 @@ final class TableCardRows
     }
 
     /**
+     * A card-content padding, or the card's default when the value is not one.
+     * A group or summary looks its padding up like `@aware`, so it can find an
+     * unrelated outer component's `padding` (`tedi:sheet-body padding="none"`),
+     * which card-content cannot take.
+     */
+    public static function padding(mixed $padding): int|float|string|array
+    {
+        return is_numeric($padding) || is_array($padding) ? $padding : self::CARD_DEFAULTS['padding'];
+    }
+
+    /**
      * getTableCardPaddingSides(): card-content padding as four sides, omitted
      * sides zero.
      *
