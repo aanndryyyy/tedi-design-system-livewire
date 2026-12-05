@@ -73,6 +73,16 @@
     </div>
 
     <div class="gx-case">
+        <div class="gx-case__label">expandDirection: up (expand_less, flipped when open)</div>
+        <div class="gx-case__demo gx-case__demo--row">
+            <tedi:collapse-button expand-direction="up" open-text="Ava" close-text="Sulge" />
+            <tedi:collapse-button expand-direction="up" :open="true" open-text="Ava" close-text="Sulge" />
+            <tedi:collapse-button expand-direction="up" :hide-text="true" aria-label="Ava" />
+            <tedi:collapse-button expand-direction="up" :hide-text="true" arrow-type="secondary" aria-label="Ava" />
+        </div>
+    </div>
+
+    <div class="gx-case">
         <div class="gx-case__label">underline: false (tedi-collapse-button--no-underline)</div>
         <div class="gx-case__demo gx-case__demo--row">
             <tedi:collapse-button :underline="false" open-text="Ava" />

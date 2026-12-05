@@ -10,7 +10,7 @@
 --}}
 @storybook([
     'name' => 'Secondary Button',
-    'order' => 4,
+    'order' => 5,
     'status' => 'stable',
     'args' => ['pseudoStates' => true],
     'argTypes' => ['pseudoStates' => ['table' => ['disable' => true]]],

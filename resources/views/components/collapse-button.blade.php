@@ -37,6 +37,8 @@
     'hideText' => false,
     /** default|secondary — chevron style. Only takes effect with hideText. */
     'arrowType' => 'default',
+    /** down|up — direction the chevron points when collapsed; reverses when expanded. */
+    'expandDirection' => 'down',
     /** default|small — visual size. */
     'size' => 'default',
     /** Light text/icon for a dark background. Ignored when arrowType is "secondary". */
@@ -64,6 +66,7 @@
 
     $iconSize = $hideText ? 24 : 16;
     $iconVariant = $hideText ? 'filled' : 'outlined';
+    $iconName = $expandDirection === 'up' ? 'expand_less' : 'expand_more';
 @endphp
 
 <button
@@ -95,13 +98,13 @@
     @if (! $hideText)
         <span class="tedi-collapse-button__text" x-text="{{ $openExpr }} ? @js($closeLabel) : @js($openLabel)">{{ $label }}</span>
         <span class="tedi-collapse-button__icon-pad">
-            <tedi:icon class="tedi-collapse-button__icon" name="expand_more" color="inherit" :variant="$iconVariant" :size="$iconSize" />
+            <tedi:icon class="tedi-collapse-button__icon" :name="$iconName" color="inherit" :variant="$iconVariant" :size="$iconSize" />
         </span>
     @elseif ($arrowType === 'secondary')
         <span class="tedi-collapse-button__icon-wrapper">
-            <tedi:icon class="tedi-collapse-button__icon" name="expand_more" color="inherit" :variant="$iconVariant" :size="$iconSize" />
+            <tedi:icon class="tedi-collapse-button__icon" :name="$iconName" color="inherit" :variant="$iconVariant" :size="$iconSize" />
         </span>
     @else
-        <tedi:icon class="tedi-collapse-button__icon" name="expand_more" color="inherit" :variant="$iconVariant" :size="$iconSize" />
+        <tedi:icon class="tedi-collapse-button__icon" :name="$iconName" color="inherit" :variant="$iconVariant" :size="$iconSize" />
     @endif
 </button>

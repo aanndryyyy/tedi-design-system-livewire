@@ -14,6 +14,7 @@
         'closeText' => 'Close',
         'hideText' => false,
         'arrowType' => 'default',
+        'expandDirection' => 'down',
         'size' => 'default',
         'inverted' => false,
         'ariaLabel' => 'Toggle details',
@@ -54,6 +55,16 @@
                 'defaultValue' => ['summary' => 'default'],
             ],
         ],
+        'expandDirection' => [
+            'description' => 'Direction the chevron points when collapsed; reverses when expanded.',
+            'control' => ['type' => 'inline-radio'],
+            'options' => ['down', 'up'],
+            'table' => [
+                'category' => 'inputs',
+                'type' => ['summary' => 'CollapseButtonExpandDirection'],
+                'defaultValue' => ['summary' => 'down'],
+            ],
+        ],
         'size' => [
             'description' => 'Visual size.',
             'control' => ['type' => 'inline-radio'],
@@ -89,6 +100,7 @@
     :close-text="$closeText ?: null"
     :hide-text="(bool) $hideText"
     :arrow-type="$arrowType"
+    :expand-direction="$expandDirection"
     :size="$size"
     :inverted="(bool) $inverted"
     :aria-label="$ariaLabel ?: null"

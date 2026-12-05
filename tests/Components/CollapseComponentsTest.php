@@ -111,6 +111,32 @@ class CollapseComponentsTest extends TestCase
         $this->assertMissingClass('tedi-collapse-button--no-underline', $html, 'tedi-collapse-button');
     }
 
+    /**
+     * expandDirection (Angular 10.1.0): the chevron points down by default and
+     * up for content that opens upwards, in every rendering branch. The open
+     * modifier still flips it via CSS, so the icon name stays the same.
+     */
+    public function test_collapse_button_expand_direction(): void
+    {
+        $html = Blade::render('<tedi:collapse-button />');
+        $this->assertStringContainsString('expand_more', $html);
+        $this->assertStringNotContainsString('expand_less', $html);
+
+        foreach ([
+            'with text' => '',
+            'icon only' => ':hide-text="true" aria-label="x"',
+            'secondary icon only' => ':hide-text="true" arrow-type="secondary" aria-label="x"',
+        ] as $case => $attrs) {
+            $html = Blade::render('<tedi:collapse-button expand-direction="up" '.$attrs.' />');
+            $this->assertStringContainsString('expand_less', $html, $case);
+            $this->assertStringNotContainsString('expand_more', $html, $case);
+        }
+
+        $html = Blade::render('<tedi:collapse-button expand-direction="up" :open="true" />');
+        $this->assertHasClass('tedi-collapse-button--open', $html, 'tedi-collapse-button');
+        $this->assertStringContainsString('expand_less', $html);
+    }
+
     public function test_collapse_button_element_classes(): void
     {
         $html = Blade::render('<tedi:collapse-button open-text="Ava" />');
