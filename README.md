@@ -989,8 +989,8 @@ here (`git -C .reference/angular diff <sha> origin/rc -- src/tedi src/community`
 
 | Repo | Version | Commit |
 |---|---|---|
-| `TEDI-Design-System/angular` (`rc`) | 10.0.0 | `c3691a5c` |
-| `TEDI-Design-System/react` (`rc`) | 21.0.0 | `38f4edda` |
+| `TEDI-Design-System/angular` (`rc`) | 10.1.0-rc.1 | `f8cb2749` |
+| `TEDI-Design-System/react` (`rc`) | 21.0.1-rc.1 | `3e358a84` |
 | `TEDI-Design-System/core` (`rc`) | 6.14.0 | `cc1c9324` |
 
 `.reference/` holds plain clones of the three repos and is git-ignored. The
