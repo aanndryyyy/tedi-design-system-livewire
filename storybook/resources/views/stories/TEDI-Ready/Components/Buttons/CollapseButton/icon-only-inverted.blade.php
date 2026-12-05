@@ -10,7 +10,7 @@
 --}}
 @storybook([
     'name' => 'Icon Only Inverted',
-    'order' => 6,
+    'order' => 7,
     'status' => 'stable',
     'args' => ['pseudoStates' => true],
     'argTypes' => ['pseudoStates' => ['table' => ['disable' => true]]],

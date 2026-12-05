@@ -10,7 +10,7 @@
 --}}
 @storybook([
     'name' => 'With Text Inverted',
-    'order' => 5,
+    'order' => 6,
     'status' => 'stable',
     'args' => ['pseudoStates' => true],
     'argTypes' => ['pseudoStates' => ['table' => ['disable' => true]]],
