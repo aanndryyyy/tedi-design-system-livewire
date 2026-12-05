@@ -10,7 +10,8 @@ on 6.14.0. No breaking changes.
 Dependencies
 
 - Storybook app: `livewire/livewire` 4.4.10 → 4.4.11 (security fixes, Alpine
-  3.17.6), `laravel/framework` 12.74.0 → 12.75.0 and transitive patches.
+  3.17.6), `laravel/framework` 12.74.0 → 12.75.0 and transitive updates (Symfony
+  8.1 → 8.2 components among them).
   Laravel stays on 12: Blast caps it.
 - `phpunit/phpunit` stays on 13.4.x: `orchestra/testbench-core` conflicts with
   13.5.0 and later.
