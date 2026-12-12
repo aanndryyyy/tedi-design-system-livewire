@@ -490,7 +490,7 @@ or is shared by several components — currently `tediBreakpoint`,
 `tediModal`, `tediTableOfContents`, `tediTableOfContentsCollapsible`,
 `tediScrollVisibility`, `tediHashTrigger`, `tediSheet`, `tediProcessTimeline`,
 `tediRating`, `tediDateField`, `tediToastContainer`, `tediNumberField`,
-`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav`, `tediSkipLinks` and `tediInlineEdit`. The header comment
+`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav`, `tediSkipLinks`, `tediInlineEdit` and `tediScrollSpy`. The header comment
 of `resources/js/tedi.js` lists them with one line each.
 
 **The JS layout.** `resources/js/tedi.js` is the entry point and holds nothing
@@ -513,6 +513,7 @@ under `resources/js/src/`, exporting a factory of the same name:
 | `src/modal.js` | `modal` | |
 | `src/carousel.js` | `carousel` | Bounded or looping navigation, fractional `slidesPerView`, pointer drag with `swipeThreshold`, and the keyboard handler. The pointer is captured only once a drag passes `minSwipeDistance` (capturing on pointerdown retargets plain clicks on slide links to the viewport in Chromium); the click after a swipe is swallowed in the capture phase, and native `dragstart` is prevented |
 | `src/table-of-contents.js` | `tableOfContents`, `tableOfContentsCollapsible` | Controlled `activeId`, active-trail `isOpen`, `scrollActiveIntoView`; the collapsible's sheet and hide-on-scroll |
+| `src/scroll-spy.js` | `scrollSpy` | Upstream's opt-in `scrollSpy()` / `useScrollSpy` helper, not part of the TOC: a consumer scope that owns `activeId` (first visible id under a `-offset 0 -55% 0` IntersectionObserver, last id at the scroll bottom) and `scrollToSection(id)`, which holds the id until scrolling has been idle for 100ms. The TOC binds to it with `x-model.parent="activeId"` (plain `x-model` would hit the TOC's own `activeId`). `scrollContainer` is a CSS selector, re-resolved on every reconnect; reconnects after each Livewire `morphed` and when `ids` is reassigned. Private state in a closure |
 | `src/scroll-visibility.js` | `scrollVisibility` | Scroll-threshold visibility for `scroll-visibility`; owns a `scroll` listener, so it is a module rather than inline |
 | `src/hash-trigger.js` | `hashTrigger` | `hashchange` + `scrollIntoView` for `hash-trigger` |
 | `src/sheet.js` | `sheet` | The bottom sheet (Angular `overlay/sheet`): open/close, focus, drag and snap points |

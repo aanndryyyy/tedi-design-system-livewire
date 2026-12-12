@@ -44,6 +44,7 @@
  *   src/file-dropzone.js      tediFileDropzone — the TEDI-Ready dropzone's selection pipeline (duplicates, accept / maxSize / validator, rejected files), drag and drop, label naming, announcements and focus after removal
  *   src/file-selection.js     the pure helpers file-upload and file-dropzone share (accept matching, rejection summary, input files)
  *   src/inline-edit.js        tediInlineEdit — enter, commit and cancel an inline edit: keys, focus-out, revert, focus return
+ *   src/scroll-spy.js         tediScrollSpy — which section is being read (a TOC's activeId) and scrollToSection(id)
  */
 import { breakpoint } from './src/breakpoint.js';
 import { carousel } from './src/carousel.js';
@@ -62,6 +63,7 @@ import { processTimeline } from './src/process-timeline.js';
 import { progressBar } from './src/progress-bar.js';
 import { rating } from './src/rating.js';
 import { resizer } from './src/resizer.js';
+import { scrollSpy } from './src/scroll-spy.js';
 import { scrollVisibility } from './src/scroll-visibility.js';
 import { sheet } from './src/sheet.js';
 import { sidenav } from './src/sidenav.js';
@@ -103,6 +105,7 @@ function register(Alpine) {
     Alpine.data('tediSkipLinks', skipLinks);
     Alpine.data('tediFileDropzone', fileDropzone);
     Alpine.data('tediInlineEdit', inlineEdit);
+    Alpine.data('tediScrollSpy', scrollSpy);
 }
 
 if (window.Alpine) {
