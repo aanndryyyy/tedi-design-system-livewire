@@ -222,7 +222,7 @@ class NavigationComponentsTest extends TestCase
     public function test_pagination_background_classes(): void
     {
         foreach (['white', 'transparent'] as $background) {
-            $html = Blade::render('<tedi:pagination :page-count="3" background="'.$background.'" />');
+            $html = Blade::render('<tedi:pagination :page-count="3" background-color="'.$background.'" />');
             $this->assertHasClass('tedi-pagination--bg-'.$background, $html, 'tedi-pagination');
         }
     }

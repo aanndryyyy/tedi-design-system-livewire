@@ -12,6 +12,8 @@
 ])
 @props([
     /** primary|secondary|tertiary|accent|brand-primary|brand-secondary|brand-tertiary|brand-quaternary|danger-primary|danger-secondary|success-primary|success-secondary|info-primary|info-secondary|warning-primary|warning-secondary|neutral-primary|neutral-secondary */
+    'backgroundColor' => null,
+    /** Deprecated (Angular 10.1.0-rc.3): use `backgroundColor`. */
     'background' => null,
     /** rem number, or ['vertical'=>,'horizontal'=>] / ['top'=>,'right'=>,'bottom'=>,'left'=>] */
     'padding' => null,
@@ -24,7 +26,7 @@
 
 @php
     $blockClass = 'tedi-card-header';
-    $resolvedBackground = $background ?? 'brand-primary';
+    $resolvedBackground = $backgroundColor ?? $background ?? 'brand-primary';
     $resolvedPadding = $padding ?? 1;
 
     if (is_numeric($resolvedPadding)) {

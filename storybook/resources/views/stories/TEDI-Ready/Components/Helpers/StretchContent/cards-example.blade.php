@@ -16,7 +16,7 @@
     <tedi:col>
         <tedi:stretch-content>
             <tedi:card>
-                <tedi:card-header background="brand-primary">
+                <tedi:card-header background-color="brand-primary">
                     <tedi:text as="h2" modifiers="h2">Card with longer content</tedi:text>
                 </tedi:card-header>
                 <tedi:card-content>
@@ -37,7 +37,7 @@
 
     <tedi:col>
         <tedi:card>
-            <tedi:card-header background="brand-primary">
+            <tedi:card-header background-color="brand-primary">
                 <tedi:text as="h2" modifiers="h2">Card that is not stretched</tedi:text>
             </tedi:card-header>
             <tedi:card-content>
@@ -56,7 +56,7 @@
     <tedi:col>
         <tedi:stretch-content>
             <tedi:card>
-                <tedi:card-header background="brand-primary">
+                <tedi:card-header background-color="brand-primary">
                     <tedi:text as="h2" modifiers="h2">Card where content is also stretched</tedi:text>
                 </tedi:card-header>
                 <tedi:card-content>

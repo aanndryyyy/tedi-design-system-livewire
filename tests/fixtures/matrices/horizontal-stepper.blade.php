@@ -45,9 +45,9 @@
     </div>
 
     <div class="gx-case">
-        <div class="gx-case__label">background: default / transparent</div>
+        <div class="gx-case__label">backgroundColor: default / transparent</div>
         <div class="gx-case__demo">
-            <tedi:horizontal-stepper aria-label="Läbipaistev taust" background="transparent">
+            <tedi:horizontal-stepper aria-label="Läbipaistev taust" background-color="transparent">
                 <tedi:horizontal-stepper-item label="Kutse" :step-number="1" :completed="true" />
                 <tedi:horizontal-stepper-item label="Tahteavaldus" :step-number="2" :selected="true" />
                 <tedi:horizontal-stepper-item label="Vastus" :step-number="3" />

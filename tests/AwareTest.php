@@ -113,7 +113,7 @@ class AwareTest extends TestCase
         $this->assertStringContainsString('hidden', $html);
     }
 
-    // -- card-content/card-header/card-icon @aware(['background', 'padding']) --
+    // -- card-content/card-header/card-icon @aware(['backgroundColor', 'background', 'padding']) --
 
     public function test_card_content_reads_explicit_card_background_and_padding(): void
     {

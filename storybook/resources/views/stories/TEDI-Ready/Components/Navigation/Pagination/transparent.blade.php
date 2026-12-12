@@ -8,7 +8,7 @@
         'totalItems' => 97,
         'pageSize' => 10,
         'pageSizeOptions' => [10, 25, 50, 100],
-        'background' => 'transparent',
+        'backgroundColor' => 'transparent',
     ],
     'argTypes' => [
         'pageCount' => [
@@ -36,7 +36,7 @@
             'description' => 'Options shown in the page-size dropdown. Empty array hides the dropdown.',
             'table' => ['category' => 'inputs', 'type' => ['summary' => '(number|PaginationPageSizeOption)[]'], 'defaultValue' => ['summary' => '[]']],
         ],
-        'background' => [
+        'backgroundColor' => [
             'control' => 'radio',
             'options' => ['white', 'transparent'],
             'description' => 'Background variant. `transparent` removes the surface fill and top border.',
@@ -52,7 +52,7 @@
         :total-items="$totalItems"
         :page-size="$pageSize"
         :page-size-options="$pageSizeOptions"
-        :background="$background"
+        :background-color="$backgroundColor"
         :page-url="fn ($p) => '?page='.$p"
     />
 </div>

@@ -38,7 +38,7 @@
         </tedi:col>
         <tedi:col>
             <tedi:card>
-                <tedi:card-header background="brand-primary">
+                <tedi:card-header background-color="brand-primary">
                     <tedi:text as="h3" color="white">Lühike pealkiri</tedi:text>
                 </tedi:card-header>
                 <tedi:card-content>

@@ -25,8 +25,10 @@
     Breakpoint props (`xs` … `xxl`) are not ported (CONVENTIONS.md §7).
 --}}
 @props([
-    /** Background: `tertiary` sets it apart from the card's own rows, `primary` keeps the card surface. Any card-content background. */
-    'background' => 'tertiary',
+    /** Background color, default `tertiary`: `tertiary` sets it apart from the card's own rows, `primary` keeps the card surface. Any card-content background. */
+    'backgroundColor' => null,
+    /** Deprecated (Angular 10.1.0-rc.3): use `backgroundColor`. */
+    'background' => null,
     /** horizontal|vertical. Default: the card's. */
     'layout' => null,
     /** Number of columns. Default: the card's. */
@@ -58,18 +60,21 @@
     }
     $inputs['padding'] = TableCardRows::padding($inputs['padding']);
 
+    // resolvedBackgroundColor()
+    $resolvedBackgroundColor = $backgroundColor ?? $background ?? 'tertiary';
+
     $hasActions = $actions !== null && $actions->isNotEmpty();
 @endphp
 
 <tedi-table-card-group {{ $attributes->class(['tedi-table-card-group']) }}>
-    <tedi:card-content class="tedi-table-card-group__rows-content" :background="$background" :padding="$inputs['padding']">
+    <tedi:card-content class="tedi-table-card-group__rows-content" :background-color="$resolvedBackgroundColor" :padding="$inputs['padding']">
         <dl class="{{ TableCardRows::classes($inputs) }}" style="{{ TableCardRows::styles($inputs) }}">
             {{ $slot }}
         </dl>
     </tedi:card-content>
 
     @if ($hasActions)
-        <tedi:table-card-actions :padding="$inputs['padding']" :in-group="true" :background="$background">
+        <tedi:table-card-actions :padding="$inputs['padding']" :in-group="true" :background-color="$resolvedBackgroundColor">
             {{ $actions }}
         </tedi:table-card-actions>
     @endif

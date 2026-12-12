@@ -123,12 +123,12 @@
     </div>
 
     <div class="gx-case">
-        <div class="gx-case__label">background: transparent, divider: none, arrow labels shown</div>
+        <div class="gx-case__label">backgroundColor: transparent, divider: none, arrow labels shown</div>
         <div class="gx-case__demo">
             <tedi:pagination
                 :page-count="6"
                 :page="3"
-                background="transparent"
+                background-color="transparent"
                 divider-position="none"
                 :show-arrow-labels="true"
                 :page-url="fn (int $p) => '?page='.$p"

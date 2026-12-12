@@ -7,7 +7,7 @@
 ])
 
 <tedi:card>
-    <tedi:card-header background="brand-primary">
+    <tedi:card-header background-color="brand-primary">
         <tedi:text as="h3" color="white">Pealkiri</tedi:text>
     </tedi:card-header>
     <tedi:card-content>

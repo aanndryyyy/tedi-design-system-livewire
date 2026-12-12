@@ -11,7 +11,7 @@
         <tedi:table-card label-size="small">
             <x-slot:groups>
                 @foreach ([0, 1, 2, 3] as $benefit)
-                    <tedi:table-card-group background="primary">
+                    <tedi:table-card-group background-color="primary">
                         <tedi:table-card-row label="Hüvitise arvutamine" value="Tervisekassa ei hüvita" />
                         <tedi:table-card-row label="Kogus" value="2 päeva" />
                         <tedi:table-card-row label="Ühe päeva hüvitis (€)" value="-" />

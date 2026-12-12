@@ -7,7 +7,7 @@
 ])
 
 <tedi:card :padding="0.75">
-    <tedi:card-header background="primary">
+    <tedi:card-header background-color="primary">
         <tedi:text as="h3">Kaardi pealkiri</tedi:text>
     </tedi:card-header>
     <tedi:alert variant="noSideBorders">

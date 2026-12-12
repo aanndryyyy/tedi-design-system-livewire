@@ -15,6 +15,9 @@
     'type' => 'default',
     /** default|small */
     'size' => 'default',
+    /** Overrides the `type`-derived background. Any card-content background. */
+    'backgroundColor' => null,
+    /** Deprecated (Angular 10.1.0-rc.3): use `backgroundColor`. */
     'background' => null,
     'padding' => null,
     'backgroundImage' => null,
@@ -26,7 +29,7 @@
 
 @php
     $blockClass = 'tedi-card-icon';
-    $resolvedBackground = $background ?? ($type === 'brand' ? 'brand-primary' : 'secondary');
+    $resolvedBackground = $backgroundColor ?? $background ?? ($type === 'brand' ? 'brand-primary' : 'secondary');
     $defaultPadding = $size === 'small' ? 0.75 : 1;
     $resolvedPadding = $padding ?? $defaultPadding;
 

@@ -10,7 +10,7 @@
     'design' => 'https://www.figma.com/design/jWiRIXhHRxwVdMSimKX2FF/TEDI-READY-2.45.68?node-id=11201-120695&m=dev',
     'args' => [
         'ariaLabel' => 'Vormi edenemine',
-        'background' => 'default',
+        'backgroundColor' => 'default',
         'compact' => 'sm',
     ],
     'argTypes' => [
@@ -20,7 +20,7 @@
             'description' => 'Accessible label for the navigation landmark.',
             'table' => ['category' => 'inputs', 'type' => ['summary' => 'string']],
         ],
-        'background' => [
+        'backgroundColor' => [
             'control' => 'select',
             'options' => ['default', 'transparent'],
             'description' => 'Background style of the stepper container.',
@@ -43,7 +43,7 @@
     ],
 ])
 
-<tedi:horizontal-stepper :aria-label="$ariaLabel" :background="$background" :compact="$compact">
+<tedi:horizontal-stepper :aria-label="$ariaLabel" :background-color="$backgroundColor" :compact="$compact">
     <tedi:horizontal-stepper-item label="Kutse" :step-number="1" :selected="true" />
     <tedi:horizontal-stepper-item label="Tahteavaldus" :step-number="2" />
     <tedi:horizontal-stepper-item label="Geenianalüüs" :step-number="3" />

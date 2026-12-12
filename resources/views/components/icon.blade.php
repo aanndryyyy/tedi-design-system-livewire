@@ -22,6 +22,8 @@
     /** primary|secondary|tertiary|brand|brand-dark|success|warning|warning-dark|danger|white|inherit */
     'color' => 'primary',
     /** primary|secondary|brand-primary|brand-secondary — adds a circular background. */
+    'backgroundColor' => null,
+    /** Deprecated (Angular 10.1.0-rc.3, React 21.1.0-rc.3): use `backgroundColor`. */
     'background' => null,
     /** filled|outlined */
     'variant' => 'outlined',
@@ -32,6 +34,9 @@
 ])
 
 @php
+    // resolvedBackgroundColor()
+    $resolvedBackgroundColor = $backgroundColor ?? $background;
+
     // ICON_SIZE_TOKENS from icon.component.ts
     $sizeTokens = [
         8 => 'icon-00', 12 => 'icon-01', 16 => 'icon-02', 18 => 'icon-03',
@@ -42,7 +47,7 @@
     $numericSize = is_numeric($size) ? (int) $size : null;
 
     // iconSizeVar()
-    if ($background) {
+    if ($resolvedBackgroundColor) {
         $bgSize = in_array($numericSize, $iconWithBackground, true) ? $numericSize : 24;
         $sizeVar = 'var(--'.$sizeTokens[$bgSize].')';
         $bgPadding = $bgSize === 16
@@ -86,9 +91,9 @@
         'material-symbols--'.$type,
         'tedi-icon',
         'tedi-icon--color-'.$color,
-        'tedi-icon--bg' => (bool) $background,
-        'tedi-icon--bg-'.$background => (bool) $background,
-        'tedi-icon--size-inherit' => ! $background && $size === 'inherit',
+        'tedi-icon--bg' => (bool) $resolvedBackgroundColor,
+        'tedi-icon--bg-'.$resolvedBackgroundColor => (bool) $resolvedBackgroundColor,
+        'tedi-icon--size-inherit' => ! $resolvedBackgroundColor && $size === 'inherit',
         'tedi-icon--filled' => $variant === 'filled',
     ]) }}
 >{{ $name }}</tedi-icon>

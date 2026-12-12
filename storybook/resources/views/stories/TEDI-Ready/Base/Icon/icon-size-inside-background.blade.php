@@ -3,11 +3,11 @@
     'order' => 3,
     'status' => 'stable',
     'args' => [
-        'background' => 'brand-secondary',
+        'backgroundColor' => 'brand-secondary',
         'color' => 'brand',
     ],
     'argTypes' => [
-        'background' => [
+        'backgroundColor' => [
             'control' => 'select',
             'options' => ['primary', 'secondary', 'brand-primary', 'brand-secondary'],
             'description' => 'Background color for the icon (adds a circular background).',
@@ -36,9 +36,9 @@
                 @endif
             </div>
             <div style="display: flex;">
-                <tedi:icon :name="$size === 16 ? 'info' : 'vaccines'" :size="$size" :color="$color" :background="$background" />
+                <tedi:icon :name="$size === 16 ? 'info' : 'vaccines'" :size="$size" :color="$color" :background-color="$backgroundColor" />
                 &nbsp;
-                <tedi:icon :name="$size === 16 ? 'info' : 'vaccines'" :size="$size" :color="$color" :background="$background" variant="filled" />
+                <tedi:icon :name="$size === 16 ? 'info' : 'vaccines'" :size="$size" :color="$color" :background-color="$backgroundColor" variant="filled" />
             </div>
         </div>
     @endforeach

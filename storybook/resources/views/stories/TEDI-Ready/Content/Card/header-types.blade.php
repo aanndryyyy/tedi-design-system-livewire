@@ -14,18 +14,18 @@
 --}}
 <div style="display: flex; flex-direction: column; gap: 1rem;">
     <tedi:card>
-        <tedi:card-header background="primary">
+        <tedi:card-header background-color="primary">
             <tedi:text as="h3">Pealkiri</tedi:text>
         </tedi:card-header>
     </tedi:card>
     <tedi:card>
-        <tedi:card-header background="primary">
+        <tedi:card-header background-color="primary">
             <tedi:text as="h3">Pealkiri</tedi:text>
             <tedi:text as="p" color="secondary">Kirjeldus</tedi:text>
         </tedi:card-header>
     </tedi:card>
     <tedi:card>
-        <tedi:card-header background="primary">
+        <tedi:card-header background-color="primary">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;">
                 <tedi:text as="h3">Pealkiri</tedi:text>
                 <tedi:button>Lisa uus</tedi:button>
@@ -34,7 +34,7 @@
         </tedi:card-header>
     </tedi:card>
     <tedi:card>
-        <tedi:card-header background="primary">
+        <tedi:card-header background-color="primary">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;">
                 <tedi:text as="h3">Pealkiri</tedi:text>
                 <div style="display: flex; gap: 0.5rem;">
@@ -52,7 +52,7 @@
         </tedi:card-header>
     </tedi:card>
     <tedi:card>
-        <tedi:card-header background="primary">
+        <tedi:card-header background-color="primary">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;">
                 <tedi:text as="h3">Pealkiri</tedi:text>
                 <tedi:link href="#">
@@ -64,7 +64,7 @@
         </tedi:card-header>
     </tedi:card>
     <tedi:card>
-        <tedi:card-header background="primary">
+        <tedi:card-header background-color="primary">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;">
                 <tedi:text as="h3">Pealkiri</tedi:text>
                 <tedi:status-badge color="brand" text="Kinnitatud" />
@@ -73,7 +73,7 @@
         </tedi:card-header>
     </tedi:card>
     <tedi:card>
-        <tedi:card-header background="secondary">
+        <tedi:card-header background-color="secondary">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;">
                 <tedi:text as="h3">Pealkiri</tedi:text>
                 <tedi:button>Lisa uus</tedi:button>
@@ -82,7 +82,7 @@
         </tedi:card-header>
     </tedi:card>
     <tedi:card>
-        <tedi:card-header background="tertiary">
+        <tedi:card-header background-color="tertiary">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;">
                 <tedi:text as="h3">Pealkiri</tedi:text>
                 <tedi:button>Lisa uus</tedi:button>
@@ -91,7 +91,7 @@
         </tedi:card-header>
     </tedi:card>
     <tedi:card>
-        <tedi:card-header background="brand-primary">
+        <tedi:card-header background-color="brand-primary">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;">
                 <tedi:text as="h3" color="white">Pealkiri</tedi:text>
                 <tedi:button variant="primary-inverted">Lisa uus</tedi:button>
@@ -100,7 +100,7 @@
         </tedi:card-header>
     </tedi:card>
     <tedi:card>
-        <tedi:card-header background="brand-secondary">
+        <tedi:card-header background-color="brand-secondary">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;">
                 <tedi:text as="h3" color="white">Pealkiri</tedi:text>
                 <tedi:button variant="primary-inverted">Lisa uus</tedi:button>

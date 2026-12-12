@@ -94,10 +94,10 @@
         <code>tedi-card-icon</code>, <code>tedi-card-row</code>).</p>
 
     <div class="gx-case">
-        <div class="gx-case__label">background (child inherits from card)</div>
+        <div class="gx-case__label">backgroundColor (child inherits from card)</div>
         <div class="gx-case__demo gx-case__demo--row" style="gap:1rem;align-items:flex-start">
             @foreach (['primary', 'secondary', 'brand-primary', 'success-secondary', 'danger-secondary'] as $bg)
-                <tedi:card :background="$bg" style="width:10rem">
+                <tedi:card :background-color="$bg" style="width:10rem">
                     <tedi:card-content>{{ $bg }}</tedi:card-content>
                 </tedi:card>
             @endforeach
@@ -138,7 +138,7 @@
                 </tedi:card-row>
                 <tedi:card-row direction="column">
                     <tedi:card-content>Column (top)</tedi:card-content>
-                    <tedi:card-content background="secondary">Column (bottom)</tedi:card-content>
+                    <tedi:card-content background-color="secondary">Column (bottom)</tedi:card-content>
                 </tedi:card-row>
             </tedi:card>
         </div>

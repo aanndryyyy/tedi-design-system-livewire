@@ -49,7 +49,7 @@
             <tedi:accordion-item-header title-layout="fill">
                 <x-slot:title>Pealkiri</x-slot:title>
                 <x-slot:before-title>
-                    <tedi:icon name="account_circle" color="brand" background="brand-secondary" :size="16" />
+                    <tedi:icon name="account_circle" color="brand" background-color="brand-secondary" :size="16" />
                 </x-slot:before-title>
                 <x-slot:after-title>
                     <tedi:status-badge color="neutral" text="Uus" />

@@ -60,7 +60,7 @@
             <tedi:table-card-row label="Maksumus" value="45.50 €/h" />
             <x-slot:groups>
                 <tedi:table-card-group
-                    background="primary"
+                    background-color="primary"
                     layout="horizontal"
                     label-align="left"
                     value-align="left"

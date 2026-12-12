@@ -47,7 +47,7 @@
 @endphp
 
 <tedi-table-card-summary {{ $attributes->class(['tedi-table-card-summary']) }}>
-    <tedi:card-content class="tedi-table-card-summary__content" background="tertiary" :padding="$resolvedPadding">
+    <tedi:card-content class="tedi-table-card-summary__content" background-color="tertiary" :padding="$resolvedPadding">
         <dl class="{{ TableCardRows::classes($inputs) }}" style="{{ TableCardRows::styles($inputs) }}">
             <div class="tedi-table-card-row tedi-table-card-row--bold">
                 <dt class="tedi-table-card-row__label">

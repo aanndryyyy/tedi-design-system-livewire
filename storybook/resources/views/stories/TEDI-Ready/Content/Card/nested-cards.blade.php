@@ -16,7 +16,7 @@
 @endphp
 
 <tedi:card>
-    <tedi:card-header background="brand-primary">
+    <tedi:card-header background-color="brand-primary">
         <tedi:text as="h3" color="white">Pealkiri</tedi:text>
     </tedi:card-header>
     <tedi:card-content>
@@ -26,7 +26,7 @@
             <tedi:text as="h5">Ravimid</tedi:text>
             @for ($i = 0; $i < 3; $i++)
                 <tedi:card :borderless="true">
-                    <tedi:card-content background="brand-tertiary">
+                    <tedi:card-content background-color="brand-tertiary">
                         <tedi:row cols="3" gap="4">
                             <tedi:col>
                                 <tedi:text-group type="vertical">
@@ -60,7 +60,7 @@
             <tedi:text as="h5">Ravimid</tedi:text>
             @for ($i = 0; $i < 2; $i++)
                 <tedi:card :borderless="true">
-                    <tedi:card-content background="brand-tertiary">
+                    <tedi:card-content background-color="brand-tertiary">
                         <tedi:row cols="3" gap="4">
                             <tedi:col>
                                 <tedi:text-group type="vertical">

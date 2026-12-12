@@ -14,7 +14,7 @@
 
 <div style="display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start">
     @foreach ($cards as $card)
-        <tedi:card :background="$card['background']" style="width: 300px">
+        <tedi:card :background-color="$card['background']" style="width: 300px">
             <tedi:card-content>
                 <tedi:vertical-spacing :size="0.5">
                     <tedi:heading-with-icon icon="assignment_ind" :heading-color="$card['color']" :icon-color="$card['color']">
