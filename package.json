@@ -13,6 +13,6 @@
     "@tedi-design-system/core": "^6.14.0",
     "esbuild": "^0.28.2",
     "replace-in-file": "^9.0.0",
-    "sass": "^1.108.2"
+    "sass": "^1.109.0"
   }
 }
