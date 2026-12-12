@@ -12,6 +12,11 @@
     let the card's `backgroundColor` beat this block's own deprecated
     `background`, so the own values are read off the attribute bag before
     `@aware` and `@props` run.
+
+    Known divergence: `@aware` walks the card stack once per name, so with
+    nested cards that mix the two names (`background-color` on the outer
+    card, `background` on the inner one) the outer card's value wins, where
+    Angular takes the nearest card's. Use one name throughout.
 --}}
 @php
     $ownBackgroundColor = $attributes->get('backgroundColor', $attributes->get('background-color'));

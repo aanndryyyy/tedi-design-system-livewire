@@ -3677,12 +3677,17 @@
       pickActiveNow: void 0,
       disconnect: void 0,
       offMorph: void 0,
-      reconnectQueued: false
+      reconnectQueued: false,
+      // The spy's own scope. `scrollToSection` is called from inside the TOC,
+      // where `this` is the TOC's merged scope (which has its own `activeId`),
+      // so state is always read and written here, never through `this`.
+      self: void 0
     };
     return {
       activeId: initialIds[0],
       ids: initialIds,
       init() {
+        s.self = this;
         this.$watch("ids", () => {
           this._sync();
           this._connect();
@@ -3714,18 +3719,20 @@
         const behavior = reduced ? "instant" : "smooth";
         const sectionTop = section.getBoundingClientRect().top;
         const top = container ? container.scrollTop + sectionTop - container.getBoundingClientRect().top - offset : window.scrollY + sectionTop - offset;
+        const self = s.self || this;
         s.picked = id;
-        this._sync();
+        self._sync();
         s.heldContainer = container;
         s.heldTop = top;
-        this._holdUntilScrollSettles();
+        self._holdUntilScrollSettles();
         (container || window).scrollTo({ top, behavior });
       },
       /** Upstream's computed `activeId`: the picked id while it is in `ids`, else the first. */
       _sync() {
-        const ids = this.ids || [];
+        const self = s.self || this;
+        const ids = self.ids || [];
         const next = s.picked !== void 0 && ids.includes(s.picked) ? s.picked : ids[0];
-        if (this.activeId !== next) this.activeId = next;
+        if (self.activeId !== next) self.activeId = next;
       },
       _pick(id) {
         s.picked = id;
