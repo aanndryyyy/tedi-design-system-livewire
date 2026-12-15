@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Tabs: the overflow "More" dropdown
+
+- `tabs.list` now collapses overflowing tabs into upstream's "More" dropdown
+  (`overflow-mode="dropdown"`, the default): while the triggers do not fit,
+  only the selected tab stays in the row and a `<tedi:dropdown>` menu lists
+  the others, disabled ones included. `dropdown-label` labels its trigger
+  (default: the `more` translation); it was inert before. Measurement, the
+  menu and selection are the new bundled `tediTabsList` behaviour.
+- `overflow-mode="scroll"` gains its `--fade-start` / `--fade-end` indicators
+  and scrolls the active tab into view.
+- New stories: Tabs › Overflow Behavior and With Sub Tabs.
+
 ### Angular 10.1.0-rc.4 / React 22.0.0-rc.1 sync
 
 Syncs Angular 10.1.0-rc.1 → 10.1.0-rc.4 and React 21.0.1-rc.1 → 22.0.0-rc.1;
