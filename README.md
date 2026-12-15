@@ -187,7 +187,7 @@ summary:
 | `search` | Autocomplete mode runs on `tediSearch`. Search never filters: pass the already-filtered `suggestions` on each render (e.g. `wire:model.live`). `searchEvent`/`suggestionSelect` are the DOM events `tedi-search:search` and `tedi-search:select` (detail `{index,label,id,item}`) on the input. Prefer `item` to `index`: the list is re-queried when the field is filled. The custom-row `ng-template` becomes the `rows` slot of `tedi:search-suggestion` rows with `:custom="true"`, and `tediSearchFooter` becomes the `footer` slot. `panelOpen` is the initial state only. `resultsCountText` is a Closure or a `:count` string. `tedi-search__announcement` is dropped (no rule). The panel stays in the document with `z-index: var(--z-index-dropdown)` |
 | `ellipsis` | CSS clamp only; no overflow measurement, so no reveal-on-hover tooltip |
 | `inline-edit` | The editor is the `control` slot, server-rendered and `x-show`n rather than created on entry, so `wire:model` on the control works. `editStart` / `editCommit` / `editCancel` are the DOM events `tedi-inline-edit:edit-start`, `:edit-commit`, `:edit-cancel` on the root. `editing` is the initial state only. Escape restores the editor's values on entry (`revert-on-cancel`, React's behaviour; upstream Angular leaves it to an `editCancel` handler). `sync-display` writes the committed value into the read view client-side. Inert without the bundled `tediInlineEdit` behaviour |
-| `accordion`, `tabs`, `carousel`, `header.toggle`, `footer.section`, `collapse`, `dropdown`, `popover`, `tooltip`, `modal`, `sidenav`, `button-group`, `table`, `table-of-contents-collapsible`, `truncate`, `search` (autocomplete mode), `form-field`, `number-field`, `toast-container`, `dock-panel`, `skip-links` | Inert without the bundled Alpine behaviour; markup and classes are still correct. `form-field` degrades to its server-rendered state: the clear button shows or hides as rendered and does not follow typing |
+| `accordion`, `tabs`, `carousel`, `header.toggle`, `footer.section`, `collapse`, `dropdown`, `popover`, `tooltip`, `modal`, `sidenav`, `button-group`, `table`, `table-of-contents-collapsible`, `truncate`, `search` (autocomplete mode), `form-field`, `number-field`, `toast-container`, `dock-panel`, `skip-links`, `category-search` | Inert without the bundled Alpine behaviour; markup and classes are still correct. `form-field` degrades to its server-rendered state: the clear button shows or hides as rendered and does not follow typing |
 | `dropdown`, `popover`, `tooltip` | Panels stay where they are written instead of being re-parented into a `.cdk-overlay-container` (divergence 3 above) |
 | `dropdown` | `value` does not drive item selection — Angular's items read it through `inject(DROPDOWN_API)`, which `@aware` cannot reproduce. Pass `:selected` on each `<tedi:dropdown-item>`. `container-id` replaces Angular's generated `containerId` and wires the trigger to the content `<ul>`. The trigger's default `aria-haspopup` (derived from `dropdown-role`) and its open-only `aria-controls` are set by `tediDropdown` at runtime. With `interactive-content`, the item's role, ARIA state and tabindex are stamped onto the projected `a[href], button` by Alpine; without JS the control keeps its native semantics |
 | `tooltip` | `trackPosition` (rAF repositioning against a moving origin) and the touch handling are not ported. For element triggers, `aria-describedby` is set on the resolved focusable child by Alpine at runtime; the `role="tooltip"` content's id is `description-id`, or an Alpine `$id` when omitted |
@@ -750,7 +750,7 @@ these styles were never part of the Angular build, **every `var(--…)` they use
 has to be checked against the installed `@tedi-design-system/core`** before the
 component can be ported at all.
 
-Twelve React-only components are ported:
+Thirteen React-only components are ported:
 
 | React component | Blade tag |
 |---|---|
@@ -766,6 +766,7 @@ Twelve React-only components are ported:
 | `community/dock-panel` | `<tedi:dock-panel>`, `<tedi:dock-panel-layout>` ⁸ |
 | `community/map-components/resizer` | `<tedi:resizer>` ⁸ |
 | `community/map-components/split-pane` | `<tedi:split-pane>` ⁸ |
+| `community/form/category-search` | `<tedi:category-search>`, `<tedi:category-search-category>` ⁸ |
 
 ⁸ Documented subsets — see the table below.
 ¹⁰ React ships no stories for it, so it has no Storybook entry — Blast derives
@@ -781,7 +782,7 @@ deprecated upstream; it reuses `tedi-sidenav--mobile` and adds only
 
 React's `community/` tree is ported on request, component by component, under
 the same token gate (CONVENTIONS.md §13). `dock-panel`, `map-components/resizer`
-and `map-components/split-pane` are ported from it. Its story titles stay
+`map-components/split-pane` and `form/category-search` are ported from it. Its story titles stay
 `Community/…` verbatim, as Angular's community stories do.
 
 The resizer and split pane need `--drag-indicator-accent`,
@@ -801,6 +802,7 @@ because it also redefines core's button tokens.
 | `<tedi:dock-panel>` | Docked panel, layout, collapse/restore, close, short title, dimensions (`max-width` / `max-height` included), resizing (`resizable`, `min-width` / `min-height`, the 8–92% default limits, clamping on workspace resize), the mobile Sheet presentation with content preserved, `minimize-counter`, and the three callbacks as `tedi:collapsed-change` / `tedi:close` / `tedi:presentation-change` DOM events | With `resizable`, the consumer's `style` stays on the panel (upstream moves `zIndex` / `--dock-panel-gap|rail-size|layer` to the resize layout), and without JS a resizable panel stays in its measurement state. Renders sibling elements rather than one root (upstream returns a fragment and its layout CSS selects the parts as direct children); the sheet is not portalled to `body`; `defaultCollapsed` is folded into the server-rendered `collapsed`; `labels` is a required array, as upstream |
 | `<tedi:resizer>` | Drag to resize width or height between limits, indicator and handle styles | Mouse only, as upstream; no events (upstream has no callbacks). Icons are `<span>`s with `tedi:icon`'s classes (the vendored CSS targets `> span`) |
 | `<tedi:split-pane>` | Two panes, drag/touch/keyboard divider, ratio limits, highlighted side, close button; `onRatioChange` / `onClose` as `tedi:ratio-change` / `tedi:close` | The close button is an icon-only `tedi:button` named by `aria-label`; `initial-ratio` is initial-only |
+| `<tedi:category-search>` | Text and filter categories, live text search with `minQueryLength`, filter forms with Clear / Search / Close, saved drafts and results per category, Filters-edited notice, counts, empty / loading / error states, `validateFilters` (sync and async) and `validationMessage`, `searchOnOpen`, controlled `categoryId` / `open`, `minimizeCounter`, `focusOnOpen`, the desktop panel (positioned like floating-ui's `bottom-start` + `shift` + `size`, `maxPanelHeight` / `panelBoundary`), the mobile modal with both openers, `labels`, and every size | React's callbacks become slots (`filters`, `validation`, `results`) and DOM events (`tedi:search` / `tedi:validate-filters` with a `respond()` callback, `tedi:category-change`, `tedi:open-change`); controlled state is the root's `data-category-id` / `data-open`; `panelBoundary` is a CSS selector; the menu and panel are not portalled (an earlier overlay may need a stacking context, CONVENTIONS.md §11); the mobile modal is `tedi:modal`'s left position at `100vw`, which focuses the dialog rather than its close button and always restores focus; link actions are `tedi:link`s, so a wrapped action row is a few pixels shorter; labels are upstream's English defaults (upstream has no translations), localised through `labels` |
 
 ### Not ported
 
@@ -874,7 +876,7 @@ its story directory contains any `.md` file:
 
 Both are ported verbatim from the Angular story file — its `parameters.docs.description.component` /
 `.story` if present, otherwise the doc comment above the `export default` / `export const`.
-All 91 components have a `README.md`; 222 stories have a per-story description,
+All 92 components have a `README.md`; 231 stories have a per-story description,
 which is every upstream story that carries one.
 
 Two known gaps. `Community/Form/FormField` has no description because the Angular
@@ -910,7 +912,7 @@ the community `radio` / `checkbox` stories, which belong to components the
 
 ### Angular stories with no Blade equivalent
 
-710 stories across 91 components are ported. Some Angular stories exist purely
+719 stories across 92 components are ported. Some Angular stories exist purely
 to demonstrate behaviour this package documents as not ported (see the
 divergences table above). Those are deliberately absent rather than faked:
 

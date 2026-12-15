@@ -490,7 +490,7 @@ or is shared by several components — currently `tediBreakpoint`,
 `tediModal`, `tediTableOfContents`, `tediTableOfContentsCollapsible`,
 `tediScrollVisibility`, `tediHashTrigger`, `tediSheet`, `tediProcessTimeline`,
 `tediRating`, `tediDateField`, `tediToastContainer`, `tediNumberField`,
-`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav`, `tediSkipLinks`, `tediInlineEdit` and `tediScrollSpy`. The header comment
+`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav`, `tediSkipLinks`, `tediInlineEdit`, `tediScrollSpy`, `tediCategorySearch` and `tediCategorySearchCategory`. The header comment
 of `resources/js/tedi.js` lists them with one line each.
 
 **The JS layout.** `resources/js/tedi.js` is the entry point and holds nothing
@@ -530,6 +530,7 @@ under `resources/js/src/`, exporting a factory of the same name:
 | `src/file-selection.js` | — | Pure helpers shared by `file-upload.js` and `file-dropzone.js`: accept matching, the rejection summary, count-worded messages, the validator call and writing `input.files` |
 | `src/inline-edit.js` | `inlineEdit` | The inline edit's enter / commit / cancel: Enter and Escape on the root (with upstream's exceptions, and React's open-menu Escape), a document `focusout` listener while editing that treats elements named in `aria-controls` / `aria-owns` as inside, focus to the editor on entry and back to the trigger on a keyboard exit, the revert of the editor's values on cancel, and the optional client-side read-view update. The feedback link and `aria-invalid` on the editor's control are re-applied after a Livewire morph |
 | `src/sidenav.js` | `sidenav` | The sidenav's collapse and mobile-drawer state (item count, drawer offset, scroll lock), formerly inline, and the open drawer's focus trap: focus in, Tab wraps, everything but the nav, the toggle and the kept regions `inert` (upstream's `hideOutside()`), Escape closes, focus returns to the toggle. Property names are unchanged because `tedi:sidenav.item` reads them through Alpine's data stack |
+| `src/category-search.js` | `categorySearch`, `categorySearchCategory` | The React community category search. React's callbacks become slots and DOM events: `tedi:search` / `tedi:validate-filters` carry `detail.respond(resultOrPromise, getResultCount?)`, which the listener calls synchronously, so sync results skip the loading state as upstream's do. Per-category drafts, results and validation; filter drafts are the form's fields (FormData on submit, `form.reset()` on Clear). The validation slot's rendered content is the app's message, read after Alpine's flush (React reads it in the same commit). Controlled `data-open` / `data-category-id` / `data-minimize-counter` via a MutationObserver. Places the panel like floating-ui's `bottom-start` + `shift` + `size` relative to the root, and moves the bar, panel and live region into the modal for the mobile presentation (restored around a Livewire morph). Focus checks wait for Alpine's x-show, which toggles `display` a frame after the flush. Its method names avoid every name of the dropdown, overlay, modal and form-field scopes nested inside it: a method called from inside one of them resolves `this.x` there first |
 
 A new behaviour is a new file in `src/` plus two lines in `tedi.js` (an import
 and an `Alpine.data()` call). Do not add a second `Alpine.data()` call site.
@@ -726,6 +727,11 @@ item: its `a[href]` / `button` activates itself on Enter, and preventing the
 default would swallow a link's navigation, so Enter is left to the control and
 the resulting click bubbles to the item. A disabled item swallows its clicks.
 
+A `menuitemradio` / `menuitemcheckbox` item with `aria-checked="true"` counts
+as selected for `setActiveToSelectedOrFirst`, as `aria-selected` does in a
+listbox, so opening lands on the checked item (`tedi:category-search`'s menu,
+React's `defaultActiveIndex`).
+
 **Escape stays in `overlay()`.** It is already a document-level listener there
 that closes and returns focus to the trigger, so neither the trigger's nor the
 item's keydown handler re-binds it — a second handler would fire `hide` twice.
@@ -877,7 +883,7 @@ from and re-syncing against two upstreams is how a port drifts.
 
 React's own `community/` tree used to be skipped wholesale. It is now ported on
 request, component by component, under the same rules: `dock-panel`,
-`map-components/resizer` and `map-components/split-pane` are ported. `layout/mobile-nav` stays unported: it is deprecated upstream, and
+`map-components/resizer`, `map-components/split-pane` and `form/category-search` are ported. `layout/mobile-nav` stays unported: it is deprecated upstream, and
 `<tedi:sidenav.toggle>` already does its job.
 
 Seven things differ, and only these seven.
