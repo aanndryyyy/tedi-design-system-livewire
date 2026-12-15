@@ -877,7 +877,7 @@ class DateFieldComponentsTest extends TestCase
         $plain = Blade::render('<tedi:date-field input-id="d" :open="true" :modal="true" />');
         foreach ([':fullscreen="true"', 'fullscreen="md"'] as $attr) {
             $html = Blade::render('<tedi:date-field input-id="d" :open="true" :modal="true" '.$attr.' />');
-            $strip = fn (string $h) => preg_replace('/tedi-date-field-modal-title-[0-9a-f]+/', 'T', $h);
+            $strip = fn (string $h) => preg_replace('/tedi-(date-field-modal-title|calendar-header-month|calendar-header-year)-[0-9a-f]+/', 'T', $h);
             $this->assertSame($strip($plain), $strip($html));
         }
     }
