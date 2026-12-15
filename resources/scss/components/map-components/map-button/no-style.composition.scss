@@ -11,9 +11,10 @@
 // (24px rather than the 18px core's base `button` rule computes), which is
 // what keeps a small button's label clipped out of sight under its icon.
 //
-// Only `tedi:map-button` emits the class. It loads before
-// map-button.module.scss, as upstream's import order has it, so the map
-// button's own padding, colours and border win their ties with the reset.
+// Only the map family emits the class (`tedi:map-button` and the other map
+// components that render React's `<Button noStyle>`). It loads before every
+// map module, as upstream's import order has it, so each component's own
+// padding, colours and border win their ties with the reset.
 @use '@tedi-design-system/core/mixins';
 
 .tedi-btn--no-style {
