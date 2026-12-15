@@ -18,13 +18,27 @@
     `transform`ed ancestor is positioned relative to that ancestor.
     `tedi-tooltip { display: contents }` keeps the extra element out of layout.
 
+    `trackPosition` (upstream added it for the slider thumb tooltip): while
+    open, `tediOverlay` re-runs `position()` every animation frame, so the
+    panel follows a trigger that moves without a scroll or resize event (a
+    dragged slider thumb). The prop is the initial value; `trackPosition` is
+    also a reactive property of the Alpine scope, so it can follow live state
+    (`x-effect="trackPosition = dragging"`), which is how `tedi:slider` turns
+    it on only while its thumb is dragged or focused. Enable it only while the
+    origin can actually move: the loop measures every frame.
+
+    `open-with="none"` is upstream's controlled mode (`[open]` set): the
+    consumer opens and closes it, so an outside press or focus elsewhere does
+    not close it (`dismissible: false`) — upstream's `hideTooltip()` is a
+    no-op while `open` is controlled, and its CDK overlay ignores outside
+    clicks. That is what lets the slider's thumb tooltip stay open while the
+    track is pressed and the input takes focus. Escape still closes it, as
+    CDK's overlay does upstream. Two small differences there: upstream only
+    detaches the pane and leaves `open` true until the consumer changes it,
+    while here `open` becomes false; and `tediOverlay` hands focus to the
+    trigger's focusable child, if it has one.
+
     Not ported:
-      - `trackPosition` — rAF repositioning against an origin that moves while
-        open (a dragging slider thumb). It exists only to drive CDK's
-        `overlayRef.updatePosition()` every frame; there is no equivalent hook
-        on `tediOverlay`, and per CONVENTIONS.md §7 an inert prop is worse than
-        an omitted one. A consumer who needs it can call `position()` on the
-        Alpine component themselves.
       - Touch handling (`touchstart`/`touchend` toggling, with the 300ms guard
         that suppresses the synthetic click). Modern browsers fire
         `mouseenter` + `click` on tap, which `openWith="both"` already handles.
@@ -71,6 +85,12 @@
     /** Extra px between tooltip and trigger, on top of the 8px base gap. */
     'offset' => 4,
     /**
+     * While open, reposition every animation frame so the tooltip follows a
+     * trigger that moves (a dragging slider thumb). Initial value of the
+     * Alpine scope's reactive `trackPosition`.
+     */
+    'trackPosition' => false,
+    /**
      * id of the tooltip content (role="tooltip"), which the trigger's
      * aria-describedby points at. Generated client-side by Alpine when omitted.
      */
@@ -87,6 +107,8 @@
         hoverDelay: {{ (int) $timeoutDelay }},
         showDelay: {{ (int) $delay }},
         open: {{ $open ? 'true' : 'false' }},
+        trackPosition: {{ $trackPosition ? 'true' : 'false' }},
+        @if ($openWith === 'none') dismissible: false, @endif
     })"
     @unless ($descriptionId) x-id="['tedi-tooltip']" @endunless
 >
