@@ -220,7 +220,11 @@ class TimeComponentsTest extends TestCase
         $html = Blade::render('<tedi:time-field />');
 
         $this->assertHasClass('tedi-time-field', $html, on: 'tedi-time-field');
-        $this->assertMatchesRegularExpression('/^\s*<div class="tedi-time-field">/', $html);
+        // The default `modal="md"` is resolved in the browser by tediTimeField.
+        $this->assertMatchesRegularExpression('/^\s*<div class="tedi-time-field"\s+x-data="tediTimeField\(\{ modal: \'md\' \}\)"\s*>/', $html);
+
+        $html = Blade::render('<tedi:time-field :modal="false" />');
+        $this->assertMatchesRegularExpression('/^\s*<div class="tedi-time-field"\s*>/', $html);
 
         // The root is static apart from the size modifiers (attributes go on the input).
         $html = Blade::render('<tedi:time-field class="mine" />');
@@ -281,7 +285,7 @@ class TimeComponentsTest extends TestCase
     public function test_time_field_popover_branch_and_button_trigger_class(): void
     {
         $html = Blade::render('<tedi:time-field />');
-        $this->assertStringContainsString('class="tedi-time-field__popover"', $html);
+        $this->assertSame(['tedi-popover', 'tedi-time-field__popover'], $this->classesOf($html, 'tedi-time-field__popover'));
         $this->assertHasClass('tedi-time-field__field--button-trigger', $html, on: 'tedi-time-field__field');
 
         $html = Blade::render('<tedi:time-field picker-trigger="input" />');
@@ -428,5 +432,141 @@ class TimeComponentsTest extends TestCase
         $this->assertStringContainsString('name="algus"', $m[0]);
         $this->assertStringContainsString('required', $m[0]);
         $this->assertStringContainsString('aria-describedby="t-feedback"', $m[0]);
+    }
+
+    // -- time-field: the popover panel and its placement -------------------
+
+    /** `<tedi-popover>`'s panel: the container around a maxWidth="none" popover content. */
+    public function test_time_field_popover_panel_markup(): void
+    {
+        $html = Blade::render('<tedi:time-field :open="true" :modal="false" />');
+
+        $this->assertMatchesRegularExpression('/<div class="tedi-time-field__field[^"]*"\s+id="(tedi-time-field-popover-[0-9a-f]{8})_trigger"/', $html);
+        preg_match('/id="(tedi-time-field-popover-[0-9a-f]{8})_trigger"/', $html, $m);
+        $id = $m[1];
+
+        $panel = $this->element('/<div\s+id="'.$id.'"[^>]*>/s', $html);
+        $this->assertSame(['tedi-popover__container'], $this->classesOf($panel));
+        $this->assertStringContainsString('role="dialog"', $panel);
+        $this->assertStringContainsString('tabindex="-1"', $panel);
+        $this->assertStringContainsString('aria-labelledby="'.$id.'_trigger"', $panel);
+        $this->assertStringContainsString('data-placement="bottom"', $panel);
+        $this->assertStringContainsString('x-bind:data-placement="fieldOverlaySide"', $panel);
+        $this->assertStringNotContainsString('x-show', $panel);
+
+        $content = $this->classesOf($html, 'tedi-time-field__popover-content');
+        sort($content);
+        // No width preset class: upstream's maxWidth="none".
+        $this->assertSame(['tedi-popover-content', 'tedi-time-field__popover-content'], $content);
+    }
+
+    /** popoverPosition() run through toConnectedPositions(…, preventOverflow), the popover's 8px and push. */
+    public function test_time_field_popover_position_list(): void
+    {
+        $config = function (string $html): array {
+            $this->assertMatchesRegularExpression('/tediFieldOverlay\(JSON\.parse\(\'(.*?)\'\)\)/', $html);
+            preg_match('/tediFieldOverlay\(JSON\.parse\(\'(.*?)\'\)\)/', $html, $m);
+
+            return json_decode(json_decode('"'.$m[1].'"'), true);
+        };
+
+        $this->assertSame([
+            'anchor' => '.tedi-time-field__field',
+            'positions' => ['bottom-end', 'bottom-start', 'top-end', 'top-start'],
+            'gap' => 8,
+            'push' => true,
+        ], $config(Blade::render('<tedi:time-field :open="true" />')));
+
+        $this->assertSame(
+            ['bottom-start', 'bottom-end', 'top-start', 'top-end'],
+            $config(Blade::render('<tedi:time-field :open="true" picker-trigger="input" />'))['positions'],
+        );
+    }
+
+    // -- time-field: the modal branch (time-picker-modal) ----------------
+
+    public function test_time_field_modal_true_renders_only_the_modal(): void
+    {
+        $html = Blade::render('<tedi:time-field :open="true" :modal="true" value="09:30" />');
+
+        $this->assertStringNotContainsString('tedi-popover__container', $html);
+        $this->assertStringNotContainsString('x-data="tediTimeField', $html);
+        $this->assertSame(
+            ['tedi-modal', 'tedi-modal--small', 'tedi-modal--sm', 'tedi-modal--center', 'tedi-modal--open', 'tedi-time-picker-modal'],
+            $this->classesOf($html, 'tedi-time-picker-modal'),
+        );
+
+        $modal = $this->element('/<tedi-modal\b[^>]*>/s', $html);
+        $this->assertStringContainsString('style="--_tedi-modal-max-width: var(--tedi-containers-03);"', $modal);
+        $this->assertStringContainsString('tediModal({ open: true', $modal);
+        $this->assertStringNotContainsString('x-effect', $modal);
+
+        // The heading names the dialog, server-side.
+        preg_match('/<h2 id="([^"]+)">Time<\/h2>/', $html, $m);
+        $this->assertNotEmpty($m);
+        $this->assertStringContainsString('aria-labelledby="'.$m[1].'"', $this->element('/<div\s+class="tedi-modal__dialog"[^>]*>/s', $html));
+
+        $this->assertHasClass('tedi-time-picker-modal__content', $html, on: 'tedi-time-picker-modal__content');
+        $this->assertMatchesRegularExpression('/>\s*Cancel\s*</', $html);
+        $this->assertMatchesRegularExpression('/>\s*Confirm\s*</', $html);
+        $this->assertStringContainsString('$dispatch(`tedi-time-field-confirm`); close()', $html);
+        $this->assertStringContainsString("requestClose('programmatic')", $html);
+    }
+
+    /** The modal's picker shows `draft`, falling back to `value`. */
+    public function test_time_field_modal_picker_shows_the_draft(): void
+    {
+        $selected = function (string $html): array {
+            preg_match_all('/aria-selected="true"[^>]*>\s*(\d\d)\s*</', $html, $m);
+
+            return $m[1];
+        };
+
+        $this->assertSame(['09', '30'], $selected(Blade::render('<tedi:time-field :open="true" :modal="true" value="09:30" />')));
+        $this->assertSame(['14', '45'], $selected(Blade::render('<tedi:time-field :open="true" :modal="true" value="09:30" draft="14:45" />')));
+    }
+
+    /** A breakpoint name (default `md`) renders both branches, resolved by tediTimeField. */
+    public function test_time_field_modal_breakpoint_renders_both_branches(): void
+    {
+        foreach (['sm', 'md', 'lg', 'xl'] as $bp) {
+            $html = Blade::render('<tedi:time-field :open="true" modal="'.$bp.'" />');
+
+            $this->assertStringContainsString('x-data="tediTimeField({ modal: \''.$bp.'\' })"', $html);
+            $panel = $this->element('/<div\s+id="tedi-time-field-popover-[0-9a-f]{8}"[^>]*>/s', $html);
+            $this->assertStringContainsString('x-show="! modalActive"', $panel);
+
+            $modal = $this->element('/<tedi-modal\b[^>]*>/s', $html);
+            $this->assertStringContainsString('x-effect="modalActive ? show() : close()"', $modal);
+            $this->assertStringContainsString('tediModal({ open: false', $modal);
+            $this->assertMissingClass('tedi-modal--open', $html, on: 'tedi-time-picker-modal');
+        }
+
+        // The icon's popup ARIA follows the branch.
+        $icon = $this->element('/<button[^>]*tedi-time-field__icon[^>]*>/s', Blade::render('<tedi:time-field :open="true" />'));
+        $this->assertStringContainsString('aria-haspopup="dialog"', $icon);
+        $this->assertStringContainsString('x-bind:aria-haspopup="modalActive ? null : &#039;dialog&#039;"', $icon);
+        $this->assertStringContainsString('x-bind:aria-expanded="modalActive ? null : &#039;true&#039;"', $icon);
+    }
+
+    public function test_time_field_modal_needs_open_a_picker_and_an_enabled_field(): void
+    {
+        $this->assertStringNotContainsString('tedi-time-picker-modal', Blade::render('<tedi:time-field :modal="true" />'));
+        $this->assertStringNotContainsString('tedi-time-picker-modal', Blade::render('<tedi:time-field :open="true" :modal="false" />'));
+        $this->assertStringNotContainsString('tedi-time-picker-modal', Blade::render('<tedi:time-field :open="true" :modal="true" :disabled="true" />'));
+        $this->assertStringNotContainsString('tedi-time-picker-modal', Blade::render('<tedi:time-field :open="true" :modal="true" picker-variant="none" />'));
+
+        // No picker, no breakpoint scope either.
+        $this->assertStringNotContainsString('tediTimeField', Blade::render('<tedi:time-field picker-variant="none" />'));
+    }
+
+    /** `modal`, `fullscreen` and `draft` are props, never leaked onto the input. */
+    public function test_time_field_modal_props_do_not_leak(): void
+    {
+        $input = $this->element('/<input[^>]*>/s', Blade::render('<tedi:time-field modal="sm" fullscreen="md" draft="10:00" />'));
+
+        foreach (['modal=', 'fullscreen', 'draft='] as $leak) {
+            $this->assertStringNotContainsString($leak, $input);
+        }
     }
 }
