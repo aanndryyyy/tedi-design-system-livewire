@@ -1305,7 +1305,7 @@
         };
         listen(window, "resize", schedule);
         listen(document, "scroll", function(event) {
-          if (cfg.hideOnScroll && !self.fieldOverlayHidden && !panel.contains(event.target)) {
+          if (cfg.hideOnScroll && !self.fieldOverlayHidden && panel.getClientRects().length && !panel.contains(event.target)) {
             self.fieldOverlayHide("scroll");
             return;
           }
@@ -4331,7 +4331,7 @@
   var MAX_BUFFER = 480;
   function pagination(config) {
     var cfg = config || {};
-    var rows = cfg.picker || { page: 1, pageCount: 0 };
+    var rows = { page: 1, pageCount: 0 };
     var query = null;
     var onQuery = null;
     var root = null;
@@ -4345,8 +4345,8 @@
       pickerReady: false,
       pickerScroll: 0,
       pickerViewportHeight: 0,
-      pickerPage: rows.page,
-      pickerPageCount: rows.pageCount,
+      pickerPage: 1,
+      pickerPageCount: 0,
       pageSizeLabel: cfg.pageSizeLabel || "",
       init: function() {
         var self = this;
@@ -4392,6 +4392,12 @@
       pickerShown: function(modal2, name) {
         var self = this;
         this.pickerReady = false;
+        var source = name === "page" && modal2.querySelector("[data-tedi-pagination-picker]");
+        if (source) {
+          rows = JSON.parse(source.dataset.tediPaginationPicker);
+          this.pickerPage = rows.page;
+          this.pickerPageCount = rows.pageCount;
+        }
         this.$nextTick(function() {
           var viewport2 = modal2.querySelector(".tedi-pagination-option-picker-modal__viewport");
           if (!viewport2) {

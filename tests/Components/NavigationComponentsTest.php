@@ -260,13 +260,18 @@ class NavigationComponentsTest extends TestCase
         $this->assertHasClass('tedi-pagination__page--selected', $html, 'tedi-pagination__page--selected');
     }
 
-    /** @return array<string, mixed> the tediPagination config on the root */
+    /** @return array<string, mixed> the tediPagination config on the root, plus the page picker's rows */
     private function paginationConfig(string $html): array
     {
-        $this->assertMatchesRegularExpression('/tediPagination\(JSON\.parse\(\'(.*?)\'\)\)/', $html);
-        preg_match('/tediPagination\(JSON\.parse\(\'(.*?)\'\)\)/', $html, $m);
+        $this->assertMatchesRegularExpression('/x-data="tediPagination\(JSON\.parse\(&#039;(.*?)&#039;\)\)"/', $html);
+        preg_match('/x-data="tediPagination\(JSON\.parse\(&#039;(.*?)&#039;\)\)"/', $html, $m);
+        $config = json_decode(json_decode('"'.$m[1].'"'), true);
 
-        return json_decode(json_decode('"'.$m[1].'"'), true);
+        $config['picker'] = preg_match('/data-tedi-pagination-picker="([^"]*)"/', $html, $p)
+            ? json_decode(html_entity_decode($p[1]), true)
+            : null;
+
+        return $config;
     }
 
     private function tagOf(string $pattern, string $html): string
@@ -334,6 +339,10 @@ class NavigationComponentsTest extends TestCase
 
         $this->assertNull($picker['hrefTemplate']);
         $this->assertSame(['?offset=0', '?offset=10', '?offset=20', '?offset=30'], $picker['hrefs']);
+
+        // A label closure that does not echo the page verbatim: rows are named by their number.
+        $html = Blade::render('<tedi:pagination :page-count="4" :labels="[\'pageAriaLabel\' => fn (int $p) => \'Page \'.number_format($p)]" />');
+        $this->assertNull($this->paginationConfig($html)['picker']['pageLabel']);
 
         // No page-url: inert rows, as the list's are.
         $picker = $this->paginationConfig(Blade::render('<tedi:pagination :page-count="4" />'))['picker'];

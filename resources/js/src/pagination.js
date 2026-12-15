@@ -18,7 +18,10 @@
 // (itemSize 48, minBufferPx 240, maxBufferPx 480): only the rows in view and a
 // buffer around them are rendered, from `pageRows()`, inside a spacer as tall
 // as every row. Their hrefs and accessible names are built here from what the
-// server worked out once (see pagination.blade.php).
+// server worked out once (see pagination.blade.php), read from the viewport's
+// `data-tedi-pagination-picker` on every open, because a Livewire morph (a new
+// page size changes the page count) keeps this scope but patches that
+// attribute.
 //
 // On open the selected row is scrolled to the middle of the viewport, and only
 // then is the viewport revealed (`pickerReady` → `--ready`), as upstream's
@@ -31,13 +34,14 @@ var MAX_BUFFER = 480;
 
 /**
  * @param {object} config
- * @param {object|null} config.picker  the page picker's rows (null without a pager):
- *   { sentinel, page, pageCount, hrefTemplate, hrefs, pageLabel, currentPageLabel }
  * @param {string} config.pageSizeLabel  the selected page size's label
+ *
+ * The page picker's rows: { sentinel, page, pageCount, hrefTemplate, hrefs,
+ * pageLabel, currentPageLabel }.
  */
 export function pagination(config) {
     var cfg = config || {};
-    var rows = cfg.picker || { page: 1, pageCount: 0 };
+    var rows = { page: 1, pageCount: 0 };
     var query = null;
     var onQuery = null;
     var root = null;
@@ -53,8 +57,8 @@ export function pagination(config) {
         pickerReady: false,
         pickerScroll: 0,
         pickerViewportHeight: 0,
-        pickerPage: rows.page,
-        pickerPageCount: rows.pageCount,
+        pickerPage: 1,
+        pickerPageCount: 0,
         pageSizeLabel: cfg.pageSizeLabel || '',
 
         init: function () {
@@ -118,6 +122,15 @@ export function pagination(config) {
         pickerShown: function (modal, name) {
             var self = this;
             this.pickerReady = false;
+
+            // Before the tick: the spacer has to be its full height by the
+            // time the selected row is scrolled to.
+            var source = name === 'page' && modal.querySelector('[data-tedi-pagination-picker]');
+            if (source) {
+                rows = JSON.parse(source.dataset.tediPaginationPicker);
+                this.pickerPage = rows.page;
+                this.pickerPageCount = rows.pageCount;
+            }
 
             this.$nextTick(function () {
                 var viewport = modal.querySelector('.tedi-pagination-option-picker-modal__viewport');

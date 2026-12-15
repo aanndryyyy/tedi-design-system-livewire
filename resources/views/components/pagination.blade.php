@@ -257,16 +257,19 @@
             'pageCount' => $pageCount,
             'hrefTemplate' => $hrefTemplate,
             'hrefs' => $pageUrl && $hrefTemplate === null ? array_map(fn (int $p) => $pageUrl($p), range(1, $pageCount)) : null,
-            'pageLabel' => (string) $mergedLabels['pageAriaLabel'](PHP_INT_MAX),
-            'currentPageLabel' => (string) $mergedLabels['currentPageAriaLabel'](PHP_INT_MAX),
+            // A label closure that formats the number (no verbatim echo)
+            // leaves the rows named by their number alone.
+            'pageLabel' => $template($mergedLabels['pageAriaLabel']),
+            'currentPageLabel' => $template($mergedLabels['currentPageAriaLabel']),
         ];
     }
 @endphp
 
 <div
     data-name="tedi-pagination"
-    x-data="tediPagination(@js(['picker' => $pickerConfig, 'pageSizeLabel' => $selectedPageSizeLabel]))"
-    {{ $attributes->class([
+    {{ $attributes->merge([
+        'x-data' => 'tediPagination('.\Illuminate\Support\Js::from(['pageSizeLabel' => $selectedPageSizeLabel]).')',
+    ])->class([
         'tedi-pagination',
         'tedi-pagination--bg-'.($backgroundColor ?? $background ?? 'white'),
         'tedi-pagination--divider-'.$dividerPosition => $dividerPosition !== 'none',
@@ -414,6 +417,9 @@
                     style="--_tedi-pagination-option-picker-count: {{ $pageCount }}; position: relative; overflow-y: auto"
                     x-bind:class="{ 'tedi-pagination-option-picker-modal__viewport--ready': pickerReady }"
                     x-on:scroll="pickerScroll = $el.scrollTop"
+                    {{-- Read on every open, not at init: a Livewire morph keeps
+                         the scope but patches this attribute. --}}
+                    data-tedi-pagination-picker="{{ json_encode($pickerConfig) }}"
                 >
                     <div style="position: relative" x-bind:style="{ height: pageRowsHeight() }">
                         <div style="position: absolute; top: 0; left: 0; width: 100%" x-bind:style="{ transform: pageRowsOffset() }">

@@ -101,7 +101,10 @@ export function fieldOverlay(config) {
 
             listen(window, 'resize', schedule);
             listen(document, 'scroll', function (event) {
-                if (cfg.hideOnScroll && !self.fieldOverlayHidden && !panel.contains(event.target)) {
+                // Only while the popover shows: not while a breakpoint `modal`
+                // has it hidden (upstream listens from `overlayAttached`).
+                if (cfg.hideOnScroll && !self.fieldOverlayHidden && panel.getClientRects().length
+                    && !panel.contains(event.target)) {
                     self.fieldOverlayHide('scroll');
                     return;
                 }
