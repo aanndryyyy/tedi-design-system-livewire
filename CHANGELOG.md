@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+### React map components: the basic controls
+
+Ports six of React's community map components (22.0.0-rc.1) and lays the
+groundwork for the remaining fourteen. No breaking changes.
+
+- New: `tedi:map-button` — both sizes, icon, `hide-label` with a right-hand
+  tooltip, selected / active / hovered / underline / loading / disabled, the
+  dropdown indicator, and `dropdown-items` (a map dropdown, selected while
+  open).
+- New: `tedi:map-button-group` (React's map `ButtonGroup`; `tedi:button-group`
+  is the TEDI-Ready one) — horizontal / vertical, stretch, prefix / suffix,
+  `aria-label`; `onSelectionChange` is the `tedi:selection-change` event. A
+  class component, so the map buttons in its slot render as group items. React's
+  button-group module loads scoped under `data-tedi-map-button-group`, so it
+  never reaches the Angular button group.
+- New: `tedi:map-dropdown` — a trigger and a floating `role="listbox"` of
+  option buttons with floating-ui's list navigation (`tediMapDropdown`);
+  `tedi:item-click` and `tedi:open-change` events. The panel is teleported to
+  `<body>`, as upstream's portal.
+- New: `tedi:map-select` (`tedi:select` with React's control override),
+  `tedi:map-edit-actions` (React's `EditingActions`) and `tedi:map-info` (the
+  map info box, optionally a popover toggle).
+- `resources/scss/_map-component-tokens.scss` now defines every token any of
+  React's twenty-two map components reads that core 6.14 lacks (React's values,
+  light and dark, plus the two width media queries where a value changes), not
+  only the resizer's three. None is a core token; a test guards that.
+- The resizer and split-pane SCSS moved from `components/layout/` to
+  `components/map-components/` with the rest of the family. The compiled CSS
+  is unchanged apart from rule order.
+- CONVENTIONS.md §13.8: the naming scheme for the map family (`map-` + the React
+  directory name unless it contains `map`; scoped loading where classes
+  collide).
+- Storybook: `Community/Map components/MapButton` (13 stories, the button group
+  ones included) and `…/MapInfo` (3). React ships no stories for the map
+  dropdown, select and edit actions.
+
 ### Angular 10.1.0-rc.4 / React 22.0.0-rc.1 sync
 
 Syncs Angular 10.1.0-rc.1 → 10.1.0-rc.4 and React 21.0.1-rc.1 → 22.0.0-rc.1;

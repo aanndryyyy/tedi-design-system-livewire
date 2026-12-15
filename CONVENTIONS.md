@@ -331,7 +331,14 @@ Four rules follow from this:
 three points. Its frame carries only `fieldContext` and the written `disabled`
 / `invalid`; its other props reach the view through `render()`, so its `size`
 never reaches the editor through `@aware`. See
-`src/View/Components/InlineEdit.php`.)
+`src/View/Components/InlineEdit.php`.
+
+`tedi:map-button-group` is the third. It provides no field context but the
+same kind of thing: React's map ButtonGroup `cloneElement`s its MapButton
+children into group items, and only a constructor runs before the slot. Its
+frame carries one marker, `mapButtonGroup`, which `tedi:map-button` reads with
+`getConsumableComponentData()`; its props reach the view through `render()`.
+See `src/View/Components/MapButtonGroup.php`.)
 
 Every other component is anonymous (§2). The form field is a class because
 only a constructor runs **before** the slot. An anonymous template runs after
@@ -490,7 +497,7 @@ or is shared by several components — currently `tediBreakpoint`,
 `tediModal`, `tediTableOfContents`, `tediTableOfContentsCollapsible`,
 `tediScrollVisibility`, `tediHashTrigger`, `tediSheet`, `tediProcessTimeline`,
 `tediRating`, `tediDateField`, `tediToastContainer`, `tediNumberField`,
-`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav`, `tediSkipLinks`, `tediInlineEdit` and `tediScrollSpy`. The header comment
+`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav`, `tediSkipLinks`, `tediInlineEdit`, `tediScrollSpy` and `tediMapDropdown`. The header comment
 of `resources/js/tedi.js` lists them with one line each.
 
 **The JS layout.** `resources/js/tedi.js` is the entry point and holds nothing
@@ -529,6 +536,7 @@ under `resources/js/src/`, exporting a factory of the same name:
 | `src/file-dropzone.js` | `fileDropzone` | The TEDI-Ready dropzone: `file-upload.js`'s pipeline shape (capture `change` listener, `input.files` rewritten, prototypes re-applied after a morph from `data-state`) plus `duplicates` skip / rename / replace, drag and drop handed to the input as a `change`, the single-file trim, kept rejected rows cloned ahead of the server's valid rows, label naming of the zone, and focus to the previous row after a removal |
 | `src/file-selection.js` | — | Pure helpers shared by `file-upload.js` and `file-dropzone.js`: accept matching, the rejection summary, count-worded messages, the validator call and writing `input.files` |
 | `src/inline-edit.js` | `inlineEdit` | The inline edit's enter / commit / cancel: Enter and Escape on the root (with upstream's exceptions, and React's open-menu Escape), a document `focusout` listener while editing that treats elements named in `aria-controls` / `aria-owns` as inside, focus to the editor on entry and back to the trigger on a keyboard exit, the revert of the editor's values on cancel, and the optional client-side read-view update. The feedback link and `aria-invalid` on the editor's control are re-applied after a Livewire morph |
+| `src/map-dropdown.js` | `mapDropdown` | The community map dropdown (`tedi:map-dropdown`, and `tedi:map-button`'s `dropdown-items`). Composes `overlay` and adds floating-ui's list navigation: DOM focus roves over `role="option"` buttons (arrows wrap, hover focuses on mousemove), the active item takes focus on open, ArrowDown / ArrowUp on the trigger open it, Tab and an outside press close it, Escape does not. Events are dispatched from the root because the panel is teleported (§11). Private state in a closure |
 | `src/sidenav.js` | `sidenav` | The sidenav's collapse and mobile-drawer state (item count, drawer offset, scroll lock), formerly inline, and the open drawer's focus trap: focus in, Tab wraps, everything but the nav, the toggle and the kept regions `inert` (upstream's `hideOutside()`), Escape closes, focus returns to the toggle. Property names are unchanged because `tedi:sidenav.item` reads them through Alpine's data stack |
 
 A new behaviour is a new file in `src/` plus two lines in `tedi.js` (an import
@@ -792,6 +800,18 @@ Every anchored component wires the same three refs, and nothing else:
 Every `tediOverlay` config key is documented at the function in `src/overlay.js`. Do
 not add per-component positioning code to a template.
 
+**One exception to "the panel stays where it is written": the map family.**
+React's map components portal their floating lists (floating-ui's
+`FloatingPortal`), and they sit in a map button group whose vendored CSS keys on
+`:first-child` / `:last-child`, so a panel left beside its trigger would break
+the strip's corners. `tedi:map-button` and `tedi:map-dropdown` therefore render
+the panel inside `<template x-teleport="body">`, placed **inside** the trigger
+button (a `<template>` is allowed there; the parser starts a fresh scope in it).
+The panel's `x-ref` still resolves, because Alpine follows a teleported element
+back to its scope; but `$dispatch` from inside it starts under `<body>`, so the
+behaviour dispatches from its root element instead. The server render still
+contains the panel with its real class list, inside the template.
+
 ---
 
 ## 12. The `community/` namespace
@@ -876,11 +896,12 @@ Angular remains the source, because that is what the two other trees were ported
 from and re-syncing against two upstreams is how a port drifts.
 
 React's own `community/` tree used to be skipped wholesale. It is now ported on
-request, component by component, under the same rules: `dock-panel`,
-`map-components/resizer` and `map-components/split-pane` are ported. `layout/mobile-nav` stays unported: it is deprecated upstream, and
+request, component by component, under the same rules: `dock-panel` and the
+map components `resizer`, `split-pane`, `map-button`, `button-group`,
+`map-dropdown`, `map-select`, `edit-actions` and `map-info` are ported. `layout/mobile-nav` stays unported: it is deprecated upstream, and
 `<tedi:sidenav.toggle>` already does its job.
 
-Seven things differ, and only these seven.
+Eight things differ, and only these eight.
 
 ### 13.1 The token check is the real feasibility gate
 
@@ -894,14 +915,23 @@ define them and core 6.12 does, so the sheet became portable only with the
 source.) A component whose tokens are missing does not port — and it fails
 silently, as an unstyled element rather than a build error.
 
-React's `community/` stylesheets can fail it: some depend on tokens
-from React's own `community/styles/_map-component.variables.scss`, a top-level
-`:root` block that also redefines core's button tokens, so it can be neither
-vendored globally nor loaded scoped (§13.7 rule 4). Instead, a small
-non-vendored token file may define exactly the missing tokens with React's
-values, scoped as core scopes themes (`:root` / `.tedi-theme--dark`), with a
-header saying to delete it once core ships them.
-`resources/scss/_map-component-tokens.scss` is the one case.
+React's `community/` stylesheets can fail it: the map components depend on
+tokens from React's own `community/styles/_map-component.variables.scss`, a
+top-level `:root` block that also redefines tokens core owns
+(`--drag-indicator-light`, the `--sheet-*` set the Angular sheet reads), so it
+can be neither vendored globally nor loaded scoped (§13.7 rule 4). Instead, a
+small non-vendored token file defines, with React's values, every token that
+any of React's map components reads, that React's file defines and that core
+does not; scoped as core scopes themes (`:root` / `.tedi-theme--dark`, plus
+React's two width media queries where a value changes), with a header saying
+to delete each token once core ships it. `resources/scss/_map-component-tokens.scss`
+is the one case, and it already covers all twenty-two map components: a later
+map port adds no tokens, only checks. `tests/Components/MapComponentsTest.php`
+fails if the file ever defines a token core defines.
+
+Note the names: React's map palette calls itself `--button-primary-*` /
+`--button-neutral-*`, but core 6.14 defines no such token (core's buttons read
+`--button-main-*`), so defining them restyles nothing outside the map family.
 
 This replaces "are the class names stable" as the question to ask first.
 
@@ -996,8 +1026,11 @@ Sometimes a React-only component is built on a React primitive whose stylesheet
 **collides** with the Angular one this package already ships under the same
 class names. `content/table-card` was the case until Angular 10.0.0 shipped its
 own table card, which this package now ports instead (§13: Angular wins where
-both exist). **No component uses scoped vendoring today**; the rule and the
-worked example below are kept for the next one. The table card's rows were React's
+both exist). `tedi:map-button-group` uses it today (its React module styles the
+Angular button group's `.tedi-button-group`), with §12.1's attribute scope on a
+`display: contents` wrapper, because the module styles the root class itself
+and `meta.load-css` only nests selectors as descendants; see
+`map-button-group.composition.scss`. The table card remains the worked example. The table card's rows were React's
 `TextGroupList`, styled by React's `text-group.module.scss`, which also styles
 `.tedi-text-group` and `.tedi-text-group--horizontal`, the classes Angular's
 `<tedi:text-group>` uses. A global `@use` would restyle every Angular text group
@@ -1053,3 +1086,36 @@ already owns. The card is therefore rendered with Angular's `<tedi:card>` /
 `<tedi:card-content>`. The separator's one declaration is restated in the glue
 file, scoped to `.tedi-table-card`, under React's class name. That is a
 documented divergence in the §13.3 sense, recorded in the component's docblock.
+
+### 13.8 Naming React's map components
+
+React's `community/components/map-components/` is one family of twenty-two
+components, and several of its names are taken here by TEDI-Ready components
+(`button-group`, `sheet`, `carousel`, `timeline`; `dropdown` and `select` as
+the bare names). §12.1 handles one collision at a time; the map family gets
+one scheme up front, so no later port has to rename a shipped tag:
+
+1. **Tag:** `map-` + the React directory name, unless that name already
+   contains `map`: `map-button`, `map-dropdown`, `map-select`, `map-info`,
+   `map-accordion`, `map-layer`, `map-preview` and `base-map-selection` keep
+   theirs; `button-group` → `map-button-group`, `edit-actions` →
+   `map-edit-actions`, `left-panel` → `map-left-panel`, `right-panel` →
+   `map-right-panel`, `sheet` → `map-sheet`, `legend` → `map-legend`,
+   `carousel` → `map-carousel`, `comparison` → `map-comparison`, `scale-bar`
+   → `map-scale-bar`, `timeline` → `map-timeline`, `color-and-icon-picker`
+   → `map-color-and-icon-picker`, `directions` → `map-directions`.
+   Subcomponents append to that (`map-left-panel-header`,
+   `map-accordion-item`). `resizer` and `split-pane` predate the scheme and
+   keep their tags: they are generic, and React's dock panel uses the resizer
+   too.
+2. **Classes:** React's, verbatim (`tedi-button-group`, `tedi-sheet`,
+   `tedi-timeline`). Where they collide with an Angular sheet's classes
+   (`button-group`, `sheet`, `timeline` do; nothing else in the family does),
+   the React module loads scoped under `data-tedi-map-<name>` (§13.7).
+3. **SCSS:** vendored under `resources/scss/components/map-components/<React
+   directory>/`, file names verbatim (§13.2), and `@use`d in the
+   map-components block of `index.scss`. A glue file's name must not share
+   its first segment with the module it loads (Sass namespaces collide):
+   `map-button-group.composition.scss`, not `button-group.composition.scss`.
+4. **Stories:** `Community/Map components/<React title>` (§13.4). React files
+   the map button group's stories under `MapButton`, so they live there.
