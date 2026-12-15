@@ -215,6 +215,9 @@ export function mount(root, options, model) {
             appliedDisabled = disabled;
             quill.enable(!disabled);
             setAttribute(host, 'disabled', disabled ? 'disabled' : null);
+            // The hidden input is wire:ignore'd, so the server cannot update it.
+            const hidden = root.querySelector(':scope > input[type="hidden"]');
+            if (hidden) hidden.disabled = disabled;
         }
 
         const editor = quill.root;
