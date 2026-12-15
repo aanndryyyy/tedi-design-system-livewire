@@ -19,6 +19,8 @@
         'labelsPrevious' => 'Eelmine lehekülg',
         'labelsNext' => 'Järgmine lehekülg',
         'labelsPageSize' => 'Kirjete arv lehel',
+        'labelsPageTitle' => 'Vali lehekülg',
+        'labelsPageSizeTitle' => 'Kirjete arv lehel',
     ],
     'argTypes' => [
         'pageCount' => [
@@ -62,6 +64,14 @@
             'control' => 'text',
             'description' => 'Override for labels.pageSize.',
         ],
+        'labelsPageTitle' => [
+            'control' => 'text',
+            'description' => 'Override for labels.pageTitle — the page-jump modal heading below md.',
+        ],
+        'labelsPageSizeTitle' => [
+            'control' => 'text',
+            'description' => 'Override for labels.pageSizeTitle — the page-size modal heading below md.',
+        ],
     ],
 ])
 
@@ -76,6 +86,8 @@
         'previous' => $labelsPrevious,
         'next' => $labelsNext,
         'pageSize' => $labelsPageSize,
+        'pageTitle' => $labelsPageTitle,
+        'pageSizeTitle' => $labelsPageSizeTitle,
     ]"
     :page-url="fn ($p) => '?page='.$p"
 />
