@@ -59,6 +59,7 @@
  *   src/base-map-selection.js tediBaseMapSelection — the community base map selection's trigger breakpoint and transparency state
  *   src/map-comparison.js     tediMapComparison — the community map comparison's divider: pointer drag and the md axis switch
  *   src/map-timeline.js       tediMapTimeline — the community map timeline's needle: track click and head drag
+ *   src/map-directions.js     tediMapDirections — the community map directions: pointer and keyboard reordering, remove, swap, announcements
  */
 import { breakpoint } from './src/breakpoint.js';
 import { carousel } from './src/carousel.js';
@@ -101,6 +102,7 @@ import { mapSheet } from './src/map-sheet.js';
 import { baseMapSelection } from './src/base-map-selection.js';
 import { mapComparison } from './src/map-comparison.js';
 import { mapTimeline } from './src/map-timeline.js';
+import { mapDirections } from './src/map-directions.js';
 
 function register(Alpine) {
     Alpine.data('tediBreakpoint', breakpoint);
@@ -149,6 +151,7 @@ function register(Alpine) {
     Alpine.data('tediBaseMapSelection', baseMapSelection);
     Alpine.data('tediMapComparison', mapComparison);
     Alpine.data('tediMapTimeline', mapTimeline);
+    Alpine.data('tediMapDirections', mapDirections);
 }
 
 if (window.Alpine) {
