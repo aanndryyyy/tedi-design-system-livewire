@@ -17,8 +17,8 @@
     'padding' => 1,
     /** Set by a group: drops the top border, the footer belongs to the group. */
     'inGroup' => false,
-    /** Set by a group: the group's background. */
-    'background' => 'primary',
+    /** Set by a group: the group's background color. */
+    'backgroundColor' => 'primary',
 ])
 
 @use('Tedi\Livewire\View\TableCardRows')
@@ -32,7 +32,7 @@
     'tedi-table-card-actions',
     'tedi-table-card-actions--in-group' => (bool) $inGroup,
 ]) }}>
-    <tedi:card-content class="tedi-table-card-actions__content" :background="$background" :padding="$resolvedPadding">
+    <tedi:card-content class="tedi-table-card-actions__content" :background-color="$backgroundColor" :padding="$resolvedPadding">
         {{ $slot }}
     </tedi:card-content>
 </tedi-table-card-actions>

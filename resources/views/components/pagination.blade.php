@@ -26,7 +26,7 @@
       paint the field surface.
     - The per-breakpoint layout overrides (`xs`…`xxl`, each a
       `PaginationBreakpointInputs` of `align` / `showArrowLabels` /
-      `arrowVariant` / `dividerPosition` / `background`) are resolved by
+      `arrowVariant` / `dividerPosition` / `backgroundColor`) are resolved by
       `BreakpointService` at runtime and are not ported (CONVENTIONS.md §7.1):
       the base inputs are the only ones read.
     - `align="between"` (the default) is not emitted as
@@ -71,8 +71,10 @@
     'siblingCount' => 1,
     /** Override any of the default text/aria labels (see $defaultLabels below). */
     'labels' => [],
-    /** white|transparent */
-    'background' => 'white',
+    /** white|transparent. Default: white. */
+    'backgroundColor' => null,
+    /** Deprecated (Angular 10.1.0-rc.3, React 21.1.0-rc.3): use `backgroundColor`. */
+    'background' => null,
     /** top|bottom|none */
     'dividerPosition' => 'top',
     /** between|left|right — `left` / `right` group the slots at the start / end instead of spreading them across the full width. */
@@ -206,7 +208,7 @@
     data-name="tedi-pagination"
     {{ $attributes->class([
         'tedi-pagination',
-        'tedi-pagination--bg-'.$background,
+        'tedi-pagination--bg-'.($backgroundColor ?? $background ?? 'white'),
         'tedi-pagination--divider-'.$dividerPosition => $dividerPosition !== 'none',
         'tedi-pagination--align-'.$align => $align !== 'between',
         'tedi-pagination--no-pager' => ! $showPager,

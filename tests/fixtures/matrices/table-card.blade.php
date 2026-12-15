@@ -47,7 +47,7 @@
     <tedi:table-card-row label="Vanus" value="25" />
     <x-slot:groups>
         @foreach (['tertiary', 'primary'] as $background)
-            <tedi:table-card-group :background="$background" layout="vertical" :columns="2">
+            <tedi:table-card-group :background-color="$background" layout="vertical" :columns="2">
                 <tedi:table-card-row label="Tõend" value="COVID-19" />
                 <x-slot:actions>Vaata</x-slot:actions>
             </tedi:table-card-group>

@@ -5,8 +5,9 @@
 // Port of `src/tedi/components/navigation/table-of-contents/`. Upstream's TOC
 // is CONTROLLED: the consumer owns `activeId` (scroll-spy, routing, clicks)
 // and the component only renders it. So this module has no scroll spy of its
-// own — that moved into the consumer, exactly as upstream's StickyInLayout
-// story does it. What it does own:
+// own: the consumer wires one, as upstream's StickyInLayout story does with
+// its opt-in `scrollSpy()` helper — here `tediScrollSpy` (scroll-spy.js),
+// bound with `x-model.parent="activeId"`. What it does own:
 //
 //   tableOfContents(config)
 //     - `activeId` as reactive state, so a consumer can drive it from Alpine

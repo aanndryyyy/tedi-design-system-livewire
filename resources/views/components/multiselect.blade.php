@@ -52,7 +52,7 @@
       stylesheet, the second is styled nowhere at all (CONVENTIONS.md §4).
 
     * The panel is the TEDI-ready card, as upstream now uses too (#607):
-      `tedi:card background="primary" :padding="0"` around a bare
+      `tedi:card background-color="primary" :padding="0"` around a bare
       `tedi:card-content`, which inherits both from the card.
 
     * Upstream deprecates this component (Angular 9, #705: "Use Select with
@@ -348,7 +348,7 @@
 
     <tedi:card
         class="tedi-select__dropdown"
-        background="primary"
+        background-color="primary"
         :padding="0"
         x-ref="panel"
         x-show="open"

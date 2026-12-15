@@ -2,6 +2,63 @@
 
 ## Unreleased
 
+### Angular 10.1.0-rc.4 / React 22.0.0-rc.1 sync
+
+Syncs Angular 10.1.0-rc.1 → 10.1.0-rc.4 and React 21.0.1-rc.1 → 22.0.0-rc.1;
+core stays on 6.14.0. No breaking changes in the port. React 22's one breaking
+change (`category-search`'s `maxPanelHeight`) is in a component this package
+does not port.
+
+Dependencies
+
+- `sass` 1.108.2 → 1.109.0 (new deprecations for `color.opacity()` /
+  `color.alpha()` and non-identifier `sass:meta` strings; neither is used, and
+  the compiled `dist/tedi.css` was byte-identical).
+- Storybook app: `livewire/livewire` 4.4.11 → 4.4.12 (security fixes),
+  `laravel/framework` 12.75.0 → 12.77.0 and transitive Symfony patch releases.
+  Laravel stays on 12: Blast caps it.
+- `phpunit/phpunit` stays on 13.4.x: `orchestra/testbench-core` 11.7.0 still
+  conflicts with 13.5.0 and later.
+
+`background` → `background-color` (Angular #950, React #1178)
+
+- `card`, `card-content`, `card-header`, `card-icon`, `icon`, `pagination`,
+  `horizontal-stepper` and `table-card-group` take a new `background-color`
+  prop. `background` keeps working as a **deprecated** alias; when both are
+  set, `background-color` wins. Defaults are unchanged.
+- `card-content` resolves as Angular does: its own `background-color`, its own
+  `background`, the card's `background-color`, the card's `background`, then
+  `primary`.
+- The internal `background` prop of `table-card-actions` (set by the group, not
+  written by consumers) is renamed `background-color`.
+
+`checkbox`
+
+- The tick and dash are drawn with CSS masks instead of the Material Symbols
+  font (Angular #992), so they show before the icon font loads and follow
+  forced-colors mode. No markup change.
+
+`table-of-contents`
+
+- New `tediScrollSpy` Alpine behaviour (Angular #963, React #1220): an opt-in
+  scope around a table of contents that tracks which section is being read
+  and drives the TOC's `activeId`, with `scrollToSection(id)` for clicks. See
+  `resources/js/src/scroll-spy.js` and the Sticky In Layout story, which now
+  uses it in place of its hand-rolled spy.
+
+Not ported
+
+- Angular's radio-group fix (#985, a `[(value)]` binding of `null` enters
+  managed mode): here `managed` is an explicit prop and `value` never switches
+  it on, so there is nothing to change.
+- React's `tag` fix (#1117, the spinner replaces the close button while
+  loading): `tedi:tag` already does this (Angular's template).
+- React's table-of-contents fix (#993, scroll to the top when the first item
+  becomes active): `scroll-active-into-view` already does this (Angular
+  10.0.0-rc.29).
+- React's `category-search` filter validation and search-on-open (#1237): the
+  component is React-only and not ported.
+
 ### Angular 10.1.0-rc.1 / React 21.0.1-rc.1 sync
 
 Syncs Angular 10.0.0 → 10.1.0-rc.1 and React 21.0.0 → 21.0.1-rc.1; core stays

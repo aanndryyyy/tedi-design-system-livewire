@@ -339,6 +339,43 @@ class PromotedComponentsTest extends TestCase
         $this->assertStringContainsString("activeId === 'intro'", $html);
     }
 
+    /**
+     * Upstream's opt-in `scrollSpy()` helper (Angular 10.1.0-rc.2) is the
+     * `tediScrollSpy` behaviour. The TOC binds to it with `x-model.parent`
+     * (plain `x-model` would evaluate in the TOC's own scope, which has an
+     * `activeId` too), and its items call `scrollToSection` through Alpine's
+     * merged scope — so both must reach the TOC root and links verbatim.
+     */
+    public function test_table_of_contents_composes_with_the_scroll_spy(): void
+    {
+        $html = Blade::render(<<<'BLADE'
+            <div x-data="tediScrollSpy({ ids: ['a', 'b'] })">
+                <tedi:table-of-contents active-id="a" x-model.parent="activeId">
+                    <tedi:table-of-contents-item item-id="a">
+                        <tedi:link href="#a" x-on:click.prevent="scrollToSection('a')">A</tedi:link>
+                    </tedi:table-of-contents-item>
+                    <tedi:table-of-contents-item item-id="b">
+                        <tedi:link href="#b" x-on:click.prevent="scrollToSection('b')">B</tedi:link>
+                    </tedi:table-of-contents-item>
+                </tedi:table-of-contents>
+            </div>
+            BLADE);
+
+        $this->assertMatchesRegularExpression('/<tedi-table-of-contents[^>]*x-model\.parent="activeId"/', $html);
+        $this->assertStringContainsString('x-modelable="activeId"', $html);
+        $this->assertMatchesRegularExpression('/<a[^>]*href="#b"[^>]*x-on:click\.prevent="scrollToSection\(\'b\'\)"/', $html);
+
+        $entry = file_get_contents(__DIR__.'/../../resources/js/tedi.js');
+        $this->assertStringContainsString("import { scrollSpy } from './src/scroll-spy.js';", $entry);
+        $this->assertStringContainsString("Alpine.data('tediScrollSpy', scrollSpy)", $entry);
+        $this->assertStringContainsString('tediScrollSpy', file_get_contents(__DIR__.'/../../dist/tedi.js'));
+
+        // Upstream's constants: the -55% bottom margin and the 100ms scroll-idle hold.
+        $module = file_get_contents(__DIR__.'/../../resources/js/src/scroll-spy.js');
+        $this->assertStringContainsString('rootMargin: `-${offset}px 0px -55% 0px`', $module);
+        $this->assertStringContainsString('const SCROLL_IDLE_MS = 100;', $module);
+    }
+
     public function test_table_of_contents_collapsible_bar_and_sheet(): void
     {
         $html = Blade::render(<<<'BLADE'

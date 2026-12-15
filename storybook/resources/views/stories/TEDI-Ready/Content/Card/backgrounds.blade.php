@@ -20,7 +20,7 @@
 
 <tedi:row cols="1" gap="4">
     @foreach ($backgrounds as $bg)
-        <tedi:card :background="$bg">
+        <tedi:card :background-color="$bg">
             <tedi:card-content>
                 <tedi:text as="p" :color="in_array($bg, $lightBackgrounds, true) ? 'white' : 'primary'">{{ $cabbageText }}</tedi:text>
             </tedi:card-content>

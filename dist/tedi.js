@@ -3638,6 +3638,165 @@
     };
   }
 
+  // resources/js/src/scroll-spy.js
+  var SCROLL_IDLE_MS = 100;
+  var SCROLL_TOLERANCE = 2;
+  var toOffset = (offset) => Math.max(0, Number(offset) || 0);
+  function resolveContainer(selector) {
+    if (!selector) return void 0;
+    try {
+      return document.querySelector(selector);
+    } catch (e) {
+      return null;
+    }
+  }
+  function isAtBottom(container) {
+    if (container) {
+      return container.scrollTop > 0 && container.scrollTop + container.clientHeight >= container.scrollHeight - SCROLL_TOLERANCE;
+    }
+    const root = document.documentElement;
+    return window.scrollY > 0 && root.clientHeight + window.scrollY >= root.scrollHeight - SCROLL_TOLERANCE;
+  }
+  function reachedTop(container, top) {
+    const root = document.documentElement;
+    const current2 = container ? container.scrollTop : window.scrollY;
+    const max = container ? container.scrollHeight - container.clientHeight : root.scrollHeight - root.clientHeight;
+    const target = Math.min(Math.max(0, top), Math.max(0, max));
+    return Math.abs(current2 - target) <= SCROLL_TOLERANCE;
+  }
+  function scrollSpy(config = {}) {
+    const selector = config.scrollContainer || "";
+    const offset = toOffset(config.offset);
+    const initialIds = Array.isArray(config.ids) ? config.ids.slice() : [];
+    const s = {
+      picked: void 0,
+      locked: false,
+      unlockTimer: void 0,
+      heldContainer: void 0,
+      heldTop: 0,
+      pickActiveNow: void 0,
+      disconnect: void 0,
+      offMorph: void 0,
+      reconnectQueued: false,
+      // The spy's own scope. `scrollToSection` is called from inside the TOC,
+      // where `this` is the TOC's merged scope (which has its own `activeId`),
+      // so state is always read and written here, never through `this`.
+      self: void 0
+    };
+    return {
+      activeId: initialIds[0],
+      ids: initialIds,
+      init() {
+        s.self = this;
+        this.$watch("ids", () => {
+          this._sync();
+          this._connect();
+        });
+        this._connect();
+        const livewire = window.Livewire;
+        if (livewire && typeof livewire.hook === "function") {
+          const off = livewire.hook("morphed", () => {
+            if (s.reconnectQueued) return;
+            s.reconnectQueued = true;
+            queueMicrotask(() => {
+              s.reconnectQueued = false;
+              this._connect();
+            });
+          });
+          s.offMorph = typeof off === "function" ? off : void 0;
+        }
+      },
+      destroy() {
+        if (s.disconnect) s.disconnect();
+        if (s.offMorph) s.offMorph();
+        clearTimeout(s.unlockTimer);
+      },
+      scrollToSection(id) {
+        const section = document.getElementById(id);
+        const container = resolveContainer(selector);
+        if (!section || container === null) return;
+        const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const behavior = reduced ? "instant" : "smooth";
+        const sectionTop = section.getBoundingClientRect().top;
+        const top = container ? container.scrollTop + sectionTop - container.getBoundingClientRect().top - offset : window.scrollY + sectionTop - offset;
+        const self = s.self || this;
+        s.picked = id;
+        self._sync();
+        s.heldContainer = container;
+        s.heldTop = top;
+        self._holdUntilScrollSettles();
+        (container || window).scrollTo({ top, behavior });
+      },
+      /** Upstream's computed `activeId`: the picked id while it is in `ids`, else the first. */
+      _sync() {
+        const self = s.self || this;
+        const ids = self.ids || [];
+        const next = s.picked !== void 0 && ids.includes(s.picked) ? s.picked : ids[0];
+        if (self.activeId !== next) self.activeId = next;
+      },
+      _pick(id) {
+        s.picked = id;
+        this._sync();
+      },
+      _holdUntilScrollSettles() {
+        s.locked = true;
+        clearTimeout(s.unlockTimer);
+        s.unlockTimer = setTimeout(() => {
+          s.locked = false;
+          if (!reachedTop(s.heldContainer, s.heldTop) && s.pickActiveNow) s.pickActiveNow();
+        }, SCROLL_IDLE_MS);
+      },
+      /** Upstream's `afterRenderEffect` body: (re)observe `ids` inside the current container. */
+      _connect() {
+        if (s.disconnect) s.disconnect();
+        s.disconnect = void 0;
+        const ids = (this.ids || []).slice();
+        const container = resolveContainer(selector);
+        if (s.locked && container !== s.heldContainer) {
+          s.locked = false;
+          clearTimeout(s.unlockTimer);
+        }
+        if (container === null || typeof IntersectionObserver === "undefined") return;
+        const visibility = /* @__PURE__ */ new Map();
+        const pickActive = () => {
+          if (s.locked) return;
+          if (isAtBottom(container)) {
+            this._pick(ids[ids.length - 1]);
+            return;
+          }
+          const visible = ids.find((id) => visibility.get(id));
+          if (visible) this._pick(visible);
+        };
+        s.pickActiveNow = pickActive;
+        const onScroll = () => {
+          if (s.locked) {
+            this._holdUntilScrollSettles();
+            return;
+          }
+          pickActive();
+        };
+        const observer = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => visibility.set(entry.target.id, entry.isIntersecting));
+            pickActive();
+          },
+          { root: container || null, rootMargin: `-${offset}px 0px -55% 0px` }
+        );
+        ids.forEach((id) => {
+          const section = document.getElementById(id);
+          if (section) observer.observe(section);
+        });
+        const scroller = container || window;
+        scroller.addEventListener("scroll", onScroll, { passive: true });
+        s.disconnect = () => {
+          observer.disconnect();
+          scroller.removeEventListener("scroll", onScroll);
+          s.pickActiveNow = void 0;
+        };
+      }
+    };
+  }
+
   // resources/js/src/scroll-visibility.js
   function scrollVisibility(config = {}) {
     const {
@@ -5506,6 +5665,7 @@
     Alpine.data("tediSkipLinks", skipLinks);
     Alpine.data("tediFileDropzone", fileDropzone);
     Alpine.data("tediInlineEdit", inlineEdit);
+    Alpine.data("tediScrollSpy", scrollSpy);
   }
   if (window.Alpine) {
     register(window.Alpine);

@@ -7,7 +7,7 @@
         'name' => 'account_circle',
         'size' => 24,
         'color' => 'primary',
-        'background' => '',
+        'backgroundColor' => '',
         'type' => 'outlined',
         'variant' => 'outlined',
         'label' => '',
@@ -37,7 +37,7 @@
                 'type' => ['summary' => 'IconColor'],
             ],
         ],
-        'background' => [
+        'backgroundColor' => [
             'control' => 'select',
             'options' => ['primary', 'secondary', 'brand-primary', 'brand-secondary'],
             'description' => 'Background color for the icon (adds a circular background).',
@@ -77,7 +77,7 @@
     :name="$name"
     :size="$size"
     :color="$color"
-    :background="$background ?: null"
+    :background-color="$backgroundColor ?: null"
     :type="$type"
     :variant="$variant"
     :label="$label ?: null"

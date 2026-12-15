@@ -23,8 +23,10 @@
 @props([
     /** Accessible label for the navigation landmark. */
     'ariaLabel' => null,
-    /** default|transparent */
-    'background' => 'default',
+    /** default|transparent. Default: default. */
+    'backgroundColor' => null,
+    /** Deprecated (Angular 10.1.0-rc.3, React 21.1.0-rc.3): use `backgroundColor`. */
+    'background' => null,
     /**
      * Collapse labels so only indicators plus the selected step's label are visible.
      * true — always collapsed. false — never. A breakpoint ('sm'|'md'|'lg'|'xl'|'xxl')
@@ -41,7 +43,7 @@
 
 <tedi-horizontal-stepper {{ $attributes->class([
     'tedi-horizontal-stepper',
-    'tedi-horizontal-stepper--transparent' => $background === 'transparent',
+    'tedi-horizontal-stepper--transparent' => ($backgroundColor ?? $background ?? 'default') === 'transparent',
     'tedi-horizontal-stepper--compact' => $compact === true,
     'tedi-horizontal-stepper--compact-'.$compactBreakpoint => $compactBreakpoint !== null,
 ])->merge(array_filter([

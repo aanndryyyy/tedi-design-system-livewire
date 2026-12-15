@@ -25,7 +25,7 @@
                 euismod non auctor sed, consequat in ligula.
             </tedi:text>
         </tedi:card-content>
-        <tedi:card-content background="secondary">
+        <tedi:card-content background-color="secondary">
             <tedi:text as="p">Parem</tedi:text>
         </tedi:card-content>
     </tedi:card-row>

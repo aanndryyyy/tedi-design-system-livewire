@@ -13,7 +13,9 @@
 
     CONTROLLED, like upstream: `active-id` marks the active item and nothing
     in the component moves it. Scroll-spy and click-to-scroll are the
-    consumer's (see the StickyInLayout story). For client-side control the
+    consumer's: wrap it in the opt-in `tediScrollSpy` scope and bind
+    `x-model.parent="activeId"` (see the StickyInLayout story and
+    resources/js/src/scroll-spy.js). For client-side control the
     root is an Alpine scope (`tediTableOfContents`) whose `activeId` is
     `x-modelable`, so `x-model` / `wire:model` on the component reach it and
     the items follow; with Livewire, re-rendering with a new `active-id` works

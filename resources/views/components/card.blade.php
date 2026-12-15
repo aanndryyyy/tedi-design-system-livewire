@@ -2,12 +2,14 @@
     TEDI Card.
     Port of angular/src/tedi/components/content/card/{card.component.ts,card.utils.ts}
 
-    `background` and `padding` are not classes on the card itself — they're
+    `backgroundColor` and `padding` are not classes on the card itself — they're
     defaults inherited by child `tedi-card-content`/`tedi-card-header`/
     `tedi-card-icon` blocks via @aware (mirrors Angular's `inject(CardComponent)`).
 --}}
 @props([
-    /** Default background for child content blocks. See card-content for the value list. */
+    /** Default background color for child content blocks. See card-content for the value list. */
+    'backgroundColor' => null,
+    /** Deprecated (Angular 10.1.0-rc.3, React 21.1.0-rc.3): use `backgroundColor`. */
     'background' => null,
     /** Default padding (rem number, or ['vertical'=>,'horizontal'=>] / ['top'=>,'right'=>,'bottom'=>,'left'=>]) for child content blocks. */
     'padding' => null,

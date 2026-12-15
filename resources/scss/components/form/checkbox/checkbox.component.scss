@@ -5,6 +5,10 @@ $focus-ring:
     var(--general-effect-colors-focus-outset-inner-shadow),
   0 0 0 var(--tedi-borders-03)
     var(--general-effect-colors-focus-outset-outer-shadow);
+
+// Material Symbols "check" and "remove" glyphs, drawn without the icon font (#992)
+$check-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z'/%3E%3C/svg%3E");
+$remove-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M200-440v-80h560v80H200Z'/%3E%3C/svg%3E");
 $selected-border-inset: calc(
   var(--general-border-width-selected) - var(--tedi-borders-01)
 );
@@ -99,25 +103,29 @@ input[tedi-checkbox][type="checkbox"] {
       position: absolute;
       top: 50%;
       left: 50%;
-      font-family: "Material Symbols Outlined", sans-serif;
-      font-size: var(--_checkbox-icon-size);
-      line-height: 1;
-      color: var(--_checkbox-icon);
-      content: "check";
+      width: var(--_checkbox-icon-size);
+      height: var(--_checkbox-icon-size);
+      content: "";
+      background-color: var(--_checkbox-icon);
+      mask-image: $check-icon;
+      mask-repeat: no-repeat;
+      mask-size: 100% 100%;
       transform: translate(-50%, -50%);
-      -webkit-font-smoothing: antialiased;
     }
   }
 
-  &:checked {
-    &::before {
-      content: "check";
-    }
+  &:indeterminate::before {
+    mask-image: $remove-icon;
   }
 
-  &:indeterminate {
+  @media (forced-colors: active) {
     &::before {
-      content: "remove";
+      forced-color-adjust: none;
+      background-color: CanvasText;
+    }
+
+    &:disabled::before {
+      background-color: GrayText;
     }
   }
 

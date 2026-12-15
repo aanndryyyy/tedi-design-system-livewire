@@ -12,7 +12,7 @@
 
 <tedi:row cols="1" gap="4">
     <tedi:card>
-        <tedi:card-header background="brand-primary">
+        <tedi:card-header background-color="brand-primary">
             <tedi:text as="h2" color="white">Pikema sisuga kaart</tedi:text>
         </tedi:card-header>
         <tedi:card-content style="display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem;">
@@ -27,7 +27,7 @@
     </tedi:card>
     <tedi:col>
         <tedi:card>
-            <tedi:card-header background="brand-primary">
+            <tedi:card-header background-color="brand-primary">
                 <tedi:text as="h2" color="white">Venitamata kaart</tedi:text>
             </tedi:card-header>
             <tedi:card-content style="display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem;">
@@ -39,7 +39,7 @@
         </tedi:card>
     </tedi:col>
     <tedi:card>
-        <tedi:card-header background="brand-primary">
+        <tedi:card-header background-color="brand-primary">
             <tedi:text as="h2" color="white">Venitatud sisuga kaart</tedi:text>
         </tedi:card-header>
         <tedi:card-content style="display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem;">
