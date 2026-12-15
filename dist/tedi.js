@@ -4053,6 +4053,7 @@
       _sliderRoot: null,
       _sliderOffMorph: null,
       _sliderOnReset: null,
+      _sliderForm: null,
       _sliderEndDrag: null,
       _sliderListeners: [],
       init() {
@@ -4093,21 +4094,21 @@
           });
           this._sliderOffMorph = typeof off === "function" ? off : null;
         }
-        const form = this._sliderRoot.closest("form");
-        if (form) {
+        this._sliderForm = this._sliderRoot.closest("form");
+        if (this._sliderForm) {
           this._sliderOnReset = () => setTimeout(() => this.sliderSync());
-          form.addEventListener("reset", this._sliderOnReset);
+          this._sliderForm.addEventListener("reset", this._sliderOnReset);
         }
       },
       destroy() {
-        var _a2, _b;
+        var _a2;
         this.sliderEndDrag();
         this._sliderListeners.forEach((off) => off());
         this._sliderListeners = [];
         (_a2 = this._sliderOffMorph) == null ? void 0 : _a2.call(this);
         this._sliderOffMorph = null;
-        const form = (_b = this._sliderRoot) == null ? void 0 : _b.closest("form");
-        if (form && this._sliderOnReset) form.removeEventListener("reset", this._sliderOnReset);
+        if (this._sliderForm && this._sliderOnReset) this._sliderForm.removeEventListener("reset", this._sliderOnReset);
+        this._sliderForm = null;
         this._sliderOnReset = null;
       },
       /**

@@ -60,6 +60,7 @@ export function slider(config = {}) {
         _sliderRoot: null,
         _sliderOffMorph: null,
         _sliderOnReset: null,
+        _sliderForm: null,
         _sliderEndDrag: null,
         _sliderListeners: [],
 
@@ -108,10 +109,12 @@ export function slider(config = {}) {
 
             // A native form reset restores the `value` attribute without
             // firing `input`.
-            const form = this._sliderRoot.closest('form');
-            if (form) {
+            // Kept: destroy() runs after the element has left the DOM, where
+            // closest() no longer finds the form.
+            this._sliderForm = this._sliderRoot.closest('form');
+            if (this._sliderForm) {
                 this._sliderOnReset = () => setTimeout(() => this.sliderSync());
-                form.addEventListener('reset', this._sliderOnReset);
+                this._sliderForm.addEventListener('reset', this._sliderOnReset);
             }
         },
 
@@ -122,8 +125,8 @@ export function slider(config = {}) {
             this._sliderOffMorph?.();
             this._sliderOffMorph = null;
 
-            const form = this._sliderRoot?.closest('form');
-            if (form && this._sliderOnReset) form.removeEventListener('reset', this._sliderOnReset);
+            if (this._sliderForm && this._sliderOnReset) this._sliderForm.removeEventListener('reset', this._sliderOnReset);
+            this._sliderForm = null;
             this._sliderOnReset = null;
         },
 

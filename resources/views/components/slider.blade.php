@@ -151,9 +151,13 @@
     // The formatter's output for every value the input can take, for the
     // browser (see the header). Values are min + i * step, rounded to the
     // decimals of min and step so 0.1 steps do not drift.
+    // canShowTooltip()
+    $canShowTooltip = $tooltip && ! $disabled;
+
+    // Only when the browser shows the value: the tooltip or the current-value label.
     $formats = null;
     $stepSize = (float) $step;
-    if (is_callable($valueFormatter) && $stepSize > 0 && $max >= $min) {
+    if (($canShowTooltip || $showCurrentValue) && is_callable($valueFormatter) && $stepSize > 0 && $max >= $min) {
         $count = (int) floor(($max - $min) / $stepSize + 1e-9) + 1;
         if ($count <= 1001) {
             $decimalsOf = static function (float $number): int {
@@ -170,8 +174,6 @@
         }
     }
 
-    // canShowTooltip()
-    $canShowTooltip = $tooltip && ! $disabled;
 
     // rightLabel()
     $rightLabel = $showCurrentValue ? $formattedValue : $maxLabel;
