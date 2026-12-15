@@ -60,8 +60,8 @@
     // The handles name the instructions (dnd-kit's aria-describedby); the
     // items are rendered before this view, so the id is written in here.
     $items = (string) $slot;
-    $items = str_replace('data-tedi-map-directions-handle', 'data-tedi-map-directions-handle aria-describedby="'.e($instructionsId).'"', $items);
-    $count = substr_count($items, 'data-tedi-map-directions-item=');
+    $items = preg_replace('/(\s)data-tedi-map-directions-handle(?=[\s>])/', '$1data-tedi-map-directions-handle aria-describedby="'.e($instructionsId).'"', $items);
+    $count = preg_match_all('/\sdata-tedi-map-directions-item="/', $items);
 @endphp
 
 <div

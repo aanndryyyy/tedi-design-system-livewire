@@ -7856,7 +7856,9 @@
           nodes,
           rects,
           index,
-          overIndex: -1,
+          // The keyboard starts over the item itself, so the first arrow
+          // key moves from there even within the first frame.
+          overIndex: mode === "keyboard" ? index : -1,
           startY: clientY,
           dy: 0,
           handle,
@@ -7886,9 +7888,15 @@
         } else if (handle) {
           on(handle, "blur", () => this._finish(false));
         }
-        requestAnimationFrame(() => {
-          if (s.drag === drag && drag.overIndex === -1) this._move(drag.dy, null);
-        });
+        if (mode === "keyboard") {
+          requestAnimationFrame(() => {
+            if (s.drag === drag && drag.overIndex === index) announce2(ANNOUNCE.over(idOf(wrapper), idOf(wrapper)));
+          });
+        } else {
+          requestAnimationFrame(() => {
+            if (s.drag === drag && drag.overIndex === -1) this._move(drag.dy, null);
+          });
+        }
       },
       /** Move the dragged item by `dy` px; `overIndex` given (keyboard) or found by closestCenter. */
       _move(dy, overIndex) {
