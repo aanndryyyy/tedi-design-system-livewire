@@ -22,11 +22,13 @@ class TediServiceProvider extends ServiceProvider
         Blade::anonymousComponentNamespace(__DIR__.'/../resources/views/components', 'tedi');
 
         // The class components (CONVENTIONS.md §5): explicit aliases, so they
-        // win for tedi::form-field / tedi::inline-edit (and so the short tags)
+        // win for tedi::form-field / tedi::inline-edit / tedi::map-button-group
+        // (and so the short tags)
         // while every other tedi::* tag still resolves through the anonymous
         // namespace above.
         Blade::component(View\Components\FormField::class, 'tedi::form-field');
         Blade::component(View\Components\InlineEdit::class, 'tedi::inline-edit');
+        Blade::component(View\Components\MapButtonGroup::class, 'tedi::map-button-group');
 
         $this->registerShortSyntax();
         $this->registerDirectives();

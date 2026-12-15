@@ -45,6 +45,7 @@
  *   src/file-selection.js     the pure helpers file-upload and file-dropzone share (accept matching, rejection summary, input files)
  *   src/inline-edit.js        tediInlineEdit — enter, commit and cancel an inline edit: keys, focus-out, revert, focus return
  *   src/scroll-spy.js         tediScrollSpy — which section is being read (a TOC's activeId) and scrollToSection(id)
+ *   src/map-dropdown.js       tediMapDropdown — tediOverlay + the community map dropdown's list navigation (map-dropdown, map-button)
  */
 import { breakpoint } from './src/breakpoint.js';
 import { carousel } from './src/carousel.js';
@@ -74,6 +75,7 @@ import { tableOfContents, tableOfContentsCollapsible } from './src/table-of-cont
 import { toastContainer } from './src/toast-container.js';
 import { fileDropzone } from './src/file-dropzone.js';
 import { inlineEdit } from './src/inline-edit.js';
+import { mapDropdown } from './src/map-dropdown.js';
 
 function register(Alpine) {
     Alpine.data('tediBreakpoint', breakpoint);
@@ -106,6 +108,7 @@ function register(Alpine) {
     Alpine.data('tediFileDropzone', fileDropzone);
     Alpine.data('tediInlineEdit', inlineEdit);
     Alpine.data('tediScrollSpy', scrollSpy);
+    Alpine.data('tediMapDropdown', mapDropdown);
 }
 
 if (window.Alpine) {
