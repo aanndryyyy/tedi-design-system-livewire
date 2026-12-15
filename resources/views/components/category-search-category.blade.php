@@ -27,7 +27,7 @@
     is drawn inline, since tedi:button has none; the loading spinner is a
     48 spinner at React's 36 through `--tedi-spinner-size`; the error message
     is inserted with x-if so its `role="alert"` announces. validateFilters'
-    result is not rendered for you, as React renders it in the fieldset: show
+    result is not rendered for you, unlike React, which renders it in the fieldset: show
     `validation` in the `validation` slot, or nothing appears while the form
     stays up.
 
