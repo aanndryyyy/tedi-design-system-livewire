@@ -62,6 +62,20 @@ Then in your layout:
 `@tediStyles` emits the stylesheet; `@tediScripts` emits the optional Alpine
 behaviour bundle (harmless to include — it emits nothing if not published).
 
+### The text editor's extra assets
+
+`<tedi:text-editor>` runs on [Quill 2](https://quilljs.com), which is **not**
+part of `tedi.js`. The same `vendor:publish` puts two more files next to it:
+`tedi-text-editor.js` (an ES module: Quill plus the editor) and
+`tedi-text-editor.css` (Quill's Snow theme). There is nothing to add to the
+layout: the first time Alpine initialises an editor, `tedi.js` imports the
+module and inserts the stylesheet ahead of the page's other stylesheets, from
+the URLs the component renders under `config('tedi.asset_path')`. A page without
+an editor never downloads either. The editor needs `@tediScripts`, and a
+browser with ES module `import()` (every evergreen browser). If you load the
+two files yourself (a bundler, a CDN), keep the stylesheet before `tedi.css`:
+some TEDI rules win over Snow's only by coming later.
+
 ### Themes
 
 Set `tedi-theme--default` (light) or `tedi-theme--dark` on `<html>`.
@@ -93,7 +107,11 @@ binds directly:
 <tedi:number-field wire:model="quantity" :value="$quantity" :min="0" />
 <tedi:toggle wire:model.live="enabled" :checked="$enabled" />
 <tedi:slider wire:model="volume" :value="$volume" :min="0" :max="100" />
+<tedi:text-editor wire:model="body" :value="$body" input-id="body" aria-label="Sisu" />
 ```
+
+`tedi:text-editor` has no native control: `wire:model` / `x-model` land on its
+root, which hands the value (Quill HTML) to the editor through `x-modelable`.
 
 Pass `:value` alongside `wire:model` on the text-like controls. Blade renders
 once on the server, so the control's initial paint comes from the `value` you
@@ -194,6 +212,7 @@ summary:
 | `modal` | Only the `[(open)]` template branch is ported. `ModalService` / `ModalRef` / `MODAL_DATA` and the `ConfigKey`s that exist only for them (`scrollBehavior`, `fullscreen`, `maxWidth`, `closeOnEscape`, `data`) are not, nor is the CDK focus trap. `ModalRef.canClose` becomes a cancelable `tedi-modal-close` event (`detail.reason`: `backdrop` \| `escape` \| `close-button` \| `programmatic`); Alpine's `close()` bypasses it. The heading-derived `aria-labelledby` is set by `tediModal` on open, not server-side. `tedi-modal--bottom` dropped — TEDI ships no rule for it |
 | `breadcrumbs` | The ellipsis dropdown is a `dropdown-role="list"` panel. `tedi-breadcrumbs__dropdown-item` is emitted although TEDI no longer ships a rule for it, because upstream documents it as the restyle hook for collapsed crumbs |
 | `multiselect` | Deprecated upstream (use TEDI-ready Select `multiple`); upstream removed its stories, so it has no Storybook entry. The deprecation console warning is not ported |
+| `text-editor` | Quill loads on demand from `dist/tedi-text-editor.js` (see [Installation](#the-text-editors-extra-assets)); inert without `@tediScripts`, and the editing area is empty until Quill starts (the value is never written into the page as markup). No `ControlValueAccessor`: `wire:model` / `x-model` on the component (`x-modelable`), `disabled` is a prop, `touched` / `dirty`, `reset()` and `focus()` are not ported. The value is always Quill HTML, as upstream (ngx-quill's other formats are not exposed by TEDI either). `modules` is a PHP array, so Quill handlers and binding functions cannot be passed (`null` bindings work). The form field's feedback text id is not added to `aria-describedby` (pass it yourself); the counter's is. `name` (a hidden input) is a Blade extension |
 | `table` | Markup layer only, the same spirit as `select`. `@tanstack/angular-table` is not ported, so sorting, filtering, selection and expansion **state** are the consumer's and come back in through `:columns` / `:rows`. With the engine go row virtualisation, drag reorder, column resizing and `state` persistence. The column filter popover is ported (`filterable` + an Htmlable `filterTemplate`, `filterActive`, `filter-popover-width`, `filter-actions`). Its draft state and `clearOnClose` are yours; the footer buttons run the column's `filterActionAttributes` and dispatch `tedi-table:filter-action` (detail `{column, action}`), then close. The small-viewport filter modal and `filterModalBreakpoint` / `filterModalFullscreen` are not ported: the popover is used at every width |
 | `carousel` | Content + navigation sit in `.tedi-carousel__body`, which `tedi:carousel-content` renders itself; an `overlay` navigation goes in its `navigation` slot instead of directly inside `tedi:carousel`. The looping clone buffer, wheel scrolling, per-breakpoint `slidesPerView`/`gap` and LiveAnnouncer are not ported |
 | `sidenav` | `SideNavService`'s signals become explicit props (`collapsed`, `mobile`, `mobileOpen`, `mobileItemOpen`); the sibling `sidenav.toggle` / `sidenav.overlay` talk to the nav over window events. `desktopBreakpoint` is not declared at all. The drawer `top` comes from `sidenav.toggle` over the `tedi-sidenav:toggle` event and is re-measured on window resize, not with a `ResizeObserver` on the header; `header.toggle` does not supply it. The open drawer's focus trap (`tediSidenav`) keeps the toggle, the overlay, the toast container and the announcer regions active; a Livewire morph of an element it made `inert` drops the attribute until the drawer reopens |
@@ -548,8 +567,8 @@ entry point (see
 below), `filter`, the `tedi/directives/`, and the components that exist only in
 React. As of Angular 10.0.0-rc.21 that covers every directory under
 `src/tedi/components/<group>/` (75), plus `filter` and the four directives:
-**158 Blade components** once sub-components are counted. With 9 from
-`community/` and 27 from React, that is **194** in total.
+**158 Blade components** once sub-components are counted. With 10 from
+`community/` and 27 from React, that is **195** in total.
 
 | Angular component | Blade tag |
 |---|---|
@@ -664,6 +683,7 @@ back in through `:columns` / `:rows` (see the divergences table above).
 | `<tedi:file-dropzone>` | The TEDI-Ready dropzone: the full markup and ARIA (a `role="button"` zone named by its label, instructions and `required` note), a native `<input type="file">` that `wire:model` binds, the file list rendered from `:files` (rejected first, `size` with `show-file-size`, `file-template` rows), error / success / hint texts, and Alpine for the picker, keyboard, drag and drop, label naming, announcements, focus after a removal and the client-side selection pipeline: `duplicates`, `accept` / `max-size` / `validator` checks, appending, the single-file trim, `keep-rejected-files` and the rejection summary | The ControlValueAccessor (`rejectedFiles` error, touched) and the `fileRemove` / `filesChange` outputs; `keep-rejected-files` in a single-file zone; `validator` as a function (it is a JS expression); a `file-template` for the rejected rows the client adds |
 | `<tedi:community-file-dropzone>` | Deprecated. Full markup, a native `<input type="file">` that `wire:model` binds, drag-and-drop into that input, and the file list / states rendered from `:files`, `state`, `has-error`, `error` | Angular's client-side file pipeline: `FileService` (append/replace, duplicate renaming), the `ControlValueAccessor`, and the `validators` / `validateIndividually` async validation that wrote `uploadState` |
 | `<tedi:multiselect>` | The full combobox: trigger, selected-value tags, clear button, and an anchored listbox panel with select-all and selectable groups | Per-option custom content, and pointing the panel's width at an arbitrary element (`dropdownWidthRef`) — it is the trigger's width or `auto` |
+| `<tedi:text-editor>` | The Quill 2 editor with upstream's toolbar, labels, Tab handling, states and ARIA, custom `modules`, the value as Quill HTML through `wire:model` / `x-model`, and the live character counter in a form field | The `ControlValueAccessor` (touched / dirty, `reset()`, `focus()`, reactive-forms validity); Quill handlers or binding functions in `modules`; automatic feedback-text ids in `aria-describedby` |
 | `<tedi:sheet>` | Open/close, backdrop and Escape dismissal, focus (`cdkFocusInitial`, Tab cycling, return), scroll lock, collapse, drag and snap points (`snapPointChange` as `tedi-sheet:snap-point-change`), the header and footer layouts, the visually hidden dismiss buttons | The CDK overlay (the sheet is rendered in place, fixed); detaching while closed (always behaves as `keepMounted`); the breakpoint form of `radius`; the `openChange` / `collapsedChange` outputs (use the Alpine `open` / `collapsed`). Header and footer projection is by named slot (`start`, `end`, `actions`, `content`) and by the `tedi-sheet-footer-end` attribute; the trigger is a wrapper whose first child gets the ARIA |
 | `<tedi:table-card>` | Every input of the card and its parts: both layouts, alignment, columns and `col-span`, label size and width, padding, row gap; the header (title, subtitle, heading level, title modifiers, end slot), selection with the title as the checkbox label, collapse (Alpine, with upstream's click guard), groups with their own layout and actions, the summary and the footer. React's `rows`, `summary` array, `default-open` and `default-selected` still work, deprecated | Breakpoint props (`[md]="{ columns: 2 }"`); `open` / `selected` set only the initial state (no two-way binding); the dev-mode warning for an unnamed collapsible card. The parts read the card's layout through `@aware`, so a part also finds a `padding` / `columns` / `label-size` written on an unrelated outer component when the card does not set one (an outer `<tedi:card :padding="0">`) — set it on the table card then; and inside another Blade component's own view, that component's same-named data wins even over the card's. `tedi-table-card-rows--vertical` is dropped (no rule) |
 | `<tedi:table-of-contents>`, `<tedi:table-of-contents-collapsible>` | Every input, both variants, sticky geometry, numbering, the active trail, `scroll-active-into-view`, the bottom bar + sheet with Escape/backdrop/link close and `hide-on-scroll` | The CDK Dialog (sheet rendered in place, fixed) and its focus trap |
@@ -675,7 +695,7 @@ to `tedi/`. Its components are built the same way — `ViewEncapsulation.None`,
 global BEM classes — so they port under the same rules; CONVENTIONS.md §12
 covers what differs (group mapping and the `Community/…` Storybook prefix).
 
-The five components that exist **only** there are ported:
+The six components that exist **only** there are ported:
 
 | Angular component | Blade tag |
 |---|---|
@@ -684,6 +704,7 @@ The five components that exist **only** there are ported:
 | `community/form/select/multiselect` | `<tedi:multiselect>` ⁷ ⁸ |
 | `community/navigation/vertical-stepper` | `<tedi:vertical-stepper>`, `<tedi:vertical-stepper-item>` |
 | `community/helpers/process-timeline` | `<tedi:process-timeline>`, `<tedi:process-timeline-item>`, `<tedi:process-timeline-title>`, `<tedi:process-timeline-description>` |
+| `community/text-editor` | `<tedi:text-editor>` ⁷ ¹² |
 
 ⁶ Angular is an attribute directive with no template; Blade has no directives,
 so it ports as a wrapper element carrying the same four host classes. It is the
@@ -698,17 +719,20 @@ which is what TEDI-Ready ships — prefer those in new code.
 tag-rendering multi-select combobox still has no other home in this package. It was buildable only once §11's anchoring engine existed — the
 "needs CDK Overlay" rationale in CONVENTIONS.md §7 item 4 is stale for anything
 that just needs a positioned panel.
+¹² Quill 2 ships as its own on-demand files, `dist/tedi-text-editor.js` and
+`.css`, never inside `dist/tedi.js` — the counterpart of Angular's separate
+entry point, which keeps `ngx-quill` / `quill` out of apps that do not use it.
+See [The text editor's extra assets](#the-text-editors-extra-assets).
 
 Everything else in `community/` duplicates a `tedi/` component under an older
 name (`accordion`, `card`, `checkbox`, `radio`, `select`, `modal`, `dropdown`,
 `dropdown-item`, `tabs`, `tag`, `status-badge`, `breadcrumbs`, `pagination`,
 `progress-bar`, `search`, `textarea`, `form-field`, `input-group`) or, since
 Angular 9, a component `tedi/` now ships itself (`floating-button`,
-`table-of-contents`), and is covered by the `tedi/` port. Three community-only
+`table-of-contents`), and is covered by the `tedi/` port. Two community-only
 components are still **not ported**: `input` (superseded by
-`<tedi:text-field>`), `table-styles` (a styling wrapper superseded by
-`<tedi:table>`) and `text-editor` (a wrapper around the `ngx-quill` / Quill
-editor, a client-side dependency this package does not carry).
+`<tedi:text-field>`) and `table-styles` (a styling wrapper superseded by
+`<tedi:table>`).
 
 ### Promoted to Angular `tedi/`
 
@@ -900,7 +924,7 @@ recorded and applies wherever Storybook honours it.
 Every Angular `TEDI-Ready` group now has a Blade counterpart, including
 `TEDI-Ready/Components/Overlay/*`. Under `Community/`, the community-only
 components that have upstream stories are present — `Form/FileDropzone`,
-`Helpers/ProcessTimeline` and `Navigation/VerticalStepper` — plus `Form/FormField`, which is where Angular
+`Form/TextEditor`, `Helpers/ProcessTimeline` and `Navigation/VerticalStepper` — plus `Form/FormField`, which is where Angular
 files the shared form-field stories, and React's `Layout/DockPanel`, `Map components/Resizer` and `Map components/SplitPane`. `multiselect` has none, because upstream
 removed its stories when it deprecated the component; `floating-button` and
 `table-of-contents` moved to `TEDI-Ready/Components/` with their promotion. `<tedi:choicegroup>` has no directory
@@ -922,6 +946,7 @@ divergences table above). Those are deliberately absent rather than faked:
 | `Ellipsis`: NoTooltip | Needs the `ResizeObserver` overflow measurement the CSS-clamp subset does not do |
 | `FileUpload` Docs page: the "With Reactive Forms" description | Documents Angular reactive forms (`FormControl`, `Validators.required`, the `rejectedFiles` error). Replaced by a note describing the Livewire equivalent (`wire:model` plus server validation) |
 | `FileDropzone` Docs page: the "Validation: keeping rejected files" and "With Reactive Forms" descriptions | Document the Angular form value and reactive forms. Replaced by notes describing the server-state equivalent |
+| Community `TextEditor` Docs page: the install paragraph and the "Error" description | The install paragraph tells Angular apps to install `ngx-quill` / `quill` and forward Quill's stylesheets; here Quill ships with the package and loads on demand. The Error description says the state follows a touched control; here it is explicit (`invalid`). Both replaced by notes |
 | `FileUpload` Docs page: the "Controlled Clearing" description | Documents Angular's two-way `[(files)]` binding, and says a one-way binding never reaches the field again — untrue for `:files`, which re-renders on every request. Replaced by a note |
 | `Tabs`: OverflowBehavior, WithSubTabs · `Pagination`: ResponsiveVisibility, ShowAll | The overflow "More" dropdown and the option-picker modal — both primitives now exist, but `tabs.list` and `pagination` are not wired to them |
 | `Card`: BreakpointProps · `TextGroup`, `ProgressBar`: Responsive · `Pagination`: ResponsiveAlign · `TableCard`: WithResponsiveLayout | Breakpoint props |
@@ -968,7 +993,7 @@ These React stories have no Blade equivalent:
 ## Development
 
 ```bash
-npm run build     # compile dist/tedi.css (+ js, fonts)
+npm run build     # compile dist/tedi.css (+ js, fonts, and the text editor's tedi-text-editor.js / .css)
 npm run watch     # recompile CSS on change
 composer test     # class-parity test suite
 ```
