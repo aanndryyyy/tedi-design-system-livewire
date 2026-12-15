@@ -261,4 +261,5 @@ return [
     "leftPanel" => "Külgpaneel",
     "leftPanelOpen" => "Ava paneel",
     "leftPanelClose" => "Sulge paneel",
+    "baseMapSelection.transparency" => "Nähtavus",
 ];

@@ -56,6 +56,9 @@
  *   src/map-accordion.js      tediMapAccordion, tediMapAccordionContent — the community map accordion's open list, expander and height animation
  *   src/map-layer.js          tediMapLayer — the community map layer tree's checkbox / select state
  *   src/map-sheet.js          tediMapSheet — the deprecated community map sheet: slide timers, dismissal, peek-mode drag
+ *   src/base-map-selection.js tediBaseMapSelection — the community base map selection's trigger breakpoint and transparency state
+ *   src/map-comparison.js     tediMapComparison — the community map comparison's divider: pointer drag and the md axis switch
+ *   src/map-timeline.js       tediMapTimeline — the community map timeline's needle: track click and head drag
  */
 import { breakpoint } from './src/breakpoint.js';
 import { carousel } from './src/carousel.js';
@@ -95,6 +98,9 @@ import { mapAccordion, mapAccordionContent } from './src/map-accordion.js';
 import { mapDropdown } from './src/map-dropdown.js';
 import { mapLayer } from './src/map-layer.js';
 import { mapSheet } from './src/map-sheet.js';
+import { baseMapSelection } from './src/base-map-selection.js';
+import { mapComparison } from './src/map-comparison.js';
+import { mapTimeline } from './src/map-timeline.js';
 
 function register(Alpine) {
     Alpine.data('tediBreakpoint', breakpoint);
@@ -140,6 +146,9 @@ function register(Alpine) {
     Alpine.data('tediMapAccordionContent', mapAccordionContent);
     Alpine.data('tediMapLayer', mapLayer);
     Alpine.data('tediMapSheet', mapSheet);
+    Alpine.data('tediBaseMapSelection', baseMapSelection);
+    Alpine.data('tediMapComparison', mapComparison);
+    Alpine.data('tediMapTimeline', mapTimeline);
 }
 
 if (window.Alpine) {

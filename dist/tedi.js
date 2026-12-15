@@ -2605,7 +2605,11 @@
         if (el.tagName === "BUTTON" || el.tagName === "A" && el.hasAttribute("href")) {
           return el;
         }
-        return el.querySelector("button, a[href], [tabindex]") || el;
+        var candidates = el.querySelectorAll("button, a[href], [tabindex]");
+        for (var i = 0; i < candidates.length; i++) {
+          if (candidates[i].getClientRects().length) return candidates[i];
+        }
+        return candidates[0] || el;
       }
     };
   }
@@ -7469,6 +7473,237 @@
     };
   }
 
+  // resources/js/src/base-map-selection.js
+  var clampTransparency = (value) => {
+    const next = Number(value);
+    if (Number.isNaN(next)) return 0;
+    return Math.min(100, Math.max(0, next));
+  };
+  function baseMapSelection(config) {
+    var _a2;
+    const cfg = config || {};
+    const s = {};
+    return {
+      mobile: false,
+      transparency: clampTransparency((_a2 = cfg.transparency) != null ? _a2 : 0),
+      init() {
+        s.root = this.$el;
+        s.query = window.matchMedia(`(min-width: ${BREAKPOINTS.md}rem)`);
+        s.onQuery = () => {
+          this.mobile = !s.query.matches;
+        };
+        s.query.addEventListener("change", s.onQuery);
+        s.onQuery();
+        this.$effect(() => this._sync(this.transparency));
+      },
+      destroy() {
+        var _a3;
+        (_a3 = s.query) == null ? void 0 : _a3.removeEventListener("change", s.onQuery);
+        s.root = null;
+      },
+      setTransparency(value) {
+        var _a3;
+        const next = clampTransparency(value);
+        this.transparency = next;
+        this._sync(next);
+        (_a3 = s.root) == null ? void 0 : _a3.dispatchEvent(new CustomEvent("tedi:transparency-change", { detail: { value: next }, bubbles: true }));
+      },
+      /** Focus the panel's first focusable element (FloatingFocusManager's initial focus). */
+      focusFirst(panel) {
+        var _a3;
+        const target = panel == null ? void 0 : panel.querySelector('button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])');
+        (_a3 = target || panel) == null ? void 0 : _a3.focus({ preventScroll: true });
+      },
+      _sync(value) {
+        if (!s.root) return;
+        const range = s.root.querySelector('[data-tedi-base-map-selection="range"]');
+        const field = s.root.querySelector('[data-tedi-base-map-selection="field"]');
+        if (range) {
+          if (Number(range.value) !== value) range.value = String(value);
+          const track = range.closest(".tedi-slider__track");
+          if (track) {
+            const min = Number(range.min) || 0;
+            const max = Number(range.max) || 100;
+            const progress = max === min ? 0 : (value - min) / (max - min) * 100;
+            track.style.setProperty("--tedi-slider-progress", `${progress}%`);
+            track.style.setProperty("--tedi-slider-progress-ratio", String(progress / 100));
+          }
+        }
+        if (field && field.value !== String(value)) {
+          field.value = String(value);
+        }
+      }
+    };
+  }
+
+  // resources/js/src/map-comparison.js
+  function mapComparison() {
+    const s = {};
+    return {
+      percent: 50,
+      mobile: false,
+      init() {
+        s.root = this.$el;
+        s.query = window.matchMedia(`(min-width: ${BREAKPOINTS.md}rem)`);
+        s.onQuery = () => {
+          this.mobile = !s.query.matches;
+          this._apply();
+        };
+        s.query.addEventListener("change", s.onQuery);
+        s.onQuery();
+        const livewire = window.Livewire;
+        if (livewire && typeof livewire.hook === "function") {
+          const off = livewire.hook("morphed", ({ el }) => {
+            if (el && s.root && el.contains(s.root)) this._apply();
+          });
+          s.offMorph = () => typeof off === "function" && off();
+        }
+      },
+      destroy() {
+        var _a2, _b;
+        (_a2 = s.query) == null ? void 0 : _a2.removeEventListener("change", s.onQuery);
+        (_b = s.offMorph) == null ? void 0 : _b.call(s);
+        s.root = null;
+      },
+      /** Upstream's handleMouseDown. */
+      mousedown(event) {
+        this._fromPoint(event.clientX, event.clientY);
+      },
+      /** Upstream's handleMouseMove: only while the primary button is held. */
+      mousemove(event) {
+        if (event.buttons !== 1) return;
+        this._fromPoint(event.clientX, event.clientY);
+      },
+      /** Upstream's handleTouchStart / handleTouchMove. */
+      touch(event) {
+        const touch = event.touches[0];
+        if (!touch) return;
+        this._fromPoint(touch.clientX, touch.clientY);
+      },
+      close() {
+        var _a2;
+        (_a2 = s.root) == null ? void 0 : _a2.dispatchEvent(new CustomEvent("tedi:close", { bubbles: true }));
+      },
+      _fromPoint(x, y) {
+        if (!s.root) return;
+        const rect = s.root.getBoundingClientRect();
+        const next = this.mobile ? (y - rect.top) / rect.height * 100 : (x - rect.left) / rect.width * 100;
+        this.percent = Math.max(0, Math.min(next, 100));
+        this._apply();
+      },
+      _apply() {
+        if (!s.root) return;
+        const clip = this.mobile ? `inset(0 0 ${100 - this.percent}% 0)` : `inset(0 ${100 - this.percent}% 0 0)`;
+        const left = s.root.querySelector(':scope > [data-tedi-map-comparison="left"]');
+        const indicator = s.root.querySelector(":scope > .tedi-comparison__drag-indicator");
+        if (left) {
+          left.style.clipPath = clip;
+          left.style.webkitClipPath = clip;
+        }
+        if (indicator) {
+          indicator.style.left = this.mobile ? "" : `${this.percent}%`;
+          indicator.style.top = this.mobile ? `${this.percent}%` : "";
+        }
+      }
+    };
+  }
+
+  // resources/js/src/map-timeline.js
+  function mapTimeline(config) {
+    const cfg = config || {};
+    const s = {};
+    return {
+      needle: cfg.needle || 0,
+      init() {
+        s.root = this.$el;
+        s.onMove = (event) => this._drag(event);
+        s.onUp = () => this._stopDrag();
+        const livewire = window.Livewire;
+        if (livewire && typeof livewire.hook === "function") {
+          const off = livewire.hook("morphed", ({ el }) => {
+            if (el && s.root && el.contains(s.root)) this._apply();
+          });
+          s.offMorph = () => typeof off === "function" && off();
+        }
+        if (window.ResizeObserver) {
+          s.observer = new ResizeObserver(() => this._sizeCanvas());
+          const bar = this._bar();
+          if (bar) s.observer.observe(bar);
+        }
+      },
+      destroy() {
+        var _a2, _b;
+        this._stopDrag();
+        (_a2 = s.observer) == null ? void 0 : _a2.disconnect();
+        (_b = s.offMorph) == null ? void 0 : _b.call(s);
+        s.root = null;
+      },
+      /** Upstream's handleClick on the track bar. */
+      click(event) {
+        const bar = this._bar();
+        if (!bar) return;
+        const rect = bar.getBoundingClientRect();
+        const position = cfg.vertical ? rect.height - (event.clientY - rect.top) : event.clientX - rect.left;
+        this._set(position, rect);
+      },
+      /** Upstream's handleDragStart on the needle head. */
+      dragStart(event) {
+        event.preventDefault();
+        event.stopPropagation();
+        this._stopDrag();
+        s.dragging = true;
+        window.addEventListener("mousemove", s.onMove);
+        window.addEventListener("mouseup", s.onUp);
+        this._cursor();
+      },
+      _drag(event) {
+        const bar = this._bar();
+        if (!s.dragging || !bar) return;
+        const rect = bar.getBoundingClientRect();
+        const position = cfg.vertical ? event.clientY - rect.top - 12 : event.clientX - rect.left;
+        this._set(position, rect);
+      },
+      _stopDrag() {
+        window.removeEventListener("mousemove", s.onMove);
+        window.removeEventListener("mouseup", s.onUp);
+        s.dragging = false;
+        this._cursor();
+      },
+      _set(position, rect) {
+        const size = cfg.vertical ? rect.height : rect.width;
+        if (size <= 0) return;
+        const clamped = Math.max(0, Math.min(position, size));
+        this.needle = clamped / size * 100;
+        this._apply();
+      },
+      _bar() {
+        return s.root ? s.root.querySelector(".tedi-timeline__track-bar") : null;
+      },
+      _cursor() {
+        var _a2;
+        const head = (_a2 = s.root) == null ? void 0 : _a2.querySelector(".tedi-timeline__needle-head");
+        if (head) head.style.cursor = s.dragging ? "grabbing" : "grab";
+      },
+      /** Upstream sizes the (empty) canvas to the bar on every resize. */
+      _sizeCanvas() {
+        var _a2;
+        const bar = this._bar();
+        const canvas = (_a2 = s.root) == null ? void 0 : _a2.querySelector(".tedi-timeline__tracks");
+        if (!bar || !canvas) return;
+        const rect = bar.getBoundingClientRect();
+        canvas.width = cfg.vertical ? 1 : Math.round(rect.width);
+        canvas.height = cfg.vertical ? Math.round(rect.height) : 1;
+      },
+      _apply() {
+        var _a2;
+        const needle = (_a2 = s.root) == null ? void 0 : _a2.querySelector(".tedi-timeline__needle");
+        if (!needle) return;
+        if (cfg.vertical) needle.style.top = `${this.needle}%`;
+        else needle.style.left = `${this.needle}%`;
+      }
+    };
+  }
+
   // resources/js/tedi.js
   function register(Alpine) {
     Alpine.data("tediBreakpoint", breakpoint);
@@ -7514,6 +7749,9 @@
     Alpine.data("tediMapAccordionContent", mapAccordionContent);
     Alpine.data("tediMapLayer", mapLayer);
     Alpine.data("tediMapSheet", mapSheet);
+    Alpine.data("tediBaseMapSelection", baseMapSelection);
+    Alpine.data("tediMapComparison", mapComparison);
+    Alpine.data("tediMapTimeline", mapTimeline);
   }
   if (window.Alpine) {
     register(window.Alpine);

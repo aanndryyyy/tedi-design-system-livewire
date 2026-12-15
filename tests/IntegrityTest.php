@@ -95,6 +95,7 @@ class IntegrityTest extends TestCase
             'vertical-progress-item' => ':index="0" title="Samm"',
             'map-accordion-item' => 'id="kihid"',
             'map-layer-item' => ':item="[\'id\' => \'kiht\', \'label\' => \'Kiht\']"',
+            'map-timeline' => 'initial-date="2025-05-06" min-date="2025-05-06" max-date="2025-12-30"',
         ];
 
         $failures = [];

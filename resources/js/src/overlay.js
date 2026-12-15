@@ -464,7 +464,15 @@ export function overlay(config) {
                 return el;
             }
 
-            return el.querySelector('button, a[href], [tabindex]') || el;
+            // The first one that is rendered: a trigger may hold alternatives
+            // of which only one is shown (tedi:base-map-selection's desktop
+            // and mobile buttons).
+            var candidates = el.querySelectorAll('button, a[href], [tabindex]');
+            for (var i = 0; i < candidates.length; i++) {
+                if (candidates[i].getClientRects().length) return candidates[i];
+            }
+
+            return candidates[0] || el;
         },
     };
 }
