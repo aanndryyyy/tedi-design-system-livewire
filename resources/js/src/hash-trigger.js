@@ -44,11 +44,14 @@ export function hashTrigger(config = {}) {
 
             // Upstream runs the check once on mount before subscribing, so a
             // page loaded at a matching hash scrolls without waiting for an
-            // event that has already fired.
-            this.handle();
-            this.isInitial = false;
-
-            window.addEventListener('hashchange', this.onHashChange);
+            // event that has already fired. Deferred a tick: `init()` runs
+            // before Alpine binds the element's other directives, so an
+            // `x-on:tedi:hash-match` on the same element would miss it.
+            this.$nextTick(() => {
+                this.handle();
+                this.isInitial = false;
+                window.addEventListener('hashchange', this.onHashChange);
+            });
         },
 
         destroy() {

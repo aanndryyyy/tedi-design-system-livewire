@@ -40,13 +40,12 @@ export function mapAccordion(config) {
         collapsed: false,
 
         isOpen(id) {
-            return this.openItems.includes(id);
+            return (this.openItems || []).includes(id);
         },
 
         toggle(id) {
-            this.openItems = this.isOpen(id)
-                ? this.openItems.filter((item) => item !== id)
-                : this.openItems.concat([id]);
+            const open = this.openItems || [];
+            this.openItems = open.includes(id) ? open.filter((item) => item !== id) : open.concat([id]);
             s.root.dispatchEvent(new CustomEvent('tedi:toggle-item', { detail: { id }, bubbles: true }));
         },
 
@@ -68,7 +67,6 @@ export function mapAccordionContent(id) {
         init() {
             s.wrapper = this.$el;
             s.inner = this.$el.firstElementChild;
-            s.first = true;
             this.$watch(() => this.isOpen(id), (open) => this._animate(open));
         },
 

@@ -34,7 +34,7 @@
 ])
 
 @php
-    $labelWidthStyle = is_int($labelWidth) || is_float($labelWidth) ? $labelWidth.'%' : $labelWidth;
+    $labelWidthStyle = is_numeric($labelWidth) ? $labelWidth.'%' : $labelWidth;
     $descriptionContent = $slot->isNotEmpty() ? $slot : $description;
 @endphp
 

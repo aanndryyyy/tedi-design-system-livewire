@@ -56,6 +56,8 @@
 
     Closing by the close button moves focus to the reopen tab, as upstream.
     Labels are React's `leftPanel*` keys (lang/*/tedi.php, CONVENTIONS.md §13.6).
+    `x-model` is evaluated in the component's own scope, so the bound
+    property must not be named `isOpen` (the scope's own): `x-model="open"`.
 --}}
 @props([
     /** Initial open state. With `x-model`, the bound value wins. */

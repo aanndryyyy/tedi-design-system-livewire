@@ -17,7 +17,12 @@
 
     The header and content read `id` and `disabled` from here, and all three
     read the accordion's `default-open-item` (`@aware`), so the server
-    renders the first open state without JS.
+    renders the first open state without JS. `@aware` reaches through slots,
+    so a form control in a `disabled` item's content that itself reads an
+    ancestor's `disabled` (`tedi:checkbox`, `tedi:radio`, `tedi:select`)
+    renders disabled too (upstream only stops the toggle), and a nested
+    `tedi:map-accordion` without its own `default-open-item` takes the outer
+    one's for its server render.
 --}}
 @props([
     /** The item id: the element id, the hash target, and the key in the accordion's open list. */

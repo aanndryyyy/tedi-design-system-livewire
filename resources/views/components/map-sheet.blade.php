@@ -57,6 +57,8 @@
 
     Upstream has no focus management, Escape handling or dialog role, and
     none is added.
+    `x-model` is evaluated in the component's own scope, so the bound
+    property must not be named `open` (the scope's own): `x-model="isOpen"`.
 --}}
 @props([
     /** Initial open state. With `x-model`, the bound value wins. */

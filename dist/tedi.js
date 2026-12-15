@@ -3857,9 +3857,11 @@
       init() {
         if (!id) return;
         this.onHashChange = () => this.handle();
-        this.handle();
-        this.isInitial = false;
-        window.addEventListener("hashchange", this.onHashChange);
+        this.$nextTick(() => {
+          this.handle();
+          this.isInitial = false;
+          window.addEventListener("hashchange", this.onHashChange);
+        });
       },
       destroy() {
         if (this.onHashChange) {
@@ -7107,10 +7109,11 @@
       openItems: Array.isArray(cfg.open) ? cfg.open.slice() : [],
       collapsed: false,
       isOpen(id) {
-        return this.openItems.includes(id);
+        return (this.openItems || []).includes(id);
       },
       toggle(id) {
-        this.openItems = this.isOpen(id) ? this.openItems.filter((item) => item !== id) : this.openItems.concat([id]);
+        const open = this.openItems || [];
+        this.openItems = open.includes(id) ? open.filter((item) => item !== id) : open.concat([id]);
         s.root.dispatchEvent(new CustomEvent("tedi:toggle-item", { detail: { id }, bubbles: true }));
       },
       toggleCollapsed() {
@@ -7128,7 +7131,6 @@
       init() {
         s.wrapper = this.$el;
         s.inner = this.$el.firstElementChild;
-        s.first = true;
         this.$watch(() => this.isOpen(id), (open) => this._animate(open));
       },
       destroy() {
