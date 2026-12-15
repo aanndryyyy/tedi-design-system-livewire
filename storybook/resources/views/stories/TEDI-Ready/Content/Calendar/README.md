@@ -8,12 +8,16 @@ footer projection slot (`tediCalendarFooter`).
 
 <!--
 Blade port notes (CONVENTIONS.md §7, CONTRACT.md §6): this port is a documented
-subset. `monthYearSelectType="dropdown"` — the Angular default — renders the header
-trigger only; the dropdown listbox panel needs an overlay component this package does
-not ship. Custom locales are not supported: month and weekday names come from the
+subset. `monthYearSelectType="dropdown"` — the Angular default — renders the header's
+month and year `tedi:dropdown` listboxes; picking an option dispatches
+`tedi-calendar-month-change` / `tedi-calendar-year-change` (detail: `date`,
+`currentMonth`, `month` / `year`) instead of moving the calendar, so a Livewire or
+Alpine owner re-renders it with the new `current-month`. Custom locales are not
+supported: month and weekday names come from the
 `date-picker.*` translation keys rather than `Intl`, so `localeCode` is dropped and
 `firstDayOfWeek` is an explicit numeric prop. Matcher/predicate inputs
 (`disabledMatchers`, `availableDays`, `unavailableDays`, `dayStatus`) become flat
-`Y-m-d` arrays and a `Y-m-d`-keyed map. The footer slot is the Blade named slot
+`Y-m-d` arrays and a `Y-m-d`-keyed map, plus port-only `minDate` / `maxDate` for the
+`{ before }` / `{ after }` matchers. The footer slot is the Blade named slot
 `<x-slot:footer>`.
 -->

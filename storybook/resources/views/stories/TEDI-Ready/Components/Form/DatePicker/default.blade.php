@@ -52,7 +52,7 @@
         'monthMode' => [
             'control' => 'radio',
             'options' => ['none', 'label', 'grid', 'dropdown'],
-            'description' => 'Month selector mode: none | label | grid | dropdown. The dropdown panel itself is not ported, so dropdown and grid both render only the trigger.',
+            'description' => 'Month selector mode: none | label | grid | dropdown. In this Blade port picking a month dispatches `tedi-date-picker-month-select` for the owner to re-render with.',
             'table' => [
                 'category' => 'inputs',
                 'type' => ['summary' => 'DatePickerSelectorMode'],
@@ -62,7 +62,7 @@
         'yearMode' => [
             'control' => 'radio',
             'options' => ['none', 'label', 'grid', 'dropdown'],
-            'description' => 'Year selector mode: none | label | grid | dropdown. The dropdown panel itself is not ported, so dropdown and grid both render only the trigger.',
+            'description' => 'Year selector mode: none | label | grid | dropdown. In this Blade port picking a year dispatches `tedi-date-picker-year-select` for the owner to re-render with.',
             'table' => [
                 'category' => 'inputs',
                 'type' => ['summary' => 'DatePickerSelectorMode'],

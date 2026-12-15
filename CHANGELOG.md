@@ -2,6 +2,50 @@
 
 ## Unreleased
 
+### Calendar month/year pickers
+
+`calendar-header`, `date-picker-header`
+
+- The `dropdown` month and year pickers are now real `<tedi:dropdown>`
+  listboxes, as upstream's are (README "Not ported" no longer lists them): the
+  shown month/year is `aria-selected`, fully disabled ones are
+  `aria-disabled`, and opening, Arrow/Home/End, Enter/Space, Escape, Tab and
+  focus return are `tediDropdown`'s. Picking an option dispatches a bubbling
+  `tedi-calendar-month-change` / `tedi-calendar-year-change` (detail `date`,
+  `currentMonth`, `month` / `year`) or `tedi-date-picker-month-select` /
+  `tedi-date-picker-year-select` (detail `value`); bind it with
+  `wire:tedi-calendar-month-change` and re-render with the new month.
+- New props: `calendar-header` `min-year`, `max-year`, `disabled-months`,
+  `disabled-years`, `month-offset`; `date-picker-header` `years`,
+  `disabled-months`, `disabled-years`.
+
+`calendar`, `date-picker`, `date-field`, `date-time-field`
+
+- `calendar` takes `min-year` / `max-year` (upstream's) and port-only
+  `min-date` / `max-date` (upstream's `{ before }` / `{ after }` matchers),
+  and works out which months and years have no selectable day left
+  (`Tedi\Livewire\View\CalendarAvailability`, a port of
+  `effectiveIsMonthDisabled()` / `effectiveIsYearDisabled()`). That drives the
+  header options, the month/year grids and the prev/next chevrons.
+- `date-field` gains `min-date`, `max-date`, `min-year`, `max-year`;
+  `date-time-field` gains `min-year`, `max-year`.
+- `date-picker` feeds its header the year range, the disabled months/years
+  and `canGoPrev` / `canGoNext` from `disabled-days`.
+- Stories: Calendar Disabled Matchers uses `min-date` for its `{ before }`
+  matcher; DateField Range gains the "min/max limits" field and uses
+  `min-date` for "past dates disabled"; DateField Default gains `minYear` /
+  `maxYear` controls.
+
+`modal`, overlay engine
+
+- `tedi:modal` ignores an Escape an overlay inside it already handled, so
+  Escape in a date-field modal's month dropdown closes only the dropdown, as
+  CDK does.
+- `tediOverlay` compensates for a `transform`ed ancestor, so a dropdown inside
+  the centred modal opens under its trigger.
+
+See README "Breaking changes in the calendar month/year pickers".
+
 ### Angular 10.1.0-rc.4 / React 22.0.0-rc.1 sync
 
 Syncs Angular 10.1.0-rc.1 → 10.1.0-rc.4 and React 21.0.1-rc.1 → 22.0.0-rc.1;

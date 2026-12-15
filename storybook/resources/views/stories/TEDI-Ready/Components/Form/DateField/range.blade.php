@@ -7,20 +7,12 @@
 ])
 
 {{--
-    Angular's minDate / maxDate / disablePast matchers have no server-side
-    analogue; they collapse into the flat `disabled-days` array (CALENDAR-SPEC
-    §4.1), so the "disabled past" field lists the days explicitly. Angular's
-    "Range with min/max limits" field is not ported: its limits are open-ended
-    matchers (two months ago … today) that a flat day list cannot express.
+    Angular's `disablePast` is the `{ before: today }` matcher; this port's
+    `min-date` is that matcher (strict, so today stays enabled), and it also
+    disables the earlier months and years in the header dropdowns. The
+    min/max field's limits are Angular's: two months ago (the 1st) … today.
     The start-only value is Angular's fixed reference date, 15.06.2026.
 --}}
-@php
-    $pastDays = [];
-    for ($i = 1; $i <= 7; $i++) {
-        $pastDays[] = date('Y-m-d', strtotime("-{$i} days"));
-    }
-@endphp
-
 <tedi:row :gap="3" :cols="2">
     <tedi:col>
         <tedi:text as="p">Default range</tedi:text>
@@ -29,6 +21,20 @@
                 <tedi:form.label for="range-default">Vahemik</tedi:form.label>
             </x-slot:label>
             <tedi:date-field input-id="range-default" mode="range" />
+        </tedi:form-field>
+    </tedi:col>
+    <tedi:col>
+        <tedi:text as="p">Range with min/max limits</tedi:text>
+        <tedi:form-field>
+            <x-slot:label>
+                <tedi:form.label for="range-limits">Vahemik</tedi:form.label>
+            </x-slot:label>
+            <tedi:date-field
+                input-id="range-limits"
+                mode="range"
+                :min-date="date('Y-m-d', mktime(0, 0, 0, (int) date('n') - 2, 1, (int) date('Y')))"
+                :max-date="date('Y-m-d')"
+            />
         </tedi:form-field>
     </tedi:col>
     <tedi:col>
@@ -54,7 +60,7 @@
             <tedi:date-field
                 input-id="range-disabled-past"
                 mode="range"
-                :disabled-days="$pastDays"
+                :min-date="date('Y-m-d')"
                 :open="true"
             />
         </tedi:form-field>
