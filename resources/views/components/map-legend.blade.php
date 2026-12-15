@@ -29,7 +29,7 @@
     'label' => null,
     /** The description text, or use the default slot. */
     'description' => null,
-    /** Sets `--label-width`: a number is a percentage, a string is used as is. */
+    /** Sets `--label-width`: a number or numeric string is a percentage; anything else is used as is. */
     'labelWidth' => null,
 ])
 
