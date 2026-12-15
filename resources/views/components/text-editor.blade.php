@@ -33,7 +33,10 @@
     user edits write the value; a value set from outside replaces the contents
     without echoing back. Pass `:value` alongside `wire:model` for the first
     paint. With `name`, a hidden input carries the value for a plain form
-    POST (a Blade extension; Angular has no native control here).
+    POST (a Blade extension; Angular has no native control here); it is
+    `wire:ignore`d so a morph cannot reset it to a stale server value. The
+    root never fires `change` or `blur`, so use plain `wire:model` or
+    `wire:model.live.debounce.*`, not `.blur` / `.change`.
 
     The value is never written into the page as markup: it reaches Quill as
     data and goes through Quill's clipboard converter (an inert DOMParser
@@ -181,6 +184,6 @@
     </quill-editor>
 
     @if ($name)
-        <input type="hidden" name="{{ $name }}" value="{{ $value }}" x-bind:value="editorValue" @disabled($isDisabled) />
+        <input type="hidden" name="{{ $name }}" value="{{ $value }}" x-bind:value="editorValue" @disabled($isDisabled) wire:ignore />
     @endif
 </tedi-text-editor>

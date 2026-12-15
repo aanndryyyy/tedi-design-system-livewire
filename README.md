@@ -74,7 +74,9 @@ the URLs the component renders under `config('tedi.asset_path')`. A page without
 an editor never downloads either. The editor needs `@tediScripts`, and a
 browser with ES module `import()` (every evergreen browser). If you load the
 two files yourself (a bundler, a CDN), keep the stylesheet before `tedi.css`:
-some TEDI rules win over Snow's only by coming later.
+some TEDI rules win over Snow's only by coming later. The module is loaded with
+`import()`, so when `ASSET_URL` points at another origin that origin must send
+CORS headers.
 
 ### Themes
 
@@ -112,6 +114,8 @@ binds directly:
 
 `tedi:text-editor` has no native control: `wire:model` / `x-model` land on its
 root, which hands the value (Quill HTML) to the editor through `x-modelable`.
+Use plain `wire:model` or `wire:model.live.debounce.500ms`: the root fires no
+`change` or `blur`, so `.blur` / `.change` never commit early.
 
 Pass `:value` alongside `wire:model` on the text-like controls. Blade renders
 once on the server, so the control's initial paint comes from the `value` you

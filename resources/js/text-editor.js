@@ -304,6 +304,10 @@ export function mount(root, options, model) {
             unwatch?.();
             quill.off('text-change', onTextChange);
             quill.off('selection-change', onSelectionChange);
+            // Leave the host empty, so a re-initialised component (a changed
+            // x-data expression) does not keep this instance's toolbar.
+            toolbar?.remove();
+            element.replaceChildren();
         },
     };
 }
