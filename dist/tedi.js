@@ -3846,6 +3846,133 @@
     };
   }
 
+  // resources/js/src/tabs-list.js
+  var OVERFLOW_CLASS = "tedi-tabs-list__items--overflow";
+  var TAB_SELECTOR = '[role="tab"]';
+  function tabsList(config = {}) {
+    const overflowMode = config.overflowMode === "scroll" ? "scroll" : "dropdown";
+    let host = null;
+    let list = null;
+    let resize = null;
+    let mutation = null;
+    let onScroll = null;
+    return {
+      overflowMode,
+      isOverflowing: false,
+      canScrollStart: false,
+      canScrollEnd: false,
+      /** [{ id, disabled, label }] for every trigger, in DOM order. */
+      tabs: [],
+      init() {
+        var _a2, _b;
+        host = this.$el;
+        list = host.querySelector('[role="tablist"]');
+        if (!list) return;
+        this.readTabs();
+        if (overflowMode === "dropdown") {
+          this.checkOverflow();
+        } else {
+          onScroll = () => this.updateScrollFade();
+          list.addEventListener("scroll", onScroll, { passive: true });
+          this.updateScrollFade();
+          this.$watch("tediActiveTab", () => this.$nextTick(() => this.scrollActiveIntoView()));
+          this.scrollActiveIntoView();
+        }
+        if (typeof ResizeObserver !== "undefined") {
+          resize = new ResizeObserver(() => this.measure());
+          resize.observe(host);
+        }
+        (_b = (_a2 = document.fonts) == null ? void 0 : _a2.ready) == null ? void 0 : _b.then(() => this.measure());
+        if (typeof MutationObserver !== "undefined") {
+          mutation = new MutationObserver(() => {
+            this.readTabs();
+            this.measure();
+          });
+          mutation.observe(list, {
+            childList: true,
+            subtree: true,
+            characterData: true,
+            attributes: true,
+            attributeFilter: ["disabled", "aria-disabled"]
+          });
+        }
+      },
+      destroy() {
+        resize == null ? void 0 : resize.disconnect();
+        mutation == null ? void 0 : mutation.disconnect();
+        if (list && onScroll) list.removeEventListener("scroll", onScroll);
+        host = null;
+        list = null;
+      },
+      showMore() {
+        return overflowMode === "dropdown" && this.isOverflowing && this.tabs.length > 1;
+      },
+      moreItems() {
+        const active2 = this.tediActiveTab;
+        return this.tabs.filter((tab) => tab.id !== active2);
+      },
+      measure() {
+        if (overflowMode === "scroll") {
+          this.updateScrollFade();
+        } else {
+          this.checkOverflow();
+        }
+      },
+      readTabs() {
+        this.tabs = this.triggers().map((el) => ({
+          id: el.id,
+          disabled: el.hasAttribute("disabled") || el.getAttribute("aria-disabled") === "true",
+          label: (el.textContent || "").trim()
+        }));
+      },
+      triggers() {
+        if (!list) return [];
+        return Array.from(list.querySelectorAll(TAB_SELECTOR)).filter((el) => el.closest('[role="tablist"]') === list);
+      },
+      trigger(id) {
+        return this.triggers().find((el) => el.id === id) || null;
+      },
+      checkOverflow() {
+        if (!host || !list || list.clientWidth === 0) return;
+        const wasCollapsed = list.classList.contains(OVERFLOW_CLASS);
+        if (wasCollapsed) list.classList.remove(OVERFLOW_CLASS);
+        const naturalWidth = list.scrollWidth;
+        if (wasCollapsed) list.classList.add(OVERFLOW_CLASS);
+        this.isOverflowing = naturalWidth > host.clientWidth;
+      },
+      updateScrollFade() {
+        if (overflowMode !== "scroll" || !list) return;
+        this.canScrollStart = list.scrollLeft > 0;
+        this.canScrollEnd = Math.ceil(list.scrollLeft + list.clientWidth) < list.scrollWidth;
+      },
+      scrollActiveIntoView() {
+        const el = this.trigger(this.tediActiveTab);
+        if (!el) return;
+        el.scrollIntoView({ block: "nearest", inline: "nearest" });
+        this.updateScrollFade();
+      },
+      /** The trigger's child nodes, cloned for a menu item. */
+      overflowContent(id) {
+        const el = this.trigger(id);
+        return el ? Array.from(el.childNodes).map((node) => node.cloneNode(true)) : [];
+      },
+      /**
+       * A menu item was activated (click, or Enter / Space through the
+       * dropdown's keyboard layer). `close` is the dropdown's hide.
+       */
+      select(item, close2) {
+        if (item.disabled) return;
+        const el = this.trigger(item.id);
+        if (el) {
+          el.click();
+        } else {
+          this.tediSelect(item.id);
+        }
+        close2();
+      }
+    };
+  }
+
   // resources/js/src/sidenav.js
   var KEEP_ACTIVE_SELECTOR = 'tedi-sidenav-overlay, tedi-toast-container, [id^="tedi-toast-announcer-"]';
   var TOGGLE_SELECTOR = "button[tedi-sidenav-toggle]:not(.tedi-sidenav-toggle--hidden)";
@@ -5666,6 +5793,7 @@
     Alpine.data("tediFileDropzone", fileDropzone);
     Alpine.data("tediInlineEdit", inlineEdit);
     Alpine.data("tediScrollSpy", scrollSpy);
+    Alpine.data("tediTabsList", tabsList);
   }
   if (window.Alpine) {
     register(window.Alpine);

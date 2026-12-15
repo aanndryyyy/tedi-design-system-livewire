@@ -45,6 +45,7 @@
  *   src/file-selection.js     the pure helpers file-upload and file-dropzone share (accept matching, rejection summary, input files)
  *   src/inline-edit.js        tediInlineEdit — enter, commit and cancel an inline edit: keys, focus-out, revert, focus return
  *   src/scroll-spy.js         tediScrollSpy — which section is being read (a TOC's activeId) and scrollToSection(id)
+ *   src/tabs-list.js          tediTabsList — the tab list's "More" dropdown and scroll fades
  */
 import { breakpoint } from './src/breakpoint.js';
 import { carousel } from './src/carousel.js';
@@ -65,6 +66,7 @@ import { rating } from './src/rating.js';
 import { resizer } from './src/resizer.js';
 import { scrollSpy } from './src/scroll-spy.js';
 import { scrollVisibility } from './src/scroll-visibility.js';
+import { tabsList } from './src/tabs-list.js';
 import { sheet } from './src/sheet.js';
 import { sidenav } from './src/sidenav.js';
 import { skipLinks } from './src/skip-links.js';
@@ -106,6 +108,7 @@ function register(Alpine) {
     Alpine.data('tediFileDropzone', fileDropzone);
     Alpine.data('tediInlineEdit', inlineEdit);
     Alpine.data('tediScrollSpy', scrollSpy);
+    Alpine.data('tediTabsList', tabsList);
 }
 
 if (window.Alpine) {
