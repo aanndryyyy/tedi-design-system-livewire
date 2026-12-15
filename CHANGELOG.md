@@ -170,6 +170,53 @@ See README "Breaking changes in the calendar month/year pickers".
 - New story: Without Tooltip. With Input Group and Custom Value link the
   slider and its field with `x-model`, as upstream's two-way binding does.
 
+### Field overlays and option-picker modals
+
+`date-field`, `time-field`
+
+- The open panel is placed by the new `tediFieldOverlay` with upstream's CDK
+  position lists: `date-field` tries the opener's alignment below the date
+  input, above it, then the other alignment below and above (4px);
+  `time-field` the `<tedi-popover>` list (`bottom-end`/`-start`, then above,
+  8px) plus its horizontal push. The first position that fits the viewport
+  wins, else the one showing the most; it is re-chosen on scroll and resize,
+  and re-applied after a Livewire morph. Without JS the panel keeps the
+  `absolute` first-position fallback.
+- `date-field` gains `hide-on-scroll`: a scroll outside the panel hides it and
+  dispatches `tedi-date-field-close` (`detail.reason: 'scroll'`).
+- `time-field` gains the modal branch (`time-picker-modal`): `modal`
+  (`true`/`false`/`sm`–`xl`, default `md`, resolved by the new
+  `tediTimeField`), `fullscreen` (declared, inert — upstream still styles it
+  only on the `ModalService` pane), `draft`. Confirm dispatches
+  `tedi-time-field-confirm` and focuses the input; Enter outside the picker
+  confirms; other closes dispatch `tedi-modal-close`.
+- The `time-field` popover panel now renders upstream's
+  `.tedi-popover__container` (`role="dialog"`, labelled by the field,
+  `data-placement`) around `<tedi:popover-content max-width="none">`, so it
+  has the popover border, radius and shadow.
+
+`pagination`
+
+- Below `md` the compact `current / total` trigger and the page-size trigger
+  replace the page list and `<select>` (`tediPagination`), each opening
+  `pagination-option-picker-modal`: page rows are `<a href>`s from `page-url`,
+  windowed like CDK virtual scroll (the 5000-page story renders ~30 rows),
+  scrolled to the selected row; page-size rows write the page-size `<select>`
+  and fire `input` / `change`. `show-modal-title` and the `pageTitle` /
+  `pageSizeTitle` labels now take effect.
+- Stories: Pagination Show All ported; Custom Labels sets `pageTitle` /
+  `pageSizeTitle`. TimeField Mobile Modal ported; TimeField Default gains
+  `modal` / `fullscreen`, DateField Default `hideOnScroll`.
+
+`modal`
+
+- `position="bottom"` places the dialog bottom-centre, `var(--modal-top-margin)`
+  above the viewport edge, as `ModalService`'s position strategy does, and
+  emits `tedi-modal--center` for the max-height.
+- `tedi.css`: the time-picker and pagination option-picker modal styles load
+  after the modal's, so their body-padding and content-overflow overrides win
+  on the standalone host (as `date-field-modal`'s already did).
+
 ### Angular 10.1.0-rc.4 / React 22.0.0-rc.1 sync
 
 Syncs Angular 10.1.0-rc.1 → 10.1.0-rc.4 and React 21.0.1-rc.1 → 22.0.0-rc.1;

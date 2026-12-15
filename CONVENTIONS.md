@@ -439,9 +439,11 @@ Use the same idiom on plain HTML tags too, so there is one way to do it.
    The single exception is a breakpoint-ish prop whose *name* does not signal
    this (`attachment`'s `verticalBelow`), which is declared and documented as
    inert precisely so it does not leak into the DOM looking like a real
-   attribute. If in doubt, omit. `date-field`'s `modal` is resolved client-side
-   instead (`tediDateField`), because it chooses between two whole branches,
-   both rendered, rather than a class.
+   attribute. If in doubt, omit. `date-field`'s and `time-field`'s `modal`
+   (`tediDateField`, `tediTimeField`) and `pagination`'s compact picker
+   below `md` (`tediPagination`) are resolved client-side instead, because
+   each chooses between two whole branches, both rendered, rather than a
+   class. Without JS the desktop branch shows.
 2. **`output()` events are not re-emitted.** Consumers bind Livewire/Alpine
    listeners directly to the rendered element.
 3. **Tooltip/dropdown/modal positioning** is ported, but by this package's own
@@ -489,7 +491,7 @@ or is shared by several components — currently `tediBreakpoint`,
 `tediFormField`, `tediFileUpload`, `tediProgressBar`, `tediMultiselect`, `tediSearch`,
 `tediModal`, `tediTableOfContents`, `tediTableOfContentsCollapsible`,
 `tediScrollVisibility`, `tediHashTrigger`, `tediSheet`, `tediProcessTimeline`,
-`tediRating`, `tediDateField`, `tediToastContainer`, `tediNumberField`,
+`tediRating`, `tediDateField`, `tediTimeField`, `tediFieldOverlay`, `tediPagination`, `tediToastContainer`, `tediNumberField`,
 `tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav`, `tediSkipLinks`, `tediInlineEdit`, `tediScrollSpy`, `tediCategorySearch`, `tediCategorySearchCategory`, `tediTabsList`, `tediSlider` and `tediTextEditor` (a loader only — see "On-demand modules" below). The header comment
 of `resources/js/tedi.js` lists them with one line each.
 
@@ -521,7 +523,9 @@ under `resources/js/src/`, exporting a factory of the same name:
 | `src/rating.js` | `rating` | The rating's hover preview and the live `--selected` / `--hover` classes, star glyph variant and star caption. Reads the checked radio; never writes the value (the radios are native, so `wire:model` / `x-model` own it) |
 | `src/toast-container.js` | `toastContainer`, `TediToast` | Upstream's `ToastService` + `toast-container.component.ts`. Clones a `tedi:toast` `<template>` prototype per toast, keeps the position groups, and runs the timer, pause on hover/focus, exit and close as upstream. Announces through `announcer.js`. The window `tedi-toast` listener and `window.TediToast` are registered once at module load and route to the most recent container, so several containers on a page never duplicate a toast. Slotted server toasts are adopted on init; the root is `wire:ignore`d |
 | `src/number-field.js` | `numberField` | The step buttons (±step, clamped, decimal-safe; fires `input` and `change`), the live disabled / invalid state recomputed on input, after a step and after a Livewire morph, and the polite value announcement |
-| `src/date-field.js` | `dateField` | Resolves a breakpoint-name `modal` on `tedi:date-field`: one `matchMedia` query off `breakpoint.js`'s BREAKPOINTS sets `modalActive`. The popover is `x-show`n off it and the modal's `tediModal` follows it with an `x-effect`. It holds viewport state only, never open state, so a Livewire morph cannot leave a stale flag |
+| `src/date-field.js` | `dateField`, `timeField` | Resolves a breakpoint-name `modal` on `tedi:date-field` (and, as the same factory, `tedi:time-field`): one `matchMedia` query off `breakpoint.js`'s BREAKPOINTS sets `modalActive`. The popover is `x-show`n off it and the modal's `tediModal` follows it with an `x-effect`. It holds viewport state only, never open state, so a Livewire morph cannot leave a stale flag |
+| `src/field-overlay.js` | `fieldOverlay` | Places the server-rendered picker panel of `date-field` / `time-field` (the scope sits on the panel; present = open). CDK's connected-position choice over the component's own position list (`pickConnectedPosition()` in `position.js`): first that fits the viewport, else the most visible; `fixed`, transformed-ancestor origin subtracted, re-chosen on scroll/resize/anchor or panel resize, re-applied when a Livewire morph restores the server's fallback `style`. Optional horizontal push and `hideOnScroll` (hides via `fieldOverlayHidden`, dispatches the configured close event). Private state in a closure |
+| `src/pagination.js` | `pagination` | `pagination`'s compact picker below `md` (`matchMedia`), the `picker` the two option-picker modals follow, the windowed page rows (48px rows, CDK's 240/480px buffers) with hrefs/labels filled from server templates, centring the selected row before reveal, and page-size rows written into the `<select>` |
 | `src/dock-panel.js` | `dockPanel`, `dockPanelSheet` | The community dock panel: collapse state, events, and the mobile presentation — moves the content/footer/action slot nodes between the docked panel and a `tediSheet`-based sheet (`dockPanelSheet` composes `sheet()` by property descriptors and reroutes Escape / drag-dismiss to the panel). Resizable mode: measures the panel and workspace, drives `tediResizer` with upstream's limits, clamps on workspace resize. Restores the server layout on Livewire `morph` and re-applies on `morphed`; private state lives in a closure, not on the Alpine object |
 | `src/resizer.js` | `resizer` | The community resizer: mouse drag of the wrapper's inline width/height between limits; re-applies the size after a Livewire morph. `configure()` / `size()` let `tediDockPanel` drive it |
 | `src/split-pane.js` | `splitPane` | The community split pane: mouse/touch drag and keyboard on the `role="separator"`, live `flex-grow` / `aria-valuenow`, `tedi:ratio-change` / `tedi:close`; re-applies the ratio after a Livewire morph |
@@ -828,6 +832,17 @@ Every anchored component wires the same three refs, and nothing else:
 
 Every `tediOverlay` config key is documented at the function in `src/overlay.js`. Do
 not add per-component positioning code to a template.
+
+### Server-opened panels (`tediFieldOverlay`)
+
+`date-field` and `time-field` render their picker panel under an explicit
+`open` prop, so `tediOverlay`'s open state does not fit them. Their panel
+carries `tediFieldOverlay` instead: it only places the panel it sits on,
+against a sibling `anchor`, with the component's CDK position list (upstream
+mounts both through `cdkConnectedOverlay` rather than
+`overlay-position.util.ts`). The server writes the first position as an
+`absolute` inline-style fallback; the scope replaces it with `fixed`
+coordinates.
 
 ---
 
