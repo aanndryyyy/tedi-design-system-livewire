@@ -8,7 +8,7 @@
  * inside `<tedi:tabs>`'s scope, so `tediActiveTab` and `tediSelect` are read
  * through Alpine's data stack.
  *
- * Kept from upstream:
+ * Kept from upstream (labelled with the scope's names, upstream's in parentheses):
  *
  *   checkOverflow()   overflowing = the tablist's natural scrollWidth >
  *                     the host's clientWidth. While collapsed, every
@@ -16,13 +16,13 @@
  *                     `--overflow` class is taken off for one synchronous
  *                     read and put back before the browser paints. A zero
  *                     clientWidth (hidden list) is not measured.
- *   showMore()        dropdown mode && overflowing && more than one trigger.
+ *   tediShowMore()    dropdown mode && overflowing && more than one trigger.
  *                     While it is on, the vendored SCSS hides every trigger
  *                     but the selected one, and the dropdown lists every
  *                     trigger but the selected one, disabled ones included
  *                     (as disabled items).
- *   moreItems()       the triggers that are not the active tab, in DOM order.
- *   select(id)        upstream's selectTab() → trigger.activate(): an anchor
+ *   tediMoreItems()   the triggers that are not the active tab, in DOM order.
+ *   tediMoreSelect()  upstream's selectTab() → trigger.activate(): an anchor
  *                     follows its link through a real click. A button is also
  *                     clicked rather than selected directly, so a consumer's
  *                     `wire:click` on `<tedi:tabs.trigger>` (README: the
