@@ -11,7 +11,9 @@
 
     Upstream's `onItemOpen(index)` callback is the bubbling `tedi:item-open`
     DOM event the items' edit buttons dispatch, with `{ index }` in its detail;
-    listen here with `x-on:tedi:item-open` (see the item's header).
+    listen here with `x-on:tedi:item-open` (see the item's header). The
+    listener needs an Alpine scope: a Livewire component, or an `x-data`
+    ancestor or `x-data` on this tag.
 
     The root is upstream's `VerticalSpacing size={0.5}`: `tedi:vertical-spacing`
     plus React's `role="presentation"`.

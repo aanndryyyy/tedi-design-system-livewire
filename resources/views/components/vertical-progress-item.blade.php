@@ -19,7 +19,8 @@
     `onItemOpen(index)`. Here it dispatches a bubbling `tedi:item-open` DOM
     event with `{ index }` in its detail (the same convention as
     `tedi:step-change` on `tedi:card-stepper`), so listen on the
-    `tedi:vertical-progress` with `x-on:tedi:item-open`. It needs Alpine, which
+    `tedi:vertical-progress` with `x-on:tedi:item-open`, inside an Alpine scope
+    (a Livewire component or an `x-data` ancestor). It needs Alpine, which
     Livewire ships. `edit-attributes` are merged onto the button for a direct
     binding instead (`['wire:click' => 'open(2)']`). Moving between steps is the
     application's state, as upstream: render the items back with new `state`s.
