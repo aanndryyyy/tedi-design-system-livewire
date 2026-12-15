@@ -157,13 +157,22 @@
     $showSearchButton = collect($textCategories)->contains(fn ($c) => $c['showSearchButton']);
     $mixedSearchButton = $showSearchButton && collect($textCategories)->contains(fn ($c) => ! $c['showSearchButton']);
 
-    $searchButton = $showSearchButton
-        ? array_filter([
-            'icon' => 'search',
-            'ariaLabel' => $resolvedLabels['search'],
-            'iconSize' => $searchButtonIconSize,
-        ], fn ($value) => $value !== null)
-        : null;
+    $buttonConfig = array_filter([
+        'icon' => 'search',
+        'ariaLabel' => $resolvedLabels['search'],
+        'iconSize' => $searchButtonIconSize,
+    ], fn ($value) => $value !== null);
+    $searchButton = $showSearchButton ? $buttonConfig : null;
+
+    // The mobile opener follows the selected category; a filter category
+    // leaves showSearchButton unset, which upstream shows.
+    $openerWantsButton = fn ($c) => $c['mode'] === 'category' || $c['showSearchButton'];
+    $openerButton = collect($categoryList)->contains($openerWantsButton) ? $buttonConfig : null;
+    $mixedOpenerButton = $openerButton !== null && ! collect($categoryList)->every($openerWantsButton);
+    $openerButtonAttributes = array_filter([
+        'x-on:click' => 'openMobile()',
+        'x-show' => $mixedOpenerButton ? "category.mode === 'category' || category.showSearchButton" : null,
+    ]);
 
     // Angular's input-group rules outrank the vendored `__suffix > button`
     // ones that set these (a `:not()` adds a class of specificity), where
@@ -241,8 +250,8 @@
                     :size="$size"
                     :disabled="$disabled"
                     :clearable="false"
-                    :button="$searchButton"
-                    :button-attributes="['x-on:click' => 'openMobile()']"
+                    :button="$openerButton"
+                    :button-attributes="$openerButtonAttributes"
                     readonly
                     aria-haspopup="dialog"
                     x-bind:aria-expanded="isOpen ? 'true' : 'false'"
@@ -436,7 +445,7 @@
         :size="$size === 'small' ? 'small' : 'default'"
         style="--_tedi-modal-max-width: 100vw; --modal-border-outer: transparent"
         x-effect="open = isMobile && isOpen"
-        x-on:tedi-modal-close="onModalClose($event)"
+        x-on:tedi-modal-close.self="onModalClose($event)"
     >
         <tedi:modal-header>
             <h3>{{ $resolvedLabels['searchInput'] }}</h3>

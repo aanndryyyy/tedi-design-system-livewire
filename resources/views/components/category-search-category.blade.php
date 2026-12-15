@@ -26,7 +26,10 @@
     below); the Search button's loading state while validateFilters is pending
     is drawn inline, since tedi:button has none; the loading spinner is a
     48 spinner at React's 36 through `--tedi-spinner-size`; the error message
-    is inserted with x-if so its `role="alert"` announces.
+    is inserted with x-if so its `role="alert"` announces. validateFilters'
+    result is not rendered for you, as React renders it in the fieldset: show
+    `validation` in the `validation` slot, or nothing appears while the form
+    stays up.
 
     It reads its definition (label, mode) from the root's `categories` by
     `category` id, and the root's size, labels and options through @aware

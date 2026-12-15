@@ -781,7 +781,7 @@ deprecated upstream; it reuses `tedi-sidenav--mobile` and adds only
 `helpers/option-content`, which is what `<tedi:option-content>` ports.)
 
 React's `community/` tree is ported on request, component by component, under
-the same token gate (CONVENTIONS.md §13). `dock-panel`, `map-components/resizer`
+the same token gate (CONVENTIONS.md §13). `dock-panel`, `map-components/resizer`,
 `map-components/split-pane` and `form/category-search` are ported from it. Its story titles stay
 `Community/…` verbatim, as Angular's community stories do.
 

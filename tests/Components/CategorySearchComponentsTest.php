@@ -229,6 +229,10 @@ class CategorySearchComponentsTest extends TestCase
         $this->assertStringContainsString('aria-haspopup="dialog"', $button);
         $this->assertStringContainsString('x-on:click="openMobile()"', $button);
 
+        // A filter category leaves showSearchButton unset, which shows the opener's button.
+        $filtersOnly = Blade::render('<tedi:category-search :categories="[[\'id\' => \'p\', \'label\' => \'P\', \'mode\' => \'category\']]" />');
+        $this->assertNotSame([], $this->classesOf($filtersOnly, 'tedi-search__button'));
+
         $hidden = $this->render('hide-search-bar');
         $this->assertStringNotContainsString('id="cs-opener"', $hidden);
         $this->assertStringContainsString('data-category-search-part="anchor-reference"', $hidden);
@@ -240,7 +244,7 @@ class CategorySearchComponentsTest extends TestCase
 
         $this->assertHasClass('tedi-modal--left', $html, 'tedi-modal');
         $this->assertStringContainsString('x-effect="open = isMobile && isOpen"', $html);
-        $this->assertStringContainsString('x-on:tedi-modal-close="onModalClose($event)"', $html);
+        $this->assertStringContainsString('x-on:tedi-modal-close.self="onModalClose($event)"', $html);
         $this->assertMatchesRegularExpression('#<h3>\s*Search\s*</h3>#', $html);
         $this->assertSame(['tedi-category-search', 'tedi-category-search__mobile-body'], $this->classesOf($html, 'tedi-category-search__mobile-body'));
         $this->assertSame(['tedi-category-search__mobile-controls'], $this->classesOf($html, 'tedi-category-search__mobile-controls'));

@@ -476,7 +476,8 @@ export function categorySearch(config) {
             }
             this._dispatch('tedi:category-change', { categoryId: id });
             this.setOpen(true);
-            this._searchOnOpen();
+            // Controlled, the old id is still current: the attribute change searches.
+            if (!controlled) this._searchOnOpen();
             this._afterRender();
         },
 

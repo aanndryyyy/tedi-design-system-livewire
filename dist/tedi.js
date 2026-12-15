@@ -669,7 +669,7 @@
         }
         this._dispatch("tedi:category-change", { categoryId: id });
         this.setOpen(true);
-        this._searchOnOpen();
+        if (!controlled) this._searchOnOpen();
         this._afterRender();
       },
       focusSearchControl() {
