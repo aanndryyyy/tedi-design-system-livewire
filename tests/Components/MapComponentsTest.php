@@ -436,8 +436,11 @@ class MapComponentsTest extends TestCase
         $trigger = $this->tag($html, 'class="t"');
         $this->assertMatchesRegularExpression('/^<button x-ref="trigger" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"/', $trigger);
 
-        $own = Blade::render('<tedi:map-dropdown><x-slot:trigger><span tabindex="-1">Ava</span></x-slot:trigger></tedi:map-dropdown>');
-        $this->assertMatchesRegularExpression('/^<span x-ref="trigger" role="combobox"[^>]*tabindex="-1">/', $this->tag($own, 'x-ref="trigger"'));
+        $own = Blade::render('<tedi:map-dropdown><x-slot:trigger><span x-on:click="() => n > 1" tabindex="-1">Ava</span></x-slot:trigger></tedi:map-dropdown>');
+        $ownTrigger = $this->tag($own, 'x-ref="trigger"');
+        $this->assertStringStartsWith('<span x-ref="trigger" role="combobox"', $ownTrigger);
+        $this->assertSame(1, substr_count($ownTrigger, 'tabindex='));
+        $this->assertStringContainsString('tabindex="-1"', $ownTrigger);
 
         $this->assertSame(['tedi-map-dropdown', 'tedi-map-dropdown--row', 'extra'], $this->classesOf($html, 'tedi-map-dropdown'));
         $this->assertStringContainsString('data-placement="bottom-end"', $this->tag($html, 'role="listbox"'));

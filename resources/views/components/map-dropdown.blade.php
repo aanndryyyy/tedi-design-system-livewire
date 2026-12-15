@@ -85,7 +85,7 @@
     // The reference props, written into the trigger's opening tag.
     $triggerHtml = $trigger ? trim((string) $trigger) : '';
     // floating-ui's default tabIndex 0 yields to the trigger's own.
-    $hasTabindex = (bool) preg_match('/^<[^>]*\stabindex\s*=/i', $triggerHtml);
+    $hasTabindex = (bool) preg_match('/^<[a-zA-Z][\w:-]*(?:[^>"\']|"[^"]*"|\'[^\']*\')*?\stabindex\s*=/i', $triggerHtml);
     $referenceProps = 'x-ref="trigger" '.($hasTabindex ? '' : 'tabindex="0" ').'role="combobox" aria-haspopup="listbox" '
         .'aria-expanded="'.($open ? 'true' : 'false').'" x-bind:aria-expanded="open ? \'true\' : \'false\'" '
         .'x-bind:aria-controls="open ? '.e(\Illuminate\Support\Js::from($listId)).' : null"';
