@@ -45,9 +45,11 @@
  *   src/file-selection.js     the pure helpers file-upload and file-dropzone share (accept matching, rejection summary, input files)
  *   src/inline-edit.js        tediInlineEdit — enter, commit and cancel an inline edit: keys, focus-out, revert, focus return
  *   src/scroll-spy.js         tediScrollSpy — which section is being read (a TOC's activeId) and scrollToSection(id)
+ *   src/category-search.js    tediCategorySearch, tediCategorySearchCategory — the community category search: categories, text and filter searches through DOM events, the panel and the mobile modal
  */
 import { breakpoint } from './src/breakpoint.js';
 import { carousel } from './src/carousel.js';
+import { categorySearch, categorySearchCategory } from './src/category-search.js';
 import { dateField } from './src/date-field.js';
 import { dockPanel, dockPanelSheet } from './src/dock-panel.js';
 import { dropdown } from './src/dropdown.js';
@@ -78,6 +80,8 @@ import { inlineEdit } from './src/inline-edit.js';
 function register(Alpine) {
     Alpine.data('tediBreakpoint', breakpoint);
     Alpine.data('tediCarousel', carousel);
+    Alpine.data('tediCategorySearch', categorySearch);
+    Alpine.data('tediCategorySearchCategory', categorySearchCategory);
     Alpine.data('tediOverlay', overlay);
     Alpine.data('tediDropdown', dropdown);
     Alpine.data('tediFilter', filter);
