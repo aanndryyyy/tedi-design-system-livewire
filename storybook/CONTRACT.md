@@ -56,6 +56,11 @@ Every file starts with it. Keys used in this project:
   stories (a card with a header and three rows) don't need controls for every
   slot — hardcode the composition and expose only what the Angular story exposed.
 - Keep the Estonian sample copy the Angular stories use where they use it.
+- Sample content several stories of one component share (React's story-file
+  helpers, such as the map left panel's `LayersContent`) goes in a partial under
+  `resources/views/story-partials/`, `@include`d or passed as a `view()` where a
+  prop takes Htmlable content. Blast only scans `stories/`, so a partial is
+  never a story of its own.
 
 ## 4. Worked example
 
