@@ -3856,37 +3856,77 @@
     let resize = null;
     let mutation = null;
     let onScroll = null;
+    let state = null;
+    const triggers = () => {
+      if (!list) return [];
+      return Array.from(list.querySelectorAll(TAB_SELECTOR)).filter((el) => el.closest('[role="tablist"]') === list);
+    };
+    const trigger = (id) => triggers().find((el) => el.id === id) || null;
+    const readTabs = () => {
+      state.tediTabs = triggers().map((el) => ({
+        id: el.id,
+        disabled: el.hasAttribute("disabled") || el.getAttribute("aria-disabled") === "true",
+        label: (el.textContent || "").trim()
+      }));
+    };
+    const checkOverflow = () => {
+      if (!host || !list || list.clientWidth === 0) return;
+      const wasCollapsed = list.classList.contains(OVERFLOW_CLASS);
+      if (wasCollapsed) list.classList.remove(OVERFLOW_CLASS);
+      const naturalWidth = list.scrollWidth;
+      if (wasCollapsed) list.classList.add(OVERFLOW_CLASS);
+      state.tediIsOverflowing = naturalWidth > host.clientWidth;
+    };
+    const updateScrollFade = () => {
+      if (overflowMode !== "scroll" || !list) return;
+      state.tediCanScrollStart = list.scrollLeft > 0;
+      state.tediCanScrollEnd = Math.ceil(list.scrollLeft + list.clientWidth) < list.scrollWidth;
+    };
+    const scrollActiveIntoView = () => {
+      const el = trigger(state.tediActiveTab);
+      if (!el) return;
+      el.scrollIntoView({ block: "nearest", inline: "nearest" });
+      updateScrollFade();
+    };
+    const measure = () => {
+      if (overflowMode === "scroll") {
+        updateScrollFade();
+      } else {
+        checkOverflow();
+      }
+    };
     return {
-      overflowMode,
-      isOverflowing: false,
-      canScrollStart: false,
-      canScrollEnd: false,
+      tediOverflowMode: overflowMode,
+      tediIsOverflowing: false,
+      tediCanScrollStart: false,
+      tediCanScrollEnd: false,
       /** [{ id, disabled, label }] for every trigger, in DOM order. */
-      tabs: [],
+      tediTabs: [],
       init() {
         var _a2, _b;
+        state = this;
         host = this.$el;
         list = host.querySelector('[role="tablist"]');
         if (!list) return;
-        this.readTabs();
+        readTabs();
         if (overflowMode === "dropdown") {
-          this.checkOverflow();
+          checkOverflow();
         } else {
-          onScroll = () => this.updateScrollFade();
+          onScroll = () => updateScrollFade();
           list.addEventListener("scroll", onScroll, { passive: true });
-          this.updateScrollFade();
-          this.$watch("tediActiveTab", () => this.$nextTick(() => this.scrollActiveIntoView()));
-          this.scrollActiveIntoView();
+          updateScrollFade();
+          this.$watch("tediActiveTab", () => this.$nextTick(scrollActiveIntoView));
+          scrollActiveIntoView();
         }
         if (typeof ResizeObserver !== "undefined") {
-          resize = new ResizeObserver(() => this.measure());
+          resize = new ResizeObserver(measure);
           resize.observe(host);
         }
-        (_b = (_a2 = document.fonts) == null ? void 0 : _a2.ready) == null ? void 0 : _b.then(() => this.measure());
+        (_b = (_a2 = document.fonts) == null ? void 0 : _a2.ready) == null ? void 0 : _b.then(measure);
         if (typeof MutationObserver !== "undefined") {
           mutation = new MutationObserver(() => {
-            this.readTabs();
-            this.measure();
+            readTabs();
+            measure();
           });
           mutation.observe(list, {
             childList: true,
@@ -3904,65 +3944,25 @@
         host = null;
         list = null;
       },
-      showMore() {
-        return overflowMode === "dropdown" && this.isOverflowing && this.tabs.length > 1;
+      tediShowMore() {
+        return overflowMode === "dropdown" && this.tediIsOverflowing && this.tediTabs.length > 1;
       },
-      moreItems() {
+      tediMoreItems() {
         const active2 = this.tediActiveTab;
-        return this.tabs.filter((tab) => tab.id !== active2);
-      },
-      measure() {
-        if (overflowMode === "scroll") {
-          this.updateScrollFade();
-        } else {
-          this.checkOverflow();
-        }
-      },
-      readTabs() {
-        this.tabs = this.triggers().map((el) => ({
-          id: el.id,
-          disabled: el.hasAttribute("disabled") || el.getAttribute("aria-disabled") === "true",
-          label: (el.textContent || "").trim()
-        }));
-      },
-      triggers() {
-        if (!list) return [];
-        return Array.from(list.querySelectorAll(TAB_SELECTOR)).filter((el) => el.closest('[role="tablist"]') === list);
-      },
-      trigger(id) {
-        return this.triggers().find((el) => el.id === id) || null;
-      },
-      checkOverflow() {
-        if (!host || !list || list.clientWidth === 0) return;
-        const wasCollapsed = list.classList.contains(OVERFLOW_CLASS);
-        if (wasCollapsed) list.classList.remove(OVERFLOW_CLASS);
-        const naturalWidth = list.scrollWidth;
-        if (wasCollapsed) list.classList.add(OVERFLOW_CLASS);
-        this.isOverflowing = naturalWidth > host.clientWidth;
-      },
-      updateScrollFade() {
-        if (overflowMode !== "scroll" || !list) return;
-        this.canScrollStart = list.scrollLeft > 0;
-        this.canScrollEnd = Math.ceil(list.scrollLeft + list.clientWidth) < list.scrollWidth;
-      },
-      scrollActiveIntoView() {
-        const el = this.trigger(this.tediActiveTab);
-        if (!el) return;
-        el.scrollIntoView({ block: "nearest", inline: "nearest" });
-        this.updateScrollFade();
+        return this.tediTabs.filter((tab) => tab.id !== active2);
       },
       /** The trigger's child nodes, cloned for a menu item. */
-      overflowContent(id) {
-        const el = this.trigger(id);
+      tediOverflowContent(id) {
+        const el = trigger(id);
         return el ? Array.from(el.childNodes).map((node) => node.cloneNode(true)) : [];
       },
       /**
        * A menu item was activated (click, or Enter / Space through the
        * dropdown's keyboard layer). `close` is the dropdown's hide.
        */
-      select(item, close2) {
+      tediMoreSelect(item, close2) {
         if (item.disabled) return;
-        const el = this.trigger(item.id);
+        const el = trigger(item.id);
         if (el) {
           el.click();
         } else {

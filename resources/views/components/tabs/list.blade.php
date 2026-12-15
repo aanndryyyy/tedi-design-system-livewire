@@ -49,15 +49,15 @@
         'no-print' => $printVisibility === 'hide',
     ]) }}
     x-bind:class="{
-        'tedi-tabs-list--fade-start': overflowMode === 'scroll' && canScrollStart,
-        'tedi-tabs-list--fade-end': overflowMode === 'scroll' && canScrollEnd,
+        'tedi-tabs-list--fade-start': tediOverflowMode === 'scroll' && tediCanScrollStart,
+        'tedi-tabs-list--fade-end': tediOverflowMode === 'scroll' && tediCanScrollEnd,
     }"
 >
     <div
         role="tablist"
         data-name="tabs-list"
         class="{{ $itemsClass }}"
-        x-bind:class="{ 'tedi-tabs-list__items--overflow': showMore() }"
+        x-bind:class="{ 'tedi-tabs-list__items--overflow': tediShowMore() }"
         @if ($ariaLabel) aria-label="{{ $ariaLabel }}" @endif
         @if ($ariaLabelledby) aria-labelledby="{{ $ariaLabelledby }}" @endif
     >
@@ -65,13 +65,13 @@
     </div>
 
     @unless ($isScroll)
-        <div class="tedi-tabs-list__more" x-show="showMore()" x-cloak>
+        <div class="tedi-tabs-list__more" x-show="tediShowMore()" x-cloak>
             {{-- Upstream destroys the dropdown when the tabs fit again; here it is
                  only hidden, so close it then or it reopens with the "More" button. --}}
             <tedi:dropdown
                 position="bottom-end"
                 :container-id="$moreId"
-                x-effect="if (! showMore() && open) hide(false)"
+                x-effect="if (! tediShowMore() && open) hide(false)"
             >
                 <tedi:dropdown-trigger>
                     <button type="button" class="tedi-tabs-list__more-btn">
@@ -80,15 +80,15 @@
                     </button>
                 </tedi:dropdown-trigger>
                 <tedi:dropdown-content dropdown-role="menu" wire:ignore>
-                    <template x-for="item in moreItems()" x-bind:key="item.id">
+                    <template x-for="item in tediMoreItems()" x-bind:key="item.id + '|' + item.label">
                         <tedi:dropdown-item
                             :clip-content="false"
                             :close-on-select="false"
                             x-bind:aria-disabled="item.disabled ? 'true' : null"
                             x-bind:aria-label="item.label"
-                            x-on:click="select(item, () => hide(true))"
+                            x-on:click="tediMoreSelect(item, () => hide(true))"
                             x-on:mousedown="item.disabled && $event.preventDefault()"
-                        ><span x-init="$el.replaceChildren(...overflowContent(item.id))"></span></tedi:dropdown-item>
+                        ><span x-init="$el.replaceChildren(...tediOverflowContent(item.id))"></span></tedi:dropdown-item>
                     </template>
                 </tedi:dropdown-content>
             </tedi:dropdown>

@@ -162,17 +162,17 @@ class NavigationComponentsTest extends TestCase
 
         $this->assertStringContainsString('x-data="tediTabsList({ overflowMode: \'dropdown\' })"', $html);
         // The tablist collapses through the vendored --overflow class, bound to the measurement.
-        $this->assertStringContainsString("x-bind:class=\"{ 'tedi-tabs-list__items--overflow': showMore() }\"", $html);
+        $this->assertStringContainsString("x-bind:class=\"{ 'tedi-tabs-list__items--overflow': tediShowMore() }\"", $html);
         $this->assertHasClass('tedi-tabs-list__more', $html, 'tedi-tabs-list__more');
         $this->assertHasClass('tedi-tabs-list__more-btn', $html, 'tedi-tabs-list__more-btn');
         // Absent until measured, as upstream's @if (showMore()).
-        $this->assertMatchesRegularExpression('/class="tedi-tabs-list__more"\s+x-show="showMore\(\)"\s+x-cloak/', $html);
+        $this->assertMatchesRegularExpression('/class="tedi-tabs-list__more"\s+x-show="tediShowMore\(\)"\s+x-cloak/', $html);
         // Upstream: <tedi-dropdown position="bottom-end">, a menu, the `more` label and an expand_more icon.
         $this->assertStringContainsString("placement: 'bottom-end'", $html);
         $this->assertMatchesRegularExpression('/<ul[^>]*role="menu"/', $html);
         $this->assertStringContainsString(__('tedi::tedi.more'), $html);
         $this->assertStringContainsString('expand_more', $html);
-        $this->assertMatchesRegularExpression('/<template x-for="item in moreItems\(\)" x-bind:key="item.id">\s*<li/', $html);
+        $this->assertMatchesRegularExpression('/<template x-for="item in tediMoreItems\(\)" x-bind:key="item.id \+ .\|. \+ item.label">\s*<li/', $html);
         $this->assertStringContainsString('x-bind:aria-label="item.label"', $html);
         $this->assertStringContainsString("x-bind:aria-disabled=\"item.disabled ? 'true' : null\"", $html);
         // The client-built items survive a Livewire morph.
@@ -194,8 +194,8 @@ class NavigationComponentsTest extends TestCase
 
         $this->assertStringContainsString('x-data="tediTabsList({ overflowMode: \'scroll\' })"', $html);
         $this->assertStringNotContainsString('tedi-tabs-list__more', $html);
-        $this->assertStringContainsString("'tedi-tabs-list--fade-start': overflowMode === 'scroll' && canScrollStart", $html);
-        $this->assertStringContainsString("'tedi-tabs-list--fade-end': overflowMode === 'scroll' && canScrollEnd", $html);
+        $this->assertStringContainsString("'tedi-tabs-list--fade-start': tediOverflowMode === 'scroll' && tediCanScrollStart", $html);
+        $this->assertStringContainsString("'tedi-tabs-list--fade-end': tediOverflowMode === 'scroll' && tediCanScrollEnd", $html);
     }
 
     public function test_tabs_content_base_class(): void

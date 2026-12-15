@@ -25,12 +25,13 @@
  *   select(id)        upstream's selectTab() → trigger.activate(): an anchor
  *                     follows its link through a real click. A button is also
  *                     clicked rather than selected directly, so a consumer's
- *                     `wire:click` / `x-on:click` on `<tedi:tabs.trigger>`
- *                     (README: the stand-in for `valueChange`) runs for a tab
- *                     picked from the menu too. Its click handler selects it.
+ *                     `wire:click` on `<tedi:tabs.trigger>` (README: the
+ *                     stand-in for `valueChange`) runs for a tab picked from
+ *                     the menu too. Its click handler selects it.
  *   item content      the trigger's child nodes, cloned into the item when the
- *                     item is created (TabsOverflowContentDirective). The
- *                     item's accessible name is the trigger's trimmed text.
+ *                     item is created (TabsOverflowContentDirective), and
+ *                     rebuilt when the trigger's text changes. The item's
+ *                     accessible name is the trigger's trimmed text.
  *   scroll mode       `--fade-start` / `--fade-end` on the host from the
  *                     tablist's scroll position, re-checked on scroll and
  *                     resize, and the active trigger is scrolled into view
@@ -45,6 +46,10 @@
  * every trigger it adds, removes or relabels. The menu items are built by
  * `x-for` on the client, so the list renders them inside a `wire:ignore`d
  * `<tedi-dropdown-content>` and morph leaves them alone.
+ *
+ * The scope wraps the consumer's trigger content, so everything the template
+ * reads is `tedi`-prefixed (as `<tedi:tabs>`'s are) and the helpers live in
+ * the closure: a consumer's own Alpine names inside the list are not shadowed.
  */
 
 const OVERFLOW_CLASS = 'tedi-tabs-list__items--overflow';
@@ -53,41 +58,95 @@ const TAB_SELECTOR = '[role="tab"]';
 export function tabsList(config = {}) {
     const overflowMode = config.overflowMode === 'scroll' ? 'scroll' : 'dropdown';
 
-    // Private state in a closure, not on the reactive Alpine object: DOM
-    // nodes behind Alpine's proxy break native method calls.
+    // Private state and helpers in a closure, not on the reactive Alpine
+    // object: DOM nodes behind Alpine's proxy break native method calls, and
+    // names on the object would shadow the consumer's (see above).
     let host = null;
     let list = null;
     let resize = null;
     let mutation = null;
     let onScroll = null;
+    let state = null;
+
+    const triggers = () => {
+        if (!list) return [];
+
+        return Array.from(list.querySelectorAll(TAB_SELECTOR))
+            .filter((el) => el.closest('[role="tablist"]') === list);
+    };
+
+    const trigger = (id) => triggers().find((el) => el.id === id) || null;
+
+    const readTabs = () => {
+        state.tediTabs = triggers().map((el) => ({
+            id: el.id,
+            disabled: el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true',
+            label: (el.textContent || '').trim(),
+        }));
+    };
+
+    const checkOverflow = () => {
+        if (!host || !list || list.clientWidth === 0) return;
+
+        const wasCollapsed = list.classList.contains(OVERFLOW_CLASS);
+        if (wasCollapsed) list.classList.remove(OVERFLOW_CLASS);
+        const naturalWidth = list.scrollWidth;
+        if (wasCollapsed) list.classList.add(OVERFLOW_CLASS);
+
+        state.tediIsOverflowing = naturalWidth > host.clientWidth;
+    };
+
+    const updateScrollFade = () => {
+        if (overflowMode !== 'scroll' || !list) return;
+
+        state.tediCanScrollStart = list.scrollLeft > 0;
+        state.tediCanScrollEnd = Math.ceil(list.scrollLeft + list.clientWidth) < list.scrollWidth;
+    };
+
+    const scrollActiveIntoView = () => {
+        const el = trigger(state.tediActiveTab);
+        if (!el) return;
+
+        el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        updateScrollFade();
+    };
+
+    const measure = () => {
+        if (overflowMode === 'scroll') {
+            updateScrollFade();
+        } else {
+            checkOverflow();
+        }
+    };
 
     return {
-        overflowMode,
-        isOverflowing: false,
-        canScrollStart: false,
-        canScrollEnd: false,
+        tediOverflowMode: overflowMode,
+        tediIsOverflowing: false,
+        tediCanScrollStart: false,
+        tediCanScrollEnd: false,
         /** [{ id, disabled, label }] for every trigger, in DOM order. */
-        tabs: [],
+        tediTabs: [],
 
         init() {
+            state = this;
             host = this.$el;
             list = host.querySelector('[role="tablist"]');
             if (!list) return;
 
-            this.readTabs();
+            readTabs();
 
             if (overflowMode === 'dropdown') {
-                this.checkOverflow();
+                checkOverflow();
             } else {
-                onScroll = () => this.updateScrollFade();
+                onScroll = () => updateScrollFade();
                 list.addEventListener('scroll', onScroll, { passive: true });
-                this.updateScrollFade();
-                this.$watch('tediActiveTab', () => this.$nextTick(() => this.scrollActiveIntoView()));
-                this.scrollActiveIntoView();
+                updateScrollFade();
+                this.$watch('tediActiveTab', () => this.$nextTick(scrollActiveIntoView));
+                scrollActiveIntoView();
             }
 
             if (typeof ResizeObserver !== 'undefined') {
-                resize = new ResizeObserver(() => this.measure());
+                resize = new ResizeObserver(measure);
                 resize.observe(host);
             }
 
@@ -95,12 +154,12 @@ export function tabsList(config = {}) {
             // ligature, the text face) has loaded is wider than it will be,
             // and nothing resizes the host once it has. Re-measure when the
             // page's fonts are ready.
-            document.fonts?.ready?.then(() => this.measure());
+            document.fonts?.ready?.then(measure);
 
             if (typeof MutationObserver !== 'undefined') {
                 mutation = new MutationObserver(() => {
-                    this.readTabs();
-                    this.measure();
+                    readTabs();
+                    measure();
                 });
                 mutation.observe(list, {
                     childList: true,
@@ -120,72 +179,19 @@ export function tabsList(config = {}) {
             list = null;
         },
 
-        showMore() {
-            return overflowMode === 'dropdown' && this.isOverflowing && this.tabs.length > 1;
+        tediShowMore() {
+            return overflowMode === 'dropdown' && this.tediIsOverflowing && this.tediTabs.length > 1;
         },
 
-        moreItems() {
+        tediMoreItems() {
             const active = this.tediActiveTab;
 
-            return this.tabs.filter((tab) => tab.id !== active);
-        },
-
-        measure() {
-            if (overflowMode === 'scroll') {
-                this.updateScrollFade();
-            } else {
-                this.checkOverflow();
-            }
-        },
-
-        readTabs() {
-            this.tabs = this.triggers().map((el) => ({
-                id: el.id,
-                disabled: el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true',
-                label: (el.textContent || '').trim(),
-            }));
-        },
-
-        triggers() {
-            if (!list) return [];
-
-            return Array.from(list.querySelectorAll(TAB_SELECTOR))
-                .filter((el) => el.closest('[role="tablist"]') === list);
-        },
-
-        trigger(id) {
-            return this.triggers().find((el) => el.id === id) || null;
-        },
-
-        checkOverflow() {
-            if (!host || !list || list.clientWidth === 0) return;
-
-            const wasCollapsed = list.classList.contains(OVERFLOW_CLASS);
-            if (wasCollapsed) list.classList.remove(OVERFLOW_CLASS);
-            const naturalWidth = list.scrollWidth;
-            if (wasCollapsed) list.classList.add(OVERFLOW_CLASS);
-
-            this.isOverflowing = naturalWidth > host.clientWidth;
-        },
-
-        updateScrollFade() {
-            if (overflowMode !== 'scroll' || !list) return;
-
-            this.canScrollStart = list.scrollLeft > 0;
-            this.canScrollEnd = Math.ceil(list.scrollLeft + list.clientWidth) < list.scrollWidth;
-        },
-
-        scrollActiveIntoView() {
-            const el = this.trigger(this.tediActiveTab);
-            if (!el) return;
-
-            el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-            this.updateScrollFade();
+            return this.tediTabs.filter((tab) => tab.id !== active);
         },
 
         /** The trigger's child nodes, cloned for a menu item. */
-        overflowContent(id) {
-            const el = this.trigger(id);
+        tediOverflowContent(id) {
+            const el = trigger(id);
 
             return el ? Array.from(el.childNodes).map((node) => node.cloneNode(true)) : [];
         },
@@ -194,10 +200,10 @@ export function tabsList(config = {}) {
          * A menu item was activated (click, or Enter / Space through the
          * dropdown's keyboard layer). `close` is the dropdown's hide.
          */
-        select(item, close) {
+        tediMoreSelect(item, close) {
             if (item.disabled) return;
 
-            const el = this.trigger(item.id);
+            const el = trigger(item.id);
             if (el) {
                 el.click();
             } else {
