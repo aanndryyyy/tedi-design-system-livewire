@@ -490,7 +490,7 @@ or is shared by several components — currently `tediBreakpoint`,
 `tediModal`, `tediTableOfContents`, `tediTableOfContentsCollapsible`,
 `tediScrollVisibility`, `tediHashTrigger`, `tediSheet`, `tediProcessTimeline`,
 `tediRating`, `tediDateField`, `tediToastContainer`, `tediNumberField`,
-`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav`, `tediSkipLinks`, `tediInlineEdit` and `tediScrollSpy`. The header comment
+`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav`, `tediSkipLinks`, `tediInlineEdit`, `tediScrollSpy` and `tediSlider`. The header comment
 of `resources/js/tedi.js` lists them with one line each.
 
 **The JS layout.** `resources/js/tedi.js` is the entry point and holds nothing
@@ -530,6 +530,7 @@ under `resources/js/src/`, exporting a factory of the same name:
 | `src/file-selection.js` | — | Pure helpers shared by `file-upload.js` and `file-dropzone.js`: accept matching, the rejection summary, count-worded messages, the validator call and writing `input.files` |
 | `src/inline-edit.js` | `inlineEdit` | The inline edit's enter / commit / cancel: Enter and Escape on the root (with upstream's exceptions, and React's open-menu Escape), a document `focusout` listener while editing that treats elements named in `aria-controls` / `aria-owns` as inside, focus to the editor on entry and back to the trigger on a keyboard exit, the revert of the editor's values on cancel, and the optional client-side read-view update. The feedback link and `aria-invalid` on the editor's control are re-applied after a Livewire morph |
 | `src/sidenav.js` | `sidenav` | The sidenav's collapse and mobile-drawer state (item count, drawer offset, scroll lock), formerly inline, and the open drawer's focus trap: focus in, Tab wraps, everything but the nav, the toggle and the kept regions `inert` (upstream's `hideOutside()`), Escape closes, focus returns to the toggle. Property names are unchanged because `tedi:sidenav.item` reads them through Alpine's data stack |
+| `src/slider.js` | `slider` | The slider's live value (progress fill, `showCurrentValue` label, thumb tooltip text), hover / focus / drag state, `tedi-slider--dragging`, and the thumb tooltip's open and `trackPosition` state, handed to the nested `tediOverlay` with an `x-effect`. A PHP `valueFormatter` arrives as a server-formatted list, one entry per step. The input's `value` / `valueAsNumber` setters are wrapped on that one input so a script write (`x-model`, `wire:model`) re-syncs, since it fires no `input` event; destroy() deletes the instance properties. State names are `slider…`-prefixed, because the nested overlay scope and a consumer's `x-model` both see them |
 
 A new behaviour is a new file in `src/` plus two lines in `tedi.js` (an import
 and an `Alpine.data()` call). Do not add a second `Alpine.data()` call site.

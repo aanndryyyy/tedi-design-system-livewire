@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+### Slider thumb tooltip and tooltip `trackPosition`
+
+`tooltip`
+
+- New `track-position` prop (upstream `trackPosition`): while open, the
+  tooltip re-measures every animation frame and follows a trigger that moves
+  without a scroll or resize event. It is also a reactive property of the
+  Alpine scope, so it can be switched while open (`x-effect`). The rAF loop is
+  part of the shared `tediOverlay` engine (`trackPosition` config key).
+- `open-with="none"` now behaves as upstream's controlled mode: a press
+  outside or focus moving elsewhere no longer closes the tooltip. Escape still
+  does, as upstream's CDK overlay does.
+
+`slider`
+
+- The thumb tooltip is ported: the formatted value above the thumb while the
+  slider is hovered, focused or dragged, following the thumb with
+  `trackPosition`. New `tooltip` prop (default `true`, as upstream); no
+  tooltip while disabled.
+- New `tediSlider` behaviour: the progress fill, the `show-current-value`
+  label and the tooltip now follow dragging and the keyboard in the browser
+  (they were static before), and `tedi-slider--dragging` is bound while a drag
+  is in progress. A value written by `x-model` / `wire:model` is followed too.
+- `value-formatter` (a PHP callable) is applied in the browser through a list
+  the server formats, one entry per step, for ranges of up to 1001 steps.
+- New story: Without Tooltip. With Input Group and Custom Value link the
+  slider and its field with `x-model`, as upstream's two-way binding does.
+
 ### Angular 10.1.0-rc.4 / React 22.0.0-rc.1 sync
 
 Syncs Angular 10.1.0-rc.1 → 10.1.0-rc.4 and React 21.0.1-rc.1 → 22.0.0-rc.1;
