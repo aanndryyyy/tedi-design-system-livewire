@@ -40,6 +40,14 @@
       `disabledMatchers` are dropped: both accept `Date`, ranges, or a
       `(date) => boolean` predicate, none of which has a server-side analogue. They
       are replaced by the flat `disabledDays` array of `Y-m-d` strings.
+    * From `disabledDays` and the year range the header's dropdowns get
+      Angular's `disabledMonths()` / `disabledYears()` (a month with every day
+      disabled, a year with every month disabled) and the prev/next buttons
+      its `canGoPrev()` / `canGoNext()` (an enabled month exists before /
+      after the shown one, within the year range) — View\CalendarAvailability.
+      Picking a month or year in the header dispatches
+      `tedi-date-picker-month-select` / `tedi-date-picker-year-select`; see
+      date-picker-header.blade.php.
     * `closeOnSelect` is dropped — pure runtime behaviour with no markup effect.
     * `value` on the <input> is emitted only when `selected` is non-empty. Angular
       always writes the (possibly empty) formatted value; emitting `value=""` here
@@ -70,9 +78,9 @@
     'month' => null,
     /** Shows or hides the calendar navigation controls (previous/next month buttons). */
     'showNavigation' => true,
-    /** Month selector mode: none|label|grid|dropdown. Only the trigger renders — the dropdown panel is out of scope. */
+    /** Month selector mode: none|label|grid|dropdown. */
     'monthMode' => 'dropdown',
-    /** Year selector mode: none|label|grid|dropdown. Only the trigger renders — the dropdown panel is out of scope. */
+    /** Year selector mode: none|label|grid|dropdown. */
     'yearMode' => 'dropdown',
     /** Explicit starting year for the year list. Null uses `current year - 100`. */
     'startYear' => null,
@@ -124,6 +132,23 @@
     $yearCount = abs($rangeEnd - $rangeStart) + 1;
 
     $selectedYear = (int) date('Y', $monthTs);
+
+    // years() / disabledMonths() / disabledYears() / canGoPrev() / canGoNext()
+    $years = range(min($rangeStart, $rangeEnd), max($rangeStart, $rangeEnd));
+    $availability = new \Tedi\Livewire\View\CalendarAvailability(is_array($disabledDays) ? $disabledDays : []);
+    $shownMonth = (int) date('n', $monthTs);
+    $canGoPrev = false;
+    for ($y = $selectedYear, $m = $shownMonth - 1; $y >= $years[0]; $m--) {
+        if ($m < 1) { $m = 12; $y--; }
+        if ($y < $years[0]) break;
+        if (! $availability->isMonthDisabled($y, $m)) { $canGoPrev = true; break; }
+    }
+    $canGoNext = false;
+    for ($y = $selectedYear, $m = $shownMonth + 1; $y <= end($years); $m++) {
+        if ($m > 12) { $m = 1; $y++; }
+        if ($y > end($years)) break;
+        if (! $availability->isMonthDisabled($y, $m)) { $canGoNext = true; break; }
+    }
 
     $inputValue = $selectedTs ? date('d.m.Y', $selectedTs) : null;
 @endphp
@@ -185,6 +210,11 @@
                     :year-mode="$yearMode"
                     :show-navigation="$showNavigation"
                     :selected-year="$selectedYear"
+                    :years="$years"
+                    :disabled-months="$availability->disabledMonthIndexes($selectedYear)"
+                    :disabled-years="$availability->disabledYears($years)"
+                    :can-go-prev="$canGoPrev"
+                    :can-go-next="$canGoNext"
                     :has-prev-year-page="$yearPageIndex > 0"
                     :has-next-year-page="((int) $yearPageIndex + 1) * $yearsPerPage < $yearCount"
                 />
