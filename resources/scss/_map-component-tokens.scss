@@ -1,47 +1,166 @@
 /* Not vendored. Stand-in tokens for React's community map components.
  *
- * DELETE THIS FILE once @tedi-design-system/core defines
- * `--drag-indicator-accent`, `--drag-indicator-button-background` and
- * `--drag-indicator-vertical-width` (core 6.14 defines only
- * `--drag-indicator-light`). Then drop its `@use` from index.scss.
+ * DELETE A TOKEN HERE once @tedi-design-system/core defines it, and this file
+ * once core defines them all; then drop its `@use` from index.scss.
  *
- * Why it exists. The vendored `resizer.module.scss` and
- * `split-pane.module.scss` (React `community/components/map-components/`)
- * read these three custom properties, and core does not ship them, so the
- * modules fail the token gate (CONVENTIONS.md §13.1). Without
- * `--drag-indicator-vertical-width` the resize handle and the split-pane
- * divider have zero width. React defines the tokens in
- * `src/community/styles/_map-component.variables.scss`. That file cannot be
- * loaded: it is a global `:root` block that also redefines core-owned tokens
- * (`--button-primary-*`, `--button-neutral-*`, …), which would restyle every
- * button in this package.
+ * Why it exists. The vendored map-component stylesheets (React
+ * `src/community/components/map-components/**`) read custom properties that
+ * core 6.14 does not ship, so they fail the token gate (CONVENTIONS.md §13.1):
+ * an undefined token silently drops the declaration (no background, zero
+ * width, …). React defines them in
+ * `src/community/styles/_map-component.variables.scss`, which React's
+ * Storybook loads globally. That file cannot be loaded here: besides the
+ * missing tokens it is a global `:root` block that redefines tokens core
+ * already owns (`--drag-indicator-light`, the `--sheet-body-*` /
+ * `--sheet-header-background-*` / `--sheet-footer-background` tokens the
+ * Angular sheet reads, and `--button-group-primary-selected-background` in
+ * its dark block), and it defines ~120 tokens nothing ported reads.
  *
- * So this file defines exactly those three tokens, with React's values, and
- * nothing else:
+ * So this file copies, with React's values, exactly the tokens that
+ *   1. some React map component reads (all twenty, not only the ported ones),
+ *   2. React's file defines, and
+ *   3. core 6.14 does NOT define,
+ * plus the React tokens those values themselves refer to
+ * (`--sidepanel-item-brand-background-open`). Nothing core defines is
+ * restated, so no core token is overridden.
  *
- * - `:root` (React lines 50, 52, 151).
+ * Note on `--button-primary-*`. Despite the name these are not core's button
+ * tokens: core's buttons read `--button-main-primary-*`, and core 6.14 defines
+ * no `--button-primary-*` / `--button-neutral-*` token at all. They are the
+ * map family's own palette (white surface, brand text), read only by
+ * map-button, button-group, map-info and map-accordion, so defining them
+ * changes no other component.
+ *
+ * Tokens React's map components read that NEITHER core NOR React's file
+ * defines, so they stay undefined here as they are upstream:
+ *   `--tedi-alpha-50` (sheet), `--card-radius-rounded-desktop|tablet|mobile`
+ *   (the value of `--sidepanel-right-radius`), and
+ *   `--sheet-header-padding-x-mobile|y-mobile` (values of the `<= 48rem`
+ *   sheet padding tokens). The module-local `--accordion-item-*`,
+ *   `--panel-item-padding-left`, `--tree-dimensions` and `--selected-option-*`
+ *   are set by the components themselves.
+ *
+ * Scoping:
+ * - `:root` (React lines 1–167): the light values.
  * - `.tedi-theme--dark`. React scopes its dark block as `:root.dark-mode`
- *   (lines 335, 337); core scopes its dark theme as `.tedi-theme--dark`, so
- *   this file follows core. `--drag-indicator-accent` has the same value in
- *   both themes and is still restated: a `var()` in a custom property resolves
- *   on the element that declares it, so a `.tedi-theme--dark` subtree would
- *   otherwise inherit the value computed against the light `:root`.
- *   `--drag-indicator-vertical-width` is not in React's dark block.
+ *   (lines 281–393); core scopes its dark theme as `.tedi-theme--dark`, so
+ *   this file follows core. A token whose dark value equals the light one is
+ *   still restated: a `var()` in a custom property resolves on the element
+ *   that declares it, so a `.tedi-theme--dark` subtree would otherwise
+ *   inherit the value computed against the light `:root`. Dimension tokens
+ *   are not in React's dark block and are not restated.
  * - React's `@media (width <= 62rem)` and `(width <= 48rem)` overrides
- *   (lines 212, 265) restate `--drag-indicator-vertical-width` with the same
- *   value, `var(--tedi-dimensions-03)`, so they are not replicated.
+ *   (lines 169–278) are copied only for the tokens whose value differs from
+ *   the `:root` one; the rest restate the same value. Order is kept, so the
+ *   `48rem` block wins below 48rem, as upstream.
  *
- * Every token referenced here is defined by core 6.13: `--general-border-accent`,
- * `--tedi-primary-200`, `--tedi-alpha-80` and `--tedi-dimensions-03`.
+ * Every other token referenced in a value is defined by core 6.14.
  */
 
 :root {
+  /* map-button, button-group, map-info, map-accordion */
+  --button-expand-background-default: var(--tedi-alpha-white-80);
+  --button-map-info-background-default: var(--tedi-alpha-white-80);
+  --button-map-info-text-default: var(--link-primary-default);
+  --button-map-info-text-open: var(--tedi-primary-800);
+  --button-primary-background-active: var(--general-surface-brand-tertiary);
+  --button-primary-background-default: var(--tedi-neutral-100);
+  --button-primary-background-hover: var(--general-state-hover);
+  --button-primary-border-active: var(--tedi-primary-700);
+  --button-primary-border-default: var(--general-border-primary);
+  --button-primary-border-focus: var(--tedi-primary-600);
+  --button-primary-border-hover: var(--tedi-primary-600);
+  --button-primary-text-active: var(--tedi-primary-800);
+  --button-primary-text-default: var(--tedi-primary-600);
+
+  /* resizer, split-pane, comparison, sheet */
   --drag-indicator-accent: var(--general-border-accent);
   --drag-indicator-button-background: var(--tedi-primary-200);
+  --drag-indicator-radius: var(--tedi-radius-08);
   --drag-indicator-vertical-width: var(--tedi-dimensions-03);
+
+  /* color-and-icon-picker */
+  --form-radio-selection-size: var(--tedi-dimensions-13);
+
+  /* base-map-selection */
+  --map-historical-text-background-default: var(--tedi-alpha-white-80);
+  --map-historical-text-background-selected: var(--general-surface-brand-primary);
+  --map-historical-text-hover: var(--general-text-brand);
+  --map-historical-text-selected: var(--general-text-white);
+
+  /* sheet (the map family's, not core's `--sheet-*` set) */
+  --sheet-footer-padding-x: 0px;
+  --sheet-footer-padding-y: 0px;
+  --sheet-header-padding-x: 0px;
+  --sheet-header-padding-y: 0px;
+  --sheet-header-radius: 0px;
+
+  /* left-panel, right-panel, map-accordion, map-layer */
+  --sidepanel-header-background-default: var(--tedi-blue-800);
+  --sidepanel-header-background-open: var(--sidepanel-item-brand-background-open);
+  --sidepanel-header-padding-y: var(--tedi-dimensions-05);
+  --sidepanel-header-radius-bottom: var(--tedi-radius-03);
+  --sidepanel-item-brand-background-open: var(--general-surface-brand-secondary);
+  --sidepanel-item-brand-border-bottom: var(--tedi-primary-800);
+  --sidepanel-item-padding-x: var(--tedi-dimensions-05);
+  --sidepanel-item-padding-y: var(--tedi-dimensions-03);
+  --sidepanel-item-white-background-default: var(--general-surface-primary);
+  --sidepanel-item-white-background-hover: var(--general-state-hover);
+  --sidepanel-right-radius: var(--card-radius-rounded-desktop);
+  --sidepanel-tree-hover: var(--tedi-primary-200);
+
+  /* timeline, scale-bar */
+  --timeline-indicator-background-default: var(--tedi-neutral-300);
+  --timeline-indicator-border: var(--tedi-primary-600);
+  --timeline-line-large: var(--general-border-brand);
+  --timeline-line-small: var(--general-border-secondary);
+  --timeline-line-small-height: 0.5rem;
+
+  @media (width <= 62rem) {
+    --sidepanel-right-radius: var(--card-radius-rounded-tablet);
+    --timeline-line-small-height: 0rem;
+  }
+
+  @media (width <= 48rem) {
+    --sheet-footer-padding-x: var(--sheet-header-padding-x-mobile);
+    --sheet-footer-padding-y: var(--sheet-header-padding-y-mobile);
+    --sheet-header-padding-x: var(--tedi-dimensions-10);
+    --sheet-header-padding-y: var(--tedi-dimensions-05);
+    --sheet-header-radius: 24px;
+    --sidepanel-right-radius: var(--card-radius-rounded-mobile);
+    --timeline-line-small-height: 0.5rem;
+  }
 }
 
 .tedi-theme--dark {
+  --button-expand-background-default: var(--tedi-alpha-80);
+  --button-map-info-background-default: var(--tedi-alpha-80);
+  --button-map-info-text-default: var(--link-inverted-default);
+  --button-map-info-text-open: var(--link-inverted-default);
+  --button-primary-background-active: var(--tedi-neutral-850);
+  --button-primary-background-default: var(--tedi-neutral-850);
+  --button-primary-background-hover: var(--tedi-neutral-800);
+  --button-primary-border-active: var(--tedi-neutral-100);
+  --button-primary-border-default: var(--tedi-neutral-750);
+  --button-primary-border-focus: var(--tedi-neutral-750);
+  --button-primary-border-hover: var(--tedi-neutral-800);
+  --button-primary-text-active: var(--tedi-neutral-100);
+  --button-primary-text-default: var(--tedi-neutral-350);
   --drag-indicator-accent: var(--general-border-accent);
   --drag-indicator-button-background: var(--tedi-alpha-80);
+  --map-historical-text-background-default: var(--tedi-alpha-80);
+  --map-historical-text-background-selected: var(--general-surface-brand-primary);
+  --map-historical-text-hover: var(--general-text-brand);
+  --map-historical-text-selected: var(--general-text-white);
+  --sidepanel-header-background-default: var(--tedi-neutral-800);
+  --sidepanel-header-background-open: var(--sidepanel-item-brand-background-open);
+  --sidepanel-item-brand-background-open: var(--tedi-neutral-800);
+  --sidepanel-item-brand-border-bottom: var(--tedi-neutral-750);
+  --sidepanel-item-white-background-default: var(--tedi-neutral-850);
+  --sidepanel-item-white-background-hover: var(--tedi-neutral-800);
+  --sidepanel-tree-hover: var(--tedi-neutral-750);
+  --timeline-indicator-background-default: var(--tedi-neutral-750);
+  --timeline-indicator-border: var(--drag-indicator-accent);
+  --timeline-line-large: #fff;
+  --timeline-line-small: #fff;
 }

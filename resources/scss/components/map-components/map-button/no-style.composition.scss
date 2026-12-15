@@ -1,0 +1,21 @@
+// Not vendored: the one rule of React's Button module that `MapButton`
+// relies on, restated under React's own class name (CONVENTIONS.md §13.7's
+// last paragraph, the table card's separator precedent).
+//
+// Upstream renders MapButton as `<Button noStyle>`, which adds
+// `tedi-btn--no-style`, styled in react/src/tedi/components/buttons/
+// button-content/button-content.module.scss (`.tedi-btn--no-style
+// { @include mixins.button-reset }`). That module styles `.tedi-btn*`, React's
+// button, and is not loaded here (the Angular `tedi-button` sheet is). The
+// reset matters: its `font: inherit` gives the label the page's line height
+// (24px rather than the 18px core's base `button` rule computes), which is
+// what keeps a small button's label clipped out of sight under its icon.
+//
+// Only `tedi:map-button` emits the class. It loads before
+// map-button.module.scss, as upstream's import order has it, so the map
+// button's own padding, colours and border win their ties with the reset.
+@use '@tedi-design-system/core/mixins';
+
+.tedi-btn--no-style {
+  @include mixins.button-reset;
+}

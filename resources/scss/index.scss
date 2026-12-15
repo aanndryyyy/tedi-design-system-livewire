@@ -136,10 +136,6 @@
 @use 'components/layout/header/header-search/header-search.component';
 @use 'components/layout/header/header-top/header-top.component';
 @use 'components/layout/header/header.component';
-// React community map components (CONVENTIONS.md §13). Their `--drag-indicator-*`
-// tokens are not in core yet: map-component-tokens is the stand-in (see the file).
-@use 'map-component-tokens';
-@use 'components/layout/resizer/resizer.module';
 @use 'components/layout/sidenav/sidenav-dropdown-group/sidenav-dropdown-group.component';
 @use 'components/layout/sidenav/sidenav-dropdown-item/sidenav-dropdown-item.component';
 @use 'components/layout/sidenav/sidenav-dropdown/sidenav-dropdown.component';
@@ -149,8 +145,24 @@
 @use 'components/layout/sidenav/sidenav-toggle/sidenav-toggle.component';
 @use 'components/layout/sidenav/sidenav.component';
 @use 'components/layout/skip-links/skip-links.component';
-@use 'components/layout/split-pane/split-pane.module';
 @use 'components/layout/top-nav/top-nav.module';
+// React community map components (CONVENTIONS.md §13, §13.8), vendored under
+// components/map-components/<React directory>. The tokens they read that core
+// does not define yet: map-component-tokens is the stand-in (see the file).
+@use 'map-component-tokens';
+@use 'components/map-components/edit-actions/editing-actions.module';
+// React's Button `noStyle` reset, which map-button relies on (see the file).
+@use 'components/map-components/map-button/no-style.composition';
+@use 'components/map-components/map-button/map-button.module';
+// React's button-group module styles `.tedi-button-group`, which the Angular
+// button group owns: loaded scoped, and after map-button as upstream's import
+// order has it (see the glue file).
+@use 'components/map-components/button-group/map-button-group.composition';
+@use 'components/map-components/map-dropdown/map-dropdown.module';
+@use 'components/map-components/map-info/map-info.module';
+@use 'components/map-components/map-select/map-select.module';
+@use 'components/map-components/resizer/resizer.module';
+@use 'components/map-components/split-pane/split-pane.module';
 @use 'components/loader/progress-bar/progress-bar.component';
 @use 'components/loader/skeleton/skeleton-block/skeleton-block.component';
 @use 'components/loader/skeleton/skeleton.component';
