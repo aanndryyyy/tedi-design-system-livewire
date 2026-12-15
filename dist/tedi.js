@@ -1363,6 +1363,9 @@
       _restoringFocus: false,
       _lockedScroll: false,
       _frame: null,
+      /** requestAnimationFrame id of the `trackPosition` loop. */
+      _trackFrame: null,
+      trackPosition: !!cfg.trackPosition,
       _listeners: [],
       _contentHovered: false,
       init: function() {
@@ -1373,6 +1376,9 @@
           } else {
             self._onClose();
           }
+        });
+        this.$watch("trackPosition", function() {
+          self._syncTracking();
         });
         if (this.open) {
           this.$nextTick(function() {
@@ -1524,6 +1530,30 @@
         }
         this._positionArrow(side, triggerRect, panel);
       },
+      /**
+       * tooltip.component.ts `startTracking()` / `stopTracking()`: a rAF
+       * loop that runs only while the overlay is open AND `trackPosition`
+       * is on, and calls `position()` every frame.
+       */
+      _syncTracking: function() {
+        var self = this;
+        if (this.open && this.trackPosition) {
+          if (this._trackFrame !== null) return;
+          var loop = function() {
+            self.position();
+            self._trackFrame = requestAnimationFrame(loop);
+          };
+          this._trackFrame = requestAnimationFrame(loop);
+        } else {
+          this._stopTracking();
+        }
+      },
+      _stopTracking: function() {
+        if (this._trackFrame !== null) {
+          cancelAnimationFrame(this._trackFrame);
+          this._trackFrame = null;
+        }
+      },
       _positionArrow: function(side, triggerRect, panel) {
         var arrow = this.$refs.arrow;
         if (!arrow) return;
@@ -1538,6 +1568,7 @@
         this.$nextTick(function() {
           self.position();
         });
+        this._syncTracking();
         if (window.ResizeObserver && this.$refs.trigger) {
           var observer = new ResizeObserver(function() {
             self._schedule();
@@ -1580,6 +1611,7 @@
       },
       _onClose: function() {
         clearTimeout(this._hideTimer);
+        this._stopTracking();
         if (this._frame) {
           cancelAnimationFrame(this._frame);
           this._frame = null;
@@ -4007,6 +4039,175 @@
     };
   }
 
+  // resources/js/src/slider.js
+  function slider(config = {}) {
+    const { formats = null, disabled = false } = config;
+    return {
+      sliderValue: 0,
+      sliderMin: 0,
+      sliderMax: 100,
+      sliderStep: 1,
+      sliderHovered: false,
+      sliderFocused: false,
+      sliderDragging: false,
+      _sliderRoot: null,
+      _sliderOffMorph: null,
+      _sliderOnReset: null,
+      _sliderEndDrag: null,
+      _sliderListeners: [],
+      init() {
+        this._sliderRoot = this.$el;
+        this._sliderEndDrag = () => this.sliderEndDrag();
+        const input = this._sliderInput();
+        if (input) {
+          const on = (event, handler) => {
+            input.addEventListener(event, handler);
+            this._sliderListeners.push(() => input.removeEventListener(event, handler));
+          };
+          on("input", () => this.sliderSync());
+          on("change", () => this.sliderSync());
+          on("mouseenter", () => {
+            this.sliderHovered = true;
+          });
+          on("mouseleave", () => {
+            this.sliderHovered = false;
+          });
+          on("focus", () => {
+            this.sliderFocused = true;
+          });
+          on("blur", () => {
+            this.sliderFocused = false;
+          });
+          on("pointerdown", () => this.sliderPointerDown());
+          this._sliderWatchValue(input);
+        }
+        this.sliderSync();
+        this.$nextTick(() => this.sliderSync());
+        const livewire = window.Livewire;
+        if (livewire && typeof livewire.hook === "function") {
+          const off = livewire.hook("morph.updated", ({ el }) => {
+            if (el && this._sliderRoot.contains(el)) {
+              this.$nextTick(() => this.sliderSync());
+              setTimeout(() => this.sliderSync());
+            }
+          });
+          this._sliderOffMorph = typeof off === "function" ? off : null;
+        }
+        const form = this._sliderRoot.closest("form");
+        if (form) {
+          this._sliderOnReset = () => setTimeout(() => this.sliderSync());
+          form.addEventListener("reset", this._sliderOnReset);
+        }
+      },
+      destroy() {
+        var _a2, _b;
+        this.sliderEndDrag();
+        this._sliderListeners.forEach((off) => off());
+        this._sliderListeners = [];
+        (_a2 = this._sliderOffMorph) == null ? void 0 : _a2.call(this);
+        this._sliderOffMorph = null;
+        const form = (_b = this._sliderRoot) == null ? void 0 : _b.closest("form");
+        if (form && this._sliderOnReset) form.removeEventListener("reset", this._sliderOnReset);
+        this._sliderOnReset = null;
+      },
+      /**
+       * A value written from script fires no `input` event: `x-model` and
+       * `wire:model` do exactly that when their property changes (a paired
+       * number field, a server-side update). Upstream's `value` model
+       * re-renders on such a write, so the setters are wrapped on this one
+       * input to re-sync after it. The instance properties are removed
+       * again in destroy(), which restores the prototype's.
+       */
+      _sliderWatchValue(input) {
+        ["value", "valueAsNumber"].forEach((name) => {
+          const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, name);
+          if (!native || !native.set || Object.prototype.hasOwnProperty.call(input, name)) return;
+          const self = this;
+          Object.defineProperty(input, name, {
+            configurable: true,
+            enumerable: native.enumerable,
+            get() {
+              return native.get.call(this);
+            },
+            set(next) {
+              native.set.call(this, next);
+              self.sliderSync();
+            }
+          });
+          this._sliderListeners.push(() => {
+            delete input[name];
+          });
+        });
+      },
+      _sliderInput() {
+        var _a2;
+        return ((_a2 = this._sliderRoot) == null ? void 0 : _a2.querySelector(".tedi-slider__input")) || null;
+      },
+      /**
+       * handleInput(): read the value off the input — and the range, so a
+       * morph that changes `min` / `max` / `step` is followed too.
+       */
+      sliderSync() {
+        const input = this._sliderInput();
+        if (!input) return;
+        const number = (name, fallback) => {
+          const raw = input.getAttribute(name);
+          const parsed = raw === null || raw.trim() === "" ? NaN : Number(raw);
+          return Number.isFinite(parsed) ? parsed : fallback;
+        };
+        this.sliderMin = number("min", this.sliderMin);
+        this.sliderMax = number("max", this.sliderMax);
+        this.sliderStep = number("step", this.sliderStep);
+        const next = input.valueAsNumber;
+        if (!Number.isNaN(next)) this.sliderValue = next;
+      },
+      /** clampedValue() */
+      get sliderClamped() {
+        return Math.min(this.sliderMax, Math.max(this.sliderMin, this.sliderValue));
+      },
+      /** progress() — guards max === min, as upstream does. */
+      get sliderProgress() {
+        const min = this.sliderMin;
+        const max = this.sliderMax;
+        return max === min ? 0 : (this.sliderClamped - min) / (max - min) * 100;
+      },
+      /** progressStyle(), for `x-bind:style` on the track. */
+      get sliderProgressStyle() {
+        return {
+          "--tedi-slider-progress": this.sliderProgress + "%",
+          "--tedi-slider-progress-ratio": String(this.sliderProgress / 100)
+        };
+      },
+      /** formattedValue() */
+      get sliderFormatted() {
+        const value = this.sliderClamped;
+        if (Array.isArray(formats) && this.sliderStep > 0) {
+          const text = formats[Math.round((value - this.sliderMin) / this.sliderStep)];
+          if (typeof text === "string") return text;
+        }
+        return String(value);
+      },
+      /** tooltipOpen() — canShowTooltip() is decided on the server. */
+      get sliderTooltipOpen() {
+        return !disabled && (this.sliderHovered || this.sliderFocused || this.sliderDragging);
+      },
+      /** handlePointerDown() */
+      sliderPointerDown() {
+        var _a2;
+        if (disabled || ((_a2 = this._sliderInput()) == null ? void 0 : _a2.disabled)) return;
+        this.sliderDragging = true;
+        window.addEventListener("pointerup", this._sliderEndDrag);
+        window.addEventListener("pointercancel", this._sliderEndDrag);
+      },
+      sliderEndDrag() {
+        this.sliderDragging = false;
+        if (!this._sliderEndDrag) return;
+        window.removeEventListener("pointerup", this._sliderEndDrag);
+        window.removeEventListener("pointercancel", this._sliderEndDrag);
+      }
+    };
+  }
+
   // resources/js/src/search.js
   var FIELD_OVERLAY_GAP = 4;
   var FOCUSABLE_SELECTOR2 = [
@@ -5666,6 +5867,7 @@
     Alpine.data("tediFileDropzone", fileDropzone);
     Alpine.data("tediInlineEdit", inlineEdit);
     Alpine.data("tediScrollSpy", scrollSpy);
+    Alpine.data("tediSlider", slider);
   }
   if (window.Alpine) {
     register(window.Alpine);

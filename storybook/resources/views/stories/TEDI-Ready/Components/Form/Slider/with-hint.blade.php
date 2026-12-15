@@ -1,7 +1,7 @@
 @storybook([
     'name' => 'With Hint',
     'order' => 5,
-    'status' => 'subset',
+    'status' => 'stable',
     'args' => [
         'inputId' => 'slider-hint',
         'ariaLabel' => 'Väärtus',

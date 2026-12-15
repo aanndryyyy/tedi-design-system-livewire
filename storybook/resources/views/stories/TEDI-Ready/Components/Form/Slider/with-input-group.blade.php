@@ -1,7 +1,7 @@
 @storybook([
     'name' => 'With Input Group',
     'order' => 2,
-    'status' => 'subset',
+    'status' => 'stable',
     'args' => [],
 ])
 
@@ -12,11 +12,11 @@
     plain wrapping <div> instead.
 
     Angular's two-way `[(value)]` between the slider and the number input is
-    client-side state; the Blade port renders both at the same static value.
-    Bind `wire:model` to the same Livewire property on both controls to get the
-    equivalent behaviour in an app.
+    an Alpine `x-model` on both here (`wire:model` on one Livewire property
+    is the server-side equivalent). The slider follows a value written by
+    `x-model` the same way it follows dragging.
 --}}
-<div style="width: 100%">
+<div style="width: 100%" x-data="{ value: 20 }">
     <tedi:slider
         input-id="slider-input-group"
         label="Väärtus"
@@ -26,11 +26,12 @@
         :value="20"
         min-label="0%"
         max-label="100%"
+        x-model.number="value"
     >
         <x-slot:addon>
             <tedi:input-group style="width: 100px">
                 <tedi:form-field>
-                    <tedi:text-field type="number" aria-label="Väärtus" value="20" />
+                    <tedi:text-field type="number" aria-label="Väärtus" value="20" x-model.number="value" />
                 </tedi:form-field>
                 <x-slot:suffix>%</x-slot:suffix>
             </tedi:input-group>
