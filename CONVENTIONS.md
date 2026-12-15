@@ -499,7 +499,7 @@ or is shared by several components — currently `tediBreakpoint`,
 `tediModal`, `tediTableOfContents`, `tediTableOfContentsCollapsible`,
 `tediScrollVisibility`, `tediHashTrigger`, `tediSheet`, `tediProcessTimeline`,
 `tediRating`, `tediDateField`, `tediTimeField`, `tediFieldOverlay`, `tediPagination`, `tediToastContainer`, `tediNumberField`,
-`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav`, `tediSkipLinks`, `tediInlineEdit`, `tediScrollSpy`, `tediCategorySearch`, `tediCategorySearchCategory`, `tediTabsList`, `tediSlider`, `tediMapDropdown`, `tediMapAccordion`, `tediMapAccordionContent`, `tediMapLayer`, `tediMapSheet`, `tediBaseMapSelection`, `tediMapComparison`, `tediMapTimeline` and `tediTextEditor` (a loader only — see "On-demand modules" below). The header comment
+`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav`, `tediSkipLinks`, `tediInlineEdit`, `tediScrollSpy`, `tediCategorySearch`, `tediCategorySearchCategory`, `tediTabsList`, `tediSlider`, `tediMapDropdown`, `tediMapAccordion`, `tediMapAccordionContent`, `tediMapLayer`, `tediMapSheet`, `tediBaseMapSelection`, `tediMapComparison`, `tediMapTimeline`, `tediMapDirections` and `tediTextEditor` (a loader only — see "On-demand modules" below). The header comment
 of `resources/js/tedi.js` lists them with one line each.
 
 **The JS layout.** `resources/js/tedi.js` is the entry point and holds nothing
@@ -546,6 +546,7 @@ under `resources/js/src/`, exporting a factory of the same name:
 | `src/base-map-selection.js` | `baseMapSelection` | The community base map selection: the `md` `matchMedia` flag that picks the trigger, the clamped `transparency` (`x-modelable`) that keeps the slider, its progress and the number field in step and dispatches `tedi:transparency-change`, and focus to the panel's first control on open. The popover itself is a nested `tediOverlay` |
 | `src/map-comparison.js` | `mapComparison` | The community map comparison's divider: press and mouse / touch drag on the root, the `md` axis switch; writes the clip-path and indicator position imperatively and re-applies them after a Livewire morph |
 | `src/map-timeline.js` | `mapTimeline` | The community map timeline's needle: click on the bar and head drag, clamped, as a percentage of the bar; sizes the canvas to the bar; re-applies after a Livewire morph. The ticks are server-rendered |
+| `src/map-directions.js` | `mapDirections` | The community map directions: dnd-kit's sortable list without dnd-kit — pointer drag (closestCenter over the start-of-drag rects, the vertical list strategy's 200ms shifts, the drop indicator, Escape cancels) and keyboard sorting (Space / Enter, arrows, Escape), dnd-kit's English announcements in the live region, remove (focus to the neighbour's handle) and swap. Listeners are delegated from the root and the list is read from the DOM on every operation, so items added by a morph need no wiring; reorders the DOM and dispatches `tedi:change` (`ids`); refocuses the moved handle after a Livewire `morphed`. Private state in a closure |
 | `src/map-sheet.js` | `mapSheet` | The deprecated community map sheet: the 10ms / 300ms slide-in and unmount timers, overlay and close button dismissal (`x-modelable="open"`), peek mode's header click and window-level mouse / touch drag-to-open |
 | `src/text-editor.js` | `textEditor` | The text editor's loader, and nothing else: on init it `import()`s `dist/tedi-text-editor.js` and inserts `dist/tedi-text-editor.css` before the page's other stylesheets (URLs rendered by the Blade component), then calls the module's `mount()`. Owns `editorValue`, which the root's `x-modelable` exposes. The initial value is read from the root's `data-value` in `init()`, never passed in the `x-data` expression (see below) |
 | `src/sidenav.js` | `sidenav` | The sidenav's collapse and mobile-drawer state (item count, drawer offset, scroll lock), formerly inline, and the open drawer's focus trap: focus in, Tab wraps, everything but the nav, the toggle and the kept regions `inert` (upstream's `hideOutside()`), Escape closes, focus returns to the toggle. Property names are unchanged because `tedi:sidenav.item` reads them through Alpine's data stack |
@@ -961,7 +962,8 @@ naming, because React's `tedi/` ships its successor under the same name),
 `split-pane`, `map-button`, `button-group`, `map-dropdown`, `map-select`,
 `edit-actions`, `map-info`, `map-accordion`, `left-panel`, `right-panel`,
 `sheet`, `legend`, `map-layer`, `base-map-selection`, `map-preview`,
-`carousel`, `comparison`, `scale-bar` and `timeline` are ported. `layout/mobile-nav` stays unported: it is deprecated upstream, and
+`carousel`, `comparison`, `scale-bar`, `timeline`, `color-and-icon-picker`
+and `directions` are ported: the whole map family. `layout/mobile-nav` stays unported: it is deprecated upstream, and
 `<tedi:sidenav.toggle>` already does its job.
 
 Eight things differ, and only these eight.
