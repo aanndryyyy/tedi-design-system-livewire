@@ -122,3 +122,45 @@ export function arrowOffset(side, trigger, panelRect, size) {
         top: Math.round(Math.max(edgeMargin, Math.min(panelRect.height - edgeMargin, top))),
     };
 }
+
+/**
+ * CDK `FlexibleConnectedPositionStrategy`'s choice between a list of
+ * connected positions, as `cdkConnectedOverlay` runs it with its defaults
+ * (no push, no flexible dimensions, no viewport margin): the first candidate
+ * whose box lies completely inside the viewport wins; when none does, the one
+ * that shows the largest area does (the first of equals).
+ *
+ * The form fields that anchor through CDK directly rather than through
+ * `overlay-position.util.ts` (`date-field`'s calendar, `time-field`'s
+ * popover list) hand it their own position lists.
+ *
+ * @param {Array<{side: string, align: string}>} candidates  in preference order
+ * @returns {{side: string, align: string, x: number, y: number}}
+ */
+export function pickConnectedPosition(candidates, trigger, panel, gap, view) {
+    var best = null;
+    var bestArea = -1;
+
+    for (var i = 0; i < candidates.length; i++) {
+        var candidate = candidates[i];
+        var coords = coordsFor(candidate.side, candidate.align, trigger, panel, gap);
+        var result = { side: candidate.side, align: candidate.align, x: coords.x, y: coords.y };
+
+        var visibleWidth = Math.min(coords.x + panel.width, view.width) - Math.max(coords.x, 0);
+        var visibleHeight = Math.min(coords.y + panel.height, view.height) - Math.max(coords.y, 0);
+        var area = Math.max(0, visibleWidth) * Math.max(0, visibleHeight);
+
+        if (coords.x >= 0 && coords.y >= 0
+            && coords.x + panel.width <= view.width
+            && coords.y + panel.height <= view.height) {
+            return result;
+        }
+
+        if (area > bestArea) {
+            best = result;
+            bestArea = area;
+        }
+    }
+
+    return best;
+}

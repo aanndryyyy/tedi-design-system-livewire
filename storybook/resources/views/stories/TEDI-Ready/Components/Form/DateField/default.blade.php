@@ -33,6 +33,7 @@
         'visibleTagCount' => '',
         'firstDayOfWeek' => 1,
         'open' => false,
+        'hideOnScroll' => false,
         'modal' => false,
         'fullscreen' => false,
         'calendarFullWidth' => false,
@@ -294,6 +295,15 @@
                 'defaultValue' => ['summary' => 'false'],
             ],
         ],
+        'hideOnScroll' => [
+            'description' => 'Closes the calendar popover when the page (or a scrollable ancestor) scrolls. Scrolling inside the calendar or its nested year/month dropdown keeps it open. Only affects the popover, not the modal. In this port the panel hides itself and dispatches `tedi-date-field-close` (`detail.reason: "scroll"`) for you to set `open` to false.',
+            'control' => ['type' => 'boolean'],
+            'table' => [
+                'category' => 'Date Field inputs',
+                'type' => ['summary' => 'boolean'],
+                'defaultValue' => ['summary' => 'false'],
+            ],
+        ],
         'modal' => [
             'description' => 'Opens the calendar in a modal (with explicit Cancel/Confirm) instead of the popover. `true` always uses the modal, `false` never; a breakpoint name (`sm | md | lg | xl`) uses the modal below that breakpoint and the popover from it upward.',
             'control' => ['type' => 'select'],
@@ -329,7 +339,7 @@
 {{--
     Angular's argTypes also expose `localeCode` (§0.5), `useNativePicker`
     (a breakpoint prop, CONVENTIONS.md §7 item 1),
-    `hideOnScroll` / `closeOnSelect` (runtime only), `formatDate` / `parseDate`
+    `closeOnSelect` (runtime only), `formatDate` / `parseDate`
     (JS callables) and the matcher machinery (`disabledMatchers`,
     `disablePast`, `disableFuture`, `availableDays`, `unavailableDays`,
     `shouldDisableMonth`, `shouldDisableYear`, `initialMonth`). All are dropped
@@ -372,6 +382,7 @@
         :visible-tag-count="filled($visibleTagCount) ? (int) $visibleTagCount : null"
         :first-day-of-week="(int) $firstDayOfWeek"
         :open="(bool) $open"
+        :hide-on-scroll="(bool) $hideOnScroll"
         :modal="$modal"
         :fullscreen="$fullscreen"
         :calendar-full-width="(bool) $calendarFullWidth"
