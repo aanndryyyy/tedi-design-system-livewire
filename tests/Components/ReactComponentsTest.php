@@ -595,4 +595,73 @@ class ReactComponentsTest extends TestCase
         $this->assertStringContainsString('aria-controls="dtf-popup"', $button[0]);
         $this->assertMatchesRegularExpression('/<div class="tedi-date-time-field__popup" id="dtf-popup" role="dialog">/', $open);
     }
+
+    // =====================================================================
+    // Community / Card / CardNotification
+    // =====================================================================
+
+    /**
+     * React: `<CardContent className="card__notification-content">` around
+     * `<Alert className={cn('card__notification', className)} {...rest}>`.
+     * The community CardContent's own `card__content` and background class
+     * have no vendored rule and are dropped (CONVENTIONS.md §4).
+     */
+    public function test_community_card_notification_wrapper_and_alert_classes(): void
+    {
+        $html = Blade::render('<tedi:community-card-notification class="extra">x</tedi:community-card-notification>');
+
+        $this->assertSame(['card__notification-content'], $this->classesOf($html, 'card__notification-content'));
+        $this->assertSame(
+            ['tedi-alert', 'tedi-alert--info', 'tedi-alert--size-default', 'card__notification', 'extra'],
+            $this->classesOf($html, 'tedi-alert'),
+        );
+        $this->assertMissingClass('card__content', $html, 'card__notification-content');
+        $this->assertStringNotContainsString('data-name', $html);
+        $this->assertStringNotContainsString('tedi-alert--no-side-borders', $html);
+    }
+
+    public function test_community_card_notification_padding_shapes(): void
+    {
+        $vars = fn (string $html) => preg_match('/class="card__notification-content" style="([^"]*)"/', $html, $m) ? $m[1] : '';
+
+        $this->assertSame(
+            '--card-content-padding-top: 1.5rem; --card-content-padding-right: 1.5rem; --card-content-padding-bottom: 1.5rem; --card-content-padding-left: 1.5rem',
+            $vars(Blade::render('<tedi:community-card-notification :padding="1.5">x</tedi:community-card-notification>')),
+        );
+        $this->assertSame(
+            '--card-content-padding-top: 0.5rem; --card-content-padding-right: 2rem; --card-content-padding-bottom: 0.5rem; --card-content-padding-left: 2rem',
+            $vars(Blade::render('<tedi:community-card-notification :padding="[\'vertical\' => 0.5, \'horizontal\' => 2]">x</tedi:community-card-notification>')),
+        );
+        $this->assertSame(
+            '--card-content-padding-top: 0rem; --card-content-padding-right: 0.75rem; --card-content-padding-bottom: 1rem; --card-content-padding-left: 3rem',
+            $vars(Blade::render('<tedi:community-card-notification :padding="[\'top\' => 0, \'right\' => 0.75, \'bottom\' => 1, \'left\' => 3]">x</tedi:community-card-notification>')),
+        );
+    }
+
+    /** AlertProps are spread onto the Alert, as upstream does with `...rest`. */
+    public function test_community_card_notification_forwards_alert_props_and_action_slot(): void
+    {
+        $html = Blade::render(
+            '<tedi:community-card-notification type="danger" title="Viga" icon="error" role="status" show-close>'
+            .'<x-slot:action><button>Do</button></x-slot:action> '
+            .'x'
+            .'</tedi:community-card-notification>'
+        );
+
+        $this->assertHasClass('tedi-alert--danger', $html, 'tedi-alert');
+        $this->assertHasClass('card__notification', $html, 'tedi-alert');
+        $this->assertStringContainsString('role="status"', $html);
+        $this->assertMatchesRegularExpression('/<h2 class="tedi-alert__title" id="[^"]+">Viga<\/h2>/', $html);
+        $this->assertMatchesRegularExpression('/class="tedi-alert__action">\s*<button>Do<\/button>/', $html);
+        $this->assertStringContainsString('tedi-alert__close', $html);
+        $this->assertStringNotContainsString('type="danger"', $html);
+        $this->assertStringNotContainsString('padding=', $html);
+    }
+
+    public function test_community_card_notification_default_role_is_alert(): void
+    {
+        $html = Blade::render('<tedi:community-card-notification>x</tedi:community-card-notification>');
+
+        $this->assertMatchesRegularExpression('/<div class="tedi-alert__body"\s+role="alert"\s*>/', $html);
+    }
 }
