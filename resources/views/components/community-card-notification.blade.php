@@ -39,7 +39,12 @@
       border is the only line either way.
     - The alert is the Angular `tedi:alert`, so its inner markup is Angular's
       (`tedi-alert__body` / `tedi-alert__content`), not React's grid of
-      `row` / `col`.
+      `row` / `col`. With `show-close`, the alert's own rules pad
+      and place the close button by the alert's padding, not the card's.
+    - The wrapper is not one of the blocks `tedi:card` rounds corners on, so
+      keep a card block on each side of it: as the last block, the header
+      above keeps rounded bottom corners; as the first, so does the content
+      below (top corners).
 --}}
 @aware([
     'padding' => null,
