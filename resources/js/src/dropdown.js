@@ -159,7 +159,10 @@ export var dropdownTrigger = {
         var livewire = window.Livewire;
         if (livewire && typeof livewire.hook === 'function') {
             var off = livewire.hook('morph.updated', function (payload) {
-                if (payload && payload.el && payload.el === self._focusableTrigger()) {
+                // The list too: its server-rendered id can change between
+                // renders (a generated container-id), and it is patched
+                // after the trigger, which precedes it.
+                if (payload && payload.el && (payload.el === self._focusableTrigger() || payload.el === self._containerList())) {
                     self._applyTriggerAria();
                 }
             });
@@ -176,6 +179,13 @@ export var dropdownTrigger = {
         }
     },
 
+    /** The panel's content list, once the panel ref is registered. */
+    _containerList: function () {
+        var panel = this.$refs && this.$refs.panel;
+
+        return panel ? panel.querySelector('.tedi-dropdown-content__list') : null;
+    },
+
     /**
      * Writes the trigger's role/tabindex, id and ARIA state onto the
      * resolved control. Idempotent, so a morph can call it again.
@@ -185,6 +195,11 @@ export var dropdownTrigger = {
         var focusable = this._focusableTrigger();
         if (!cfg || !focusable) return;
 
+        // The rendered list's id wins over the one captured at init, so a
+        // re-render that generated a new container-id keeps the pair intact.
+        var list = this._containerList();
+        var containerId = list && list.id ? list.id : cfg.containerId;
+
         // Non-native triggers need button semantics, but a role or
         // tabindex the consumer set (e.g. role="checkbox") is theirs.
         if (!focusable.matches(NATIVE_INTERACTIVE_SELECTOR)) {
@@ -192,8 +207,8 @@ export var dropdownTrigger = {
             if (!focusable.hasAttribute('tabindex')) focusable.setAttribute('tabindex', '0');
         }
 
-        if (cfg.containerId) {
-            focusable.setAttribute('id', cfg.containerId + '_trigger');
+        if (containerId) {
+            focusable.setAttribute('id', containerId + '_trigger');
         }
 
         if (cfg.hasPopup === 'false') {
@@ -206,8 +221,8 @@ export var dropdownTrigger = {
 
         // The panel's list is only meaningful while open, so a
         // permanent aria-controls would point at hidden content.
-        if (cfg.containerId && this.open) {
-            focusable.setAttribute('aria-controls', cfg.containerId);
+        if (containerId && this.open) {
+            focusable.setAttribute('aria-controls', containerId);
         } else {
             focusable.removeAttribute('aria-controls');
         }

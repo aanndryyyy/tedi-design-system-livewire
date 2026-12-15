@@ -260,8 +260,9 @@ block already *is* the primary appearance).
   `min-year` / `max-year`, and `input-disabled` now disables the chevrons too.
 - **`date-picker`**: the chevrons are disabled when no enabled month exists
   before / after the shown one within `start-year` … `end-year`.
-- **`modal`**: an Escape that an overlay inside the modal already handled (a
-  dropdown, popover or tooltip closing) no longer also closes the modal.
+- **`modal`**: an Escape that something inside the modal already handled (a
+  dropdown, popover or tooltip closing, an inline-edit cancelling) no longer
+  also closes the modal.
 - **Overlay positioning** (dropdown, popover, tooltip, filter, multiselect):
   inside a `transform`ed ancestor the panel now lands on its trigger instead
   of being offset by that ancestor's position. Remove any offset you added to

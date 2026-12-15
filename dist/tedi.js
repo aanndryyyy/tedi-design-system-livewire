@@ -1701,7 +1701,7 @@
       var livewire = window.Livewire;
       if (livewire && typeof livewire.hook === "function") {
         var off = livewire.hook("morph.updated", function(payload) {
-          if (payload && payload.el && payload.el === self._focusableTrigger()) {
+          if (payload && payload.el && (payload.el === self._focusableTrigger() || payload.el === self._containerList())) {
             self._applyTriggerAria();
           }
         });
@@ -1714,6 +1714,11 @@
         }
       }
     },
+    /** The panel's content list, once the panel ref is registered. */
+    _containerList: function() {
+      var panel = this.$refs && this.$refs.panel;
+      return panel ? panel.querySelector(".tedi-dropdown-content__list") : null;
+    },
     /**
      * Writes the trigger's role/tabindex, id and ARIA state onto the
      * resolved control. Idempotent, so a morph can call it again.
@@ -1722,12 +1727,14 @@
       var cfg = this._triggerAria;
       var focusable = this._focusableTrigger();
       if (!cfg || !focusable) return;
+      var list = this._containerList();
+      var containerId = list && list.id ? list.id : cfg.containerId;
       if (!focusable.matches(NATIVE_INTERACTIVE_SELECTOR)) {
         if (!focusable.hasAttribute("role")) focusable.setAttribute("role", "button");
         if (!focusable.hasAttribute("tabindex")) focusable.setAttribute("tabindex", "0");
       }
-      if (cfg.containerId) {
-        focusable.setAttribute("id", cfg.containerId + "_trigger");
+      if (containerId) {
+        focusable.setAttribute("id", containerId + "_trigger");
       }
       if (cfg.hasPopup === "false") {
         focusable.removeAttribute("aria-haspopup");
@@ -1735,8 +1742,8 @@
         focusable.setAttribute("aria-haspopup", cfg.hasPopup);
       }
       focusable.setAttribute("aria-expanded", this.open ? "true" : "false");
-      if (cfg.containerId && this.open) {
-        focusable.setAttribute("aria-controls", cfg.containerId);
+      if (containerId && this.open) {
+        focusable.setAttribute("aria-controls", containerId);
       } else {
         focusable.removeAttribute("aria-controls");
       }

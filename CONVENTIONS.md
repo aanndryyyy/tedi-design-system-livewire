@@ -737,6 +737,7 @@ a single tree and each component one root element (§6). A `transform`ed
 ancestor becomes the containing block of a `fixed` panel, so `position()`
 measures where `left: 0; top: 0` actually lands and subtracts it: the panel
 still sits on its trigger (a dropdown in a centred `tedi:modal` relies on this).
+Only translation is compensated: under a `scale()` ancestor the panel is off.
 What stays different is that the panel cannot escape that ancestor's
 `overflow` clipping or stacking context. Document that on the component; do
 not work around it by re-parenting.
