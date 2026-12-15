@@ -329,7 +329,9 @@ class MapComponentsTest extends TestCase
             $this->assertStringContainsString($attribute, $button);
         }
         $this->assertMatchesRegularExpression('/x-data="tediMapDropdown\(.*right-start/', $button);
-        $this->assertStringContainsString("x-bind:class=\"{ 'tedi-map-button--selected': open }\"", $button);
+        $this->assertStringContainsString("x-bind:class=\"{ 'tedi-map-button--selected': open || false }\"", $button);
+        $selected = Blade::render('<tedi:map-button selected :dropdown-items="[[\'children\' => \'A\']]">Text</tedi:map-button>');
+        $this->assertStringContainsString("'tedi-map-button--selected': open || true", str_replace('&#039;', "'", $this->tag($selected, 'role="combobox"')));
 
         // The list is teleported from inside the button: the button stays one element.
         $this->assertMatchesRegularExpression('#<template x-teleport="body">\s*<div[^>]*role="listbox".*</div>\s*</template></button>#s', $html);
@@ -434,6 +436,9 @@ class MapComponentsTest extends TestCase
         $trigger = $this->tag($html, 'class="t"');
         $this->assertMatchesRegularExpression('/^<button x-ref="trigger" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"/', $trigger);
 
+        $own = Blade::render('<tedi:map-dropdown><x-slot:trigger><span tabindex="-1">Ava</span></x-slot:trigger></tedi:map-dropdown>');
+        $this->assertMatchesRegularExpression('/^<span x-ref="trigger" role="combobox"[^>]*tabindex="-1">/', $this->tag($own, 'x-ref="trigger"'));
+
         $this->assertSame(['tedi-map-dropdown', 'tedi-map-dropdown--row', 'extra'], $this->classesOf($html, 'tedi-map-dropdown'));
         $this->assertStringContainsString('data-placement="bottom-end"', $this->tag($html, 'role="listbox"'));
         $this->assertMatchesRegularExpression('#role="option"[^>]*>Üks</button>#s', $html);
@@ -459,6 +464,11 @@ class MapComponentsTest extends TestCase
         $this->assertMatchesRegularExpression('/<select[^>]*name="layer"/', $html);
         $this->assertMatchesRegularExpression('#<option\s+value="b"\s+selected\s*>Ortofoto</option>#', $html);
         $this->assertStringContainsString('Kiht', $html);
+
+        // Multi-word props reach tedi:select too.
+        $multi = Blade::render('<tedi:map-select input-id="kiht" :allow-multiple="true" :feedback-text="[\'text\' => \'Vihje\']" :options="[\'a\' => \'A\']" />');
+        $this->assertMatchesRegularExpression('/<select[^>]*id="kiht"[^>]*multiple/s', $multi);
+        $this->assertStringContainsString('Vihje', $multi);
     }
 
     public function test_map_edit_actions_wraps_its_children(): void

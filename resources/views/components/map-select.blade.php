@@ -17,4 +17,15 @@
 
     Upstream ships no story for it.
 --}}
-<tedi:select {{ $attributes->class(['tedi-map-select__control-wrapper']) }} />
+@php
+    // A bag handed to a component keeps its keys as written, and `@props`
+    // only maps camelCase names, so tedi:select's kebab-case props
+    // (`input-id`, `feedback-text`, …) are renamed before they are passed on.
+    $selectProps = ['inputId', 'bindLabel', 'bindValue', 'allowMultiple', 'feedbackText', 'showClearOnInteraction'];
+    $forwarded = [];
+    foreach ($attributes->class(['tedi-map-select__control-wrapper'])->getAttributes() as $key => $value) {
+        $camel = \Illuminate\Support\Str::camel($key);
+        $forwarded[in_array($camel, $selectProps, true) ? $camel : $key] = $value;
+    }
+@endphp
+<tedi:select :attributes="new \Illuminate\View\ComponentAttributeBag($forwarded)" />

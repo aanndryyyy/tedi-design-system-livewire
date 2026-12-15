@@ -127,8 +127,11 @@ export function mapDropdown(config) {
 
         panelKeydown: function (event) {
             if (event.key === 'Tab') {
-                // Upstream's floating onKeyDown: Tab closes and focus moves on.
-                this.open = false;
+                // Upstream's floating onKeyDown: Tab closes, and the focus
+                // manager hands focus back to the trigger first, so the
+                // browser's Tab moves on from there rather than from the
+                // teleported panel at the end of <body>.
+                this.hide(true);
 
                 return;
             }
@@ -181,10 +184,13 @@ export function mapDropdown(config) {
 
         _onOpen: function () {
             var self = this;
-            var intent = this._focusIntent || 'pointer';
+            var intent = this._focusIntent;
 
             this._focusIntent = null;
             baseOnOpen.call(this);
+
+            // Rendered open (`open`): no user opened it, so focus stays put.
+            if (!intent) return;
 
             this.$nextTick(function () {
                 var index = self._initialIndex(intent);

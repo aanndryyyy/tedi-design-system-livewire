@@ -29,7 +29,8 @@
 
     TOOLTIP. With `hide-label` and a tooltip text (`tooltip-content`, default
     the label), the button is wrapped in `tedi:tooltip` placed right, as
-    upstream. `tooltip-content=""` turns it off (CONVENTIONS.md §3's
+    upstream, opening on hover and focus (a click does not toggle it, as
+    React's tooltip). `tooltip-content=""` turns it off (CONVENTIONS.md §3's
     empty-string escape hatch). Not with `dropdown-items`, as upstream.
 
     DROPDOWN. With `dropdown-items` (upstream's MapDropdownItem[]:
@@ -43,6 +44,10 @@
     inside it, so the button stays one element in a map button group's
     `:first-child` / `:last-child` rules. `show-dropdown-indicator` draws the
     corner arrow without a dropdown.
+
+    A `hide-label` button with its tooltip is wrapped in `<tedi-tooltip>`, so
+    inside a map button group it is not a plain child of the strip and does
+    not get the strip's corners and dividers (README).
 
     IN A GROUP (`tedi:map-button-group`) the button also gets
     `tedi-button-group__item` and `--active` (`is-active`), what upstream's
@@ -135,7 +140,7 @@
 @endphp
 
 @if ($hasTooltip)
-    <tedi:tooltip position="right">
+    <tedi:tooltip position="right" open-with="hover">
         <tedi:tooltip-trigger>
             <button {{ $buttonAttributes }} @if ($isLoading) @unless ($attributes->has('x-data')) x-data @endunless x-on:click.capture="{{ $swallowClick }}" @endif>{{ $content }}</button>
         </tedi:tooltip-trigger>
@@ -153,7 +158,7 @@
         x-ref="trigger"
         x-bind:aria-expanded="open ? 'true' : 'false'"
         x-bind:aria-controls="open ? @js($listId) : null"
-        x-bind:class="{ 'tedi-map-button--selected': open }"
+        x-bind:class="{ 'tedi-map-button--selected': open || {{ $selected ? 'true' : 'false' }} }"
         @if ($isLoading) x-on:click.capture="{{ $swallowClick }}" @endif
         x-on:click="triggerClick()"
         x-on:keydown="triggerKeydown($event)"

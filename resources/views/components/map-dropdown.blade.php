@@ -39,7 +39,9 @@
         `role="combobox"`, `aria-haspopup="listbox"`, `aria-expanded`
         (live) and, while open, `aria-controls`. They are written first, so
         they win over the same attributes on the element, as floating-ui's
-        merged reference props do;
+        merged reference props do — except `tabindex`, which is only added
+        when the element has none. The trigger must not be an Alpine root
+        (`x-data`): its `x-ref` would register in its own scope;
       - the panel (`tedi:map-dropdown-panel`) in a `<template x-teleport="body">`,
         upstream's portal.
     Because of the wrapper and the template sibling, the trigger is not a
@@ -81,10 +83,12 @@
     $trigger = $trigger ?? null;
 
     // The reference props, written into the trigger's opening tag.
-    $referenceProps = 'x-ref="trigger" tabindex="0" role="combobox" aria-haspopup="listbox" '
+    $triggerHtml = $trigger ? trim((string) $trigger) : '';
+    // floating-ui's default tabIndex 0 yields to the trigger's own.
+    $hasTabindex = (bool) preg_match('/^<[^>]*\stabindex\s*=/i', $triggerHtml);
+    $referenceProps = 'x-ref="trigger" '.($hasTabindex ? '' : 'tabindex="0" ').'role="combobox" aria-haspopup="listbox" '
         .'aria-expanded="'.($open ? 'true' : 'false').'" x-bind:aria-expanded="open ? \'true\' : \'false\'" '
         .'x-bind:aria-controls="open ? '.e(\Illuminate\Support\Js::from($listId)).' : null"';
-    $triggerHtml = $trigger ? trim((string) $trigger) : '';
     $triggerHtml = preg_replace('/^<([a-zA-Z][a-zA-Z0-9:-]*)/', '<$1 '.$referenceProps, $triggerHtml, 1);
 
     $config = [

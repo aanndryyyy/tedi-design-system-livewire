@@ -28,9 +28,6 @@ use Illuminate\View\Factory;
  */
 class MapButtonGroup extends Component
 {
-    /** The constructor parameters, which never reach the attribute bag. */
-    public const PROPS = ['direction', 'stretch', 'ariaLabel', 'prefix', 'suffix', 'prefixClass', 'suffixClass'];
-
     /** The marker `tedi:map-button` looks for; see the class comment. */
     public bool $mapButtonGroup = true;
 

@@ -5688,7 +5688,7 @@
       // -- panel ------------------------------------------------------
       panelKeydown: function(event) {
         if (event.key === "Tab") {
-          this.open = false;
+          this.hide(true);
           return;
         }
         if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -5726,9 +5726,10 @@
       },
       _onOpen: function() {
         var self = this;
-        var intent = this._focusIntent || "pointer";
+        var intent = this._focusIntent;
         this._focusIntent = null;
         baseOnOpen.call(this);
+        if (!intent) return;
         this.$nextTick(function() {
           var index = self._initialIndex(intent);
           if (index === -1) {
