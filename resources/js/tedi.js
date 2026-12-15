@@ -45,6 +45,8 @@
  *   src/file-selection.js     the pure helpers file-upload and file-dropzone share (accept matching, rejection summary, input files)
  *   src/inline-edit.js        tediInlineEdit — enter, commit and cancel an inline edit: keys, focus-out, revert, focus return
  *   src/scroll-spy.js         tediScrollSpy — which section is being read (a TOC's activeId) and scrollToSection(id)
+ *   src/text-editor.js        tediTextEditor — the text editor's LOADER only: imports dist/tedi-text-editor.js
+ *                             (Quill + the editor, built from resources/js/text-editor.js) on first use
  */
 import { breakpoint } from './src/breakpoint.js';
 import { carousel } from './src/carousel.js';
@@ -71,6 +73,7 @@ import { skipLinks } from './src/skip-links.js';
 import { search } from './src/search.js';
 import { splitPane } from './src/split-pane.js';
 import { tableOfContents, tableOfContentsCollapsible } from './src/table-of-contents.js';
+import { textEditor } from './src/text-editor.js';
 import { toastContainer } from './src/toast-container.js';
 import { fileDropzone } from './src/file-dropzone.js';
 import { inlineEdit } from './src/inline-edit.js';
@@ -106,6 +109,7 @@ function register(Alpine) {
     Alpine.data('tediFileDropzone', fileDropzone);
     Alpine.data('tediInlineEdit', inlineEdit);
     Alpine.data('tediScrollSpy', scrollSpy);
+    Alpine.data('tediTextEditor', textEditor);
 }
 
 if (window.Alpine) {
