@@ -7495,10 +7495,18 @@
         s.query.addEventListener("change", s.onQuery);
         s.onQuery();
         this.$effect(() => this._sync(this.transparency));
+        const livewire = window.Livewire;
+        if (livewire && typeof livewire.hook === "function") {
+          const off = livewire.hook("morphed", ({ el }) => {
+            if (el && s.root && el.contains(s.root)) this._sync(this.transparency);
+          });
+          s.offMorph = () => typeof off === "function" && off();
+        }
       },
       destroy() {
-        var _a3;
+        var _a3, _b;
         (_a3 = s.query) == null ? void 0 : _a3.removeEventListener("change", s.onQuery);
+        (_b = s.offMorph) == null ? void 0 : _b.call(s);
         s.root = null;
       },
       setTransparency(value) {

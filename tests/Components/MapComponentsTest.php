@@ -1158,6 +1158,8 @@ class MapComponentsTest extends TestCase
         $this->assertSame(1, preg_match_all('/<tedi-tooltip(?!-)/', $html));
 
         $this->assertMatchesRegularExpression('/tediOverlay\([^)]*top-start/', $html);
+        // The dialog is named by the thumbnail trigger, an id that exists.
+        $this->assertStringContainsString('aria-labelledby="basemap"', $this->tag($html, 'role="dialog"'));
         $this->assertSame(['tedi-popover-content', 'tedi-popover-content--medium'], $this->classesOf($html, 'tedi-popover-content'));
         $this->assertMatchesRegularExpression('#<div class="tedi-base-map-selection__options">\s*<tedi-tooltip#', $html);
         $this->assertStringNotContainsString('tedi-base-map-selection__transparency', $html);

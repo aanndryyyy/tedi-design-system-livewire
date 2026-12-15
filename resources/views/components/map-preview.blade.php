@@ -64,9 +64,11 @@
     ]) }}
     x-data="{
         previewOpen: @js((bool) $open),
+        _container: null,
+        init() { this._container = this.$el },
         togglePreview() {
             this.previewOpen = ! this.previewOpen;
-            this.$root.dispatchEvent(new CustomEvent('tedi:toggle', { detail: { open: this.previewOpen }, bubbles: true }));
+            this._container.dispatchEvent(new CustomEvent('tedi:toggle', { detail: { open: this.previewOpen }, bubbles: true }));
         },
     }"
     x-modelable="previewOpen"

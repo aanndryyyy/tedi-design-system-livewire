@@ -46,7 +46,8 @@
     `tedi:input-group` with a hidden label, a number `tedi:text-field`
     (`id` `<id>-transparency`) and a `%` suffix. Upstream's slider, input
     group and field are React's; these are the Angular ones, which draw the
-    same controls. Opening moves focus to the first option, as upstream's
+    same controls. The dialog is labelled by the thumbnail trigger (its
+    `id`), which carries the title. Opening moves focus to the first option, as upstream's
     FloatingFocusManager does; Escape and an outside click close it and
     return focus to the trigger.
 
@@ -92,7 +93,7 @@
     x-data="tediBaseMapSelection(@js(['transparency' => $value]))"
     x-modelable="transparency"
 >
-    <tedi:popover position="top-start" :prevent-overflow="true" :container-id="$panelId">
+    <tedi:popover position="top-start" :prevent-overflow="true" :container-id="$panelId" :labelled-by="$id">
         <x-slot:trigger>
             <span
                 style="display: inline-flex; vertical-align: top"

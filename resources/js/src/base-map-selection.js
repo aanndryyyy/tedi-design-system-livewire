@@ -41,10 +41,21 @@ export function baseMapSelection(config) {
             s.query.addEventListener('change', s.onQuery);
             s.onQuery();
             this.$effect(() => this._sync(this.transparency));
+
+            // A morph of an ancestor puts the slider track's progress back
+            // to the server's value; re-apply the live one.
+            const livewire = window.Livewire;
+            if (livewire && typeof livewire.hook === 'function') {
+                const off = livewire.hook('morphed', ({ el }) => {
+                    if (el && s.root && el.contains(s.root)) this._sync(this.transparency);
+                });
+                s.offMorph = () => typeof off === 'function' && off();
+            }
         },
 
         destroy() {
             s.query?.removeEventListener('change', s.onQuery);
+            s.offMorph?.();
             s.root = null;
         },
 
