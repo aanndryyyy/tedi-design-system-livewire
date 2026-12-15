@@ -11,8 +11,9 @@
     It is buildable now for the reason CONVENTIONS.md §11 gives: overlay
     positioning is no longer out of scope. The panel is anchored by this
     package's own engine rather than CDK Overlay, so it stays in the document
-    where it was written — a multiselect inside a `transform`ed ancestor is
-    positioned relative to that ancestor (§11).
+    where it was written — inside an ancestor that clips (`overflow`) or forms
+    a stacking context it is clipped / stacked with it; a `transform`ed
+    ancestor is compensated for (§11).
 
     ROOT ELEMENT. Angular's selector is the element `tedi-multiselect`, but the
     vendored SCSS has no `tedi-multiselect { … }` element rule — every rule

@@ -16,9 +16,11 @@
 //
 // The panel is positioned `fixed` in viewport coordinates and stays in the
 // document where it was written, rather than being re-parented into an
-// overlay container. That keeps the Blade markup a single tree — but it also
-// means a panel inside a `transform`ed ancestor is positioned relative to
-// that ancestor, which is the one case where CDK's detached container wins.
+// overlay container. That keeps the Blade markup a single tree. Inside a
+// `transform`ed ancestor (which becomes the containing block of a `fixed`
+// element) `position()` subtracts that ancestor's origin, so the panel still
+// lands on its trigger; what CDK's detached container still does better is
+// escape an ancestor's `overflow` clipping and stacking context.
 
 import {
     BASE_GAP,
@@ -230,6 +232,18 @@ export function overlay(config) {
 
             var triggerRect = trigger.getBoundingClientRect();
             var panelRect = panel.getBoundingClientRect();
+
+            // Where `left: 0; top: 0` actually lands. A `fixed` panel is
+            // placed against the viewport — unless an ancestor has a
+            // `transform` (a centred modal, say), which becomes its
+            // containing block. Subtracting that block's viewport origin
+            // keeps the panel on its trigger either way; without such an
+            // ancestor the origin is 0 and nothing changes.
+            var panelStyle = window.getComputedStyle(panel);
+            var origin = {
+                x: panelRect.left - (parseFloat(panelStyle.marginLeft) || 0),
+                y: panelRect.top - (parseFloat(panelStyle.marginTop) || 0),
+            };
             var view = viewport();
             var parsed = parsePlacement(cfg.placement);
             var gap = BASE_GAP + (cfg.offset || 0);
@@ -266,8 +280,8 @@ export function overlay(config) {
             if (coords.x > maxX) coords.x = maxX;
             if (coords.x < VIEWPORT_PADDING) coords.x = VIEWPORT_PADDING;
 
-            panel.style.left = Math.round(coords.x) + 'px';
-            panel.style.top = Math.round(coords.y) + 'px';
+            panel.style.left = Math.round(coords.x - origin.x) + 'px';
+            panel.style.top = Math.round(coords.y - origin.y) + 'px';
 
             this.side = side;
 

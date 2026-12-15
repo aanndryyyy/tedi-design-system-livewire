@@ -1488,6 +1488,11 @@
         panel.style.top = "0px";
         var triggerRect = trigger.getBoundingClientRect();
         var panelRect = panel.getBoundingClientRect();
+        var panelStyle = window.getComputedStyle(panel);
+        var origin = {
+          x: panelRect.left - (parseFloat(panelStyle.marginLeft) || 0),
+          y: panelRect.top - (parseFloat(panelStyle.marginTop) || 0)
+        };
         var view = viewport();
         var parsed = parsePlacement(cfg.placement);
         var gap = BASE_GAP + (cfg.offset || 0);
@@ -1513,8 +1518,8 @@
         var maxX = view.width - size.width - VIEWPORT_PADDING;
         if (coords.x > maxX) coords.x = maxX;
         if (coords.x < VIEWPORT_PADDING) coords.x = VIEWPORT_PADDING;
-        panel.style.left = Math.round(coords.x) + "px";
-        panel.style.top = Math.round(coords.y) + "px";
+        panel.style.left = Math.round(coords.x - origin.x) + "px";
+        panel.style.top = Math.round(coords.y - origin.y) + "px";
         this.side = side;
         if (cfg.matchTriggerWidth) {
           panel.style.setProperty(
@@ -2955,6 +2960,7 @@
       onKeydown: function(event) {
         if (event.key !== "Escape" || !this.open) return;
         if (openStack[openStack.length - 1] !== this.$root) return;
+        if (event.defaultPrevented) return;
         this.requestClose("escape");
       },
       _resolveHeadingLabel: function() {
