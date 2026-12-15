@@ -258,4 +258,7 @@ return [
     "stepper.steps" => "Sammud",
     "stepper.status" => "Samm :current / :total",
     "splitPaneResize" => "Muuda paanide suurust",
+    "leftPanel" => "Külgpaneel",
+    "leftPanelOpen" => "Ava paneel",
+    "leftPanelClose" => "Sulge paneel",
 ];

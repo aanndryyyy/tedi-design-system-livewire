@@ -258,4 +258,7 @@ return [
     "stepper.steps" => "Steps",
     "stepper.status" => "Step :current of :total",
     "splitPaneResize" => "Resize panes",
+    "leftPanel" => "Side panel",
+    "leftPanelOpen" => "Open panel",
+    "leftPanelClose" => "Close panel",
 ];

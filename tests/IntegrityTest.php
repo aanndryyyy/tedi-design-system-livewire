@@ -93,6 +93,8 @@ class IntegrityTest extends TestCase
             'dock-panel' => 'title="Detailid" :labels="[\'collapse\' => \'Minimeeri\', \'expand\' => \'Taasta\', \'close\' => \'Sulge\']"',
             'split-pane' => 'direction="horizontal"',
             'vertical-progress-item' => ':index="0" title="Samm"',
+            'map-accordion-item' => 'id="kihid"',
+            'map-layer-item' => ':item="[\'id\' => \'kiht\', \'label\' => \'Kiht\']"',
         ];
 
         $failures = [];
