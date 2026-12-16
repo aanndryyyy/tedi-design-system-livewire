@@ -72,7 +72,7 @@
 
 <div class="gx-sec">
     <h2>Slider</h2>
-    <p>Port of <code>form/slider</code>. A <code>&lt;div class="tedi-slider"&gt;</code> wrapping a native <code>&lt;input type="range"&gt;</code>. The thumb tooltip (CDK Overlay) is not ported, and <code>tedi-slider--invalid</code> / <code>tedi-slider--dragging</code> are not emitted &mdash; see the component header.</p>
+    <p>Port of <code>form/slider</code>. A <code>&lt;div class="tedi-slider"&gt;</code> wrapping a native <code>&lt;input type="range"&gt;</code>. The thumb tooltip and <code>tedi-slider--dragging</code> are client state (<code>tediSlider</code>); <code>tedi-slider--invalid</code> is not emitted &mdash; see the component header.</p>
 
     <div class="gx-case">
         <div class="gx-case__label">default (label, min/max labels)</div>

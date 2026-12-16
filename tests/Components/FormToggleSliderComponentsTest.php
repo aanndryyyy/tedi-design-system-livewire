@@ -208,20 +208,108 @@ class FormToggleSliderComponentsTest extends TestCase
         $this->assertStringNotContainsString('aria-invalid', $html);
     }
 
-    public function test_slider_dragging_class_is_never_emitted(): void
+    public function test_slider_dragging_class_is_client_state_only(): void
     {
-        // Pure client-side pointer state; no server-side equivalent.
+        // Pure client-side pointer state: never in the server render, bound
+        // by Alpine after the real class attribute while a drag is in progress.
         $html = Blade::render('<tedi:slider :value="50" />');
 
         $this->assertMissingClass('tedi-slider--dragging', $html, 'tedi-slider');
+        $this->assertStringContainsString('<div class="tedi-slider"', $html);
+        $this->assertStringContainsString('x-data="tediSlider(', $html);
+        $this->assertStringContainsString("x-bind:class=\"{ 'tedi-slider--dragging': sliderDragging }\"", $html);
+        $this->assertLessThan(
+            strpos($html, 'x-bind:class='),
+            strpos($html, 'class="tedi-slider"'),
+        );
     }
 
-    public function test_slider_thumb_tooltip_is_not_rendered(): void
+    public function test_slider_thumb_tooltip_is_rendered_by_default(): void
     {
-        $html = Blade::render('<tedi:slider :value="50" />');
+        $html = Blade::render('<tedi:slider :value="50" :value-formatter="$fmt" />', ['fmt' => fn ($v) => $v.'%']);
 
-        $this->assertStringNotContainsString('tedi-tooltip', $html);
-        $this->assertStringNotContainsString('tedi-slider__thumb-anchor', $html);
+        // <tedi-tooltip openWith="none" position="top" [offset]="0"
+        //   [open]="tooltipOpen()" [trackPosition]="isDragging() || isFocused()">
+        $this->assertStringContainsString('<tedi-tooltip', $html);
+        $this->assertStringContainsString("openWith: 'none'", $html);
+        $this->assertStringContainsString("placement: 'top'", $html);
+        $this->assertStringContainsString('offset: 0', $html);
+        $this->assertStringContainsString(
+            'x-effect="open = sliderTooltipOpen; trackPosition = sliderDragging || sliderFocused"',
+            $html,
+        );
+
+        // The anchor is the overlay trigger, non-interactive.
+        $this->assertSame(['tedi-slider__thumb-anchor'], $this->classesOf($html, 'tedi-slider__thumb-anchor'));
+        $this->assertMatchesRegularExpression('/<tedi-tooltip-trigger\s+class="tedi-slider__thumb-anchor"\s+x-ref="trigger"\s*>/', $html);
+        $this->assertStringNotContainsString('aria-describedby', $html);
+
+        // The content carries the formatted value and follows it in the browser.
+        $this->assertMatchesRegularExpression('/<tedi-tooltip-content role="tooltip"[^>]*x-text="sliderFormatted"[^>]*>50%<\/tedi-tooltip-content>/', $html);
+    }
+
+    public function test_slider_thumb_tooltip_is_omitted_when_off_or_disabled(): void
+    {
+        foreach (['<tedi:slider :tooltip="false" />', '<tedi:slider :disabled="true" />'] as $template) {
+            $html = Blade::render($template);
+
+            $this->assertStringNotContainsString('<tedi-tooltip', $html);
+            $this->assertStringNotContainsString('tedi-slider__thumb-anchor', $html);
+            // The live value still drives the fill and labels.
+            $this->assertStringContainsString('x-data="tediSlider(', $html);
+        }
+
+        $this->assertStringContainsString('disabled: true', Blade::render('<tedi:slider :disabled="true" />'));
+    }
+
+    public function test_slider_sends_the_formatted_value_per_step_to_the_browser(): void
+    {
+        $html = Blade::render(
+            '<tedi:slider :min="0" :max="1" :step="0.25" :value="0.5" :value-formatter="$fmt" />',
+            ['fmt' => fn ($v) => $v.' €']
+        );
+        $this->assertStringContainsString(
+            "formats: JSON.parse('[\\u00220 €\\u0022,\\u00220.25 €\\u0022,\\u00220.5 €\\u0022,\\u00220.75 €\\u0022,\\u00221 €\\u0022]')",
+            $html,
+        );
+
+        // A 0.1 step does not drift (0.30000000000000004).
+        $html = Blade::render(
+            '<tedi:slider :min="0" :max="0.3" :step="0.1" :value-formatter="$fmt" />',
+            ['fmt' => fn ($v) => (string) $v]
+        );
+        $this->assertStringContainsString('\u00220.3\u0022', $html);
+        $this->assertStringNotContainsString('0.30000', $html);
+
+        // No formatter, or more than 1001 steps: the browser shows the number.
+        $this->assertStringContainsString('formats: null', Blade::render('<tedi:slider />'));
+        $this->assertStringContainsString(
+            'formats: null',
+            Blade::render('<tedi:slider :max="5000" :value-formatter="$fmt" />', ['fmt' => fn ($v) => $v.'%'])
+        );
+    }
+
+    public function test_slider_live_value_bindings(): void
+    {
+        $html = Blade::render('<tedi:slider :value="42" :show-current-value="true" />');
+
+        $this->assertStringContainsString('x-bind:style="sliderProgressStyle"', $html);
+        $this->assertMatchesRegularExpression('/aria-live="polite" x-text="sliderFormatted"\s*>42<\/span>/', $html);
+
+        // Nothing in x-data follows the value: Livewire re-initialises a
+        // component whose x-data changed in a morph, which would drop the
+        // focus / hover state and close the tooltip on every round trip.
+        $this->assertSame(
+            $this->sliderXData($html),
+            $this->sliderXData(Blade::render('<tedi:slider :value="7" :show-current-value="true" />')),
+        );
+    }
+
+    private function sliderXData(string $html): string
+    {
+        preg_match('/x-data="(tediSlider\([^"]*)"/', $html, $m);
+
+        return $m[1];
     }
 
     public function test_slider_structural_classes(): void

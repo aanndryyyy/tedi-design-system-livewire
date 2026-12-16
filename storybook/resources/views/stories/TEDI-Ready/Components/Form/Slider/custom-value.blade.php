@@ -1,16 +1,16 @@
 @storybook([
     'name' => 'Custom Value',
     'order' => 6,
-    'status' => 'subset',
+    'status' => 'stable',
     'args' => [],
 ])
 
 {{--
-    Angular's two-way `[(value)]` links each slider to its addon field in the
-    browser; the Blade port renders both at the same static value. Bind
-    `wire:model` to one Livewire property on both controls for the equivalent.
+    Angular's two-way `[(value)]` links each slider to its addon field; here
+    both controls carry an Alpine `x-model` on one property (`wire:model` on
+    one Livewire property is the server-side equivalent).
 --}}
-<tedi:row :cols="1" :gap-y="2">
+<tedi:row :cols="1" :gap-y="2" x-data="{ inputValue: 50, numberValue: 4 }">
     <tedi:col :width="6">
         <tedi:slider
             input-id="slider-custom-basic"
@@ -32,6 +32,7 @@
             :value="50"
             min-label="0%"
             max-label="100%"
+            x-model.number="inputValue"
         >
             <x-slot:addon>
                 <tedi:number-field
@@ -41,6 +42,7 @@
                     :min="0"
                     :max="100"
                     suffix="%"
+                    x-model.number="inputValue"
                 />
             </x-slot:addon>
         </tedi:slider>
@@ -55,6 +57,7 @@
             :value="4"
             min-label="1"
             max-label="10"
+            x-model.number="numberValue"
         >
             <x-slot:addon>
                 <tedi:number-field
@@ -64,6 +67,7 @@
                     :min="1"
                     :max="10"
                     :step="1"
+                    x-model.number="numberValue"
                 />
             </x-slot:addon>
         </tedi:slider>

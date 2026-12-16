@@ -49,6 +49,7 @@
  *                             (Quill + the editor, built from resources/js/text-editor.js) on first use
  *   src/category-search.js    tediCategorySearch, tediCategorySearchCategory — the community category search: categories, text and filter searches through DOM events, the panel and the mobile modal
  *   src/tabs-list.js          tediTabsList — the tab list's "More" dropdown and scroll fades
+ *   src/slider.js             tediSlider — the slider's live value, progress fill, dragging state and thumb tooltip
  */
 import { breakpoint } from './src/breakpoint.js';
 import { carousel } from './src/carousel.js';
@@ -74,6 +75,7 @@ import { tabsList } from './src/tabs-list.js';
 import { sheet } from './src/sheet.js';
 import { sidenav } from './src/sidenav.js';
 import { skipLinks } from './src/skip-links.js';
+import { slider } from './src/slider.js';
 import { search } from './src/search.js';
 import { splitPane } from './src/split-pane.js';
 import { tableOfContents, tableOfContentsCollapsible } from './src/table-of-contents.js';
@@ -117,6 +119,7 @@ function register(Alpine) {
     Alpine.data('tediScrollSpy', scrollSpy);
     Alpine.data('tediTextEditor', textEditor);
     Alpine.data('tediTabsList', tabsList);
+    Alpine.data('tediSlider', slider);
 }
 
 if (window.Alpine) {

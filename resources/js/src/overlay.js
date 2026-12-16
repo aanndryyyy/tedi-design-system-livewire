@@ -58,6 +58,13 @@ import {
  *   arrowSize        px, for the arrow offset maths  default 8
  *   matchTriggerWidth  set --_tedi-dropdown-trigger-width on the panel
  *   lockScroll       hide body overflow while open  default false
+ *   trackPosition    while open, reposition every animation frame so the
+ *                    panel follows a trigger that moves without a scroll or
+ *                    resize event (a dragged slider thumb). Upstream tooltip's
+ *                    `trackPosition` input. Also a reactive property, so a
+ *                    consumer can switch it from Alpine while the overlay is
+ *                    open (`x-effect="trackPosition = dragging"`)
+ *                    default false
  */
 export function overlay(config) {
     var cfg = config || {};
@@ -74,6 +81,9 @@ export function overlay(config) {
         _restoringFocus: false,
         _lockedScroll: false,
         _frame: null,
+        /** requestAnimationFrame id of the `trackPosition` loop. */
+        _trackFrame: null,
+        trackPosition: !!cfg.trackPosition,
         _listeners: [],
         _contentHovered: false,
 
@@ -87,6 +97,8 @@ export function overlay(config) {
                     self._onClose();
                 }
             });
+
+            this.$watch('trackPosition', function () { self._syncTracking(); });
 
             if (this.open) {
                 this.$nextTick(function () { self._onOpen(); });
@@ -295,6 +307,34 @@ export function overlay(config) {
             this._positionArrow(side, triggerRect, panel);
         },
 
+        /**
+         * tooltip.component.ts `startTracking()` / `stopTracking()`: a rAF
+         * loop that runs only while the overlay is open AND `trackPosition`
+         * is on, and calls `position()` every frame.
+         */
+        _syncTracking: function () {
+            var self = this;
+
+            if (this.open && this.trackPosition) {
+                if (this._trackFrame !== null) return;
+
+                var loop = function () {
+                    self.position();
+                    self._trackFrame = requestAnimationFrame(loop);
+                };
+                this._trackFrame = requestAnimationFrame(loop);
+            } else {
+                this._stopTracking();
+            }
+        },
+
+        _stopTracking: function () {
+            if (this._trackFrame !== null) {
+                cancelAnimationFrame(this._trackFrame);
+                this._trackFrame = null;
+            }
+        },
+
         _positionArrow: function (side, triggerRect, panel) {
             var arrow = this.$refs.arrow;
             if (!arrow) return;
@@ -313,6 +353,7 @@ export function overlay(config) {
 
             // The panel is x-show'd; measure only once it has a box.
             this.$nextTick(function () { self.position(); });
+            this._syncTracking();
 
             // A single measurement at open time is not enough. The trigger
             // can still change size afterwards — a webfont swapping in is
@@ -367,6 +408,8 @@ export function overlay(config) {
 
         _onClose: function () {
             clearTimeout(this._hideTimer);
+            // Unconditional: destroy() runs this while `open` may still be true.
+            this._stopTracking();
 
             if (this._frame) {
                 cancelAnimationFrame(this._frame);

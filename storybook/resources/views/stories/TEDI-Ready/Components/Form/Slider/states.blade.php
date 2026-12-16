@@ -1,7 +1,7 @@
 @storybook([
     'name' => 'States',
     'order' => 7,
-    'status' => 'subset',
+    'status' => 'stable',
     'args' => ['pseudoStates' => [
         'hover' => ['[data-state=hover] .tedi-slider', '#state-hover'],
         'active' => ['[data-state=active] .tedi-slider', '#state-active'],

@@ -1,7 +1,7 @@
 @storybook([
     'name' => 'With Current Value',
     'order' => 4,
-    'status' => 'subset',
+    'status' => 'stable',
     'args' => [
         'inputId' => 'slider-current-value',
         'ariaLabel' => 'Silt',
