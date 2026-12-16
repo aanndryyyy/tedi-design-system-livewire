@@ -5476,6 +5476,68 @@
     });
   }
 
+  // resources/js/src/text-editor.js
+  var stylesheets = /* @__PURE__ */ new Map();
+  function loadStylesheet(href) {
+    if (!href) return Promise.resolve();
+    if (!stylesheets.has(href)) {
+      const existing = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).find(
+        (link) => link.href === new URL(href, document.baseURI).href
+      );
+      stylesheets.set(
+        href,
+        existing ? Promise.resolve() : new Promise((resolve) => {
+          const link = document.createElement("link");
+          link.rel = "stylesheet";
+          link.href = href;
+          link.onload = () => resolve();
+          link.onerror = () => resolve();
+          document.head.insertBefore(
+            link,
+            document.head.querySelector('link[rel="stylesheet"], style')
+          );
+        })
+      );
+    }
+    return stylesheets.get(href);
+  }
+  function textEditor(config = {}) {
+    return {
+      editorValue: "",
+      // Declared so Alpine keeps them on this scope (CONVENTIONS.md §8).
+      _textEditor: null,
+      _textEditorDestroyed: false,
+      init() {
+        var _a2;
+        const root = this.$el;
+        this.editorValue = (_a2 = root.getAttribute("data-value")) != null ? _a2 : "";
+        Promise.all([import(config.module), loadStylesheet(config.style)]).then(([module]) => {
+          var _a3, _b;
+          if (this._textEditorDestroyed || !root.isConnected) return;
+          this._textEditor = module.mount(
+            root,
+            { modules: (_a3 = config.modules) != null ? _a3 : null, labels: (_b = config.labels) != null ? _b : {} },
+            {
+              get: () => this.editorValue,
+              set: (value) => {
+                this.editorValue = value;
+              },
+              watch: (callback) => this.$watch("editorValue", callback)
+            }
+          );
+        }).catch((error) => {
+          console.error("[tedi:text-editor] could not load the editor module", error);
+        });
+      },
+      destroy() {
+        var _a2;
+        this._textEditorDestroyed = true;
+        (_a2 = this._textEditor) == null ? void 0 : _a2.destroy();
+        this._textEditor = null;
+      }
+    };
+  }
+
   // resources/js/src/toast-container.js
   var TOAST_DEFAULT_DURATION = 6e3;
   var ANIMATION_DURATION = 300;
@@ -6481,6 +6543,7 @@
     Alpine.data("tediFileDropzone", fileDropzone);
     Alpine.data("tediInlineEdit", inlineEdit);
     Alpine.data("tediScrollSpy", scrollSpy);
+    Alpine.data("tediTextEditor", textEditor);
   }
   if (window.Alpine) {
     register(window.Alpine);

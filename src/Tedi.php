@@ -7,11 +7,19 @@ use Illuminate\Support\HtmlString;
 class Tedi
 {
     /**
+     * URL of a published dist/ file, under `config('tedi.asset_path')`.
+     */
+    public static function asset(string $file): string
+    {
+        return asset(config('tedi.asset_path', 'vendor/tedi').'/'.$file);
+    }
+
+    /**
      * Emit the stylesheet link tag for the compiled TEDI stylesheet.
      */
     public static function styles(): HtmlString
     {
-        $href = asset(config('tedi.asset_path', 'vendor/tedi').'/tedi.css');
+        $href = self::asset('tedi.css');
 
         return new HtmlString('<link rel="stylesheet" href="'.e($href).'">');
     }
@@ -28,7 +36,7 @@ class Tedi
             return new HtmlString('');
         }
 
-        $src = asset(config('tedi.asset_path', 'vendor/tedi').'/tedi.js');
+        $src = self::asset('tedi.js');
 
         return new HtmlString('<script src="'.e($src).'" defer></script>');
     }
@@ -128,7 +136,9 @@ class Tedi
      * `$control` describes the calling control, for the half of the contract
      * Angular runs the other way (`contentChild(TEDI_FORM_FIELD_CONTROL)`):
      * whether it can be reset (`reset`, which is what earns it the field's
-     * clear button), its `value`, `disabled`, `readOnly` and `invalid`. The
+     * clear button), its `value`, `disabled`, `readOnly`, `invalid` and,
+     * optionally, the `characterCount` the counter shows instead of the
+     * value's length. The
      * first control to call registers itself on the context
      * (FieldContext::register()); the form-field's view renders after its
      * slot and reads it back. An empty `$control` registers nothing.
@@ -137,7 +147,7 @@ class Tedi
      * provider, size, ownsSurface, invalid, valid, disabled, clearable,
      * describedBy (the character counter's id, for aria-describedby).
      *
-     * @param  array{reset?: bool, value?: mixed, disabled?: bool, readOnly?: bool, invalid?: bool}  $control
+     * @param  array{reset?: bool, value?: mixed, disabled?: bool, readOnly?: bool, invalid?: bool, characterCount?: int}  $control
      * @return array<string, mixed>|null
      */
     public static function fieldContext(\Illuminate\View\Factory $env, array $control = []): ?array

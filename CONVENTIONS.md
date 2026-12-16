@@ -490,7 +490,7 @@ or is shared by several components — currently `tediBreakpoint`,
 `tediModal`, `tediTableOfContents`, `tediTableOfContentsCollapsible`,
 `tediScrollVisibility`, `tediHashTrigger`, `tediSheet`, `tediProcessTimeline`,
 `tediRating`, `tediDateField`, `tediToastContainer`, `tediNumberField`,
-`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav`, `tediSkipLinks`, `tediInlineEdit`, `tediScrollSpy`, `tediCategorySearch` and `tediCategorySearchCategory`. The header comment
+`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav`, `tediSkipLinks`, `tediInlineEdit`, `tediScrollSpy`, `tediCategorySearch`, `tediCategorySearchCategory` and `tediTextEditor` (a loader only — see "On-demand modules" below). The header comment
 of `resources/js/tedi.js` lists them with one line each.
 
 **The JS layout.** `resources/js/tedi.js` is the entry point and holds nothing
@@ -529,6 +529,7 @@ under `resources/js/src/`, exporting a factory of the same name:
 | `src/file-dropzone.js` | `fileDropzone` | The TEDI-Ready dropzone: `file-upload.js`'s pipeline shape (capture `change` listener, `input.files` rewritten, prototypes re-applied after a morph from `data-state`) plus `duplicates` skip / rename / replace, drag and drop handed to the input as a `change`, the single-file trim, kept rejected rows cloned ahead of the server's valid rows, label naming of the zone, and focus to the previous row after a removal |
 | `src/file-selection.js` | — | Pure helpers shared by `file-upload.js` and `file-dropzone.js`: accept matching, the rejection summary, count-worded messages, the validator call and writing `input.files` |
 | `src/inline-edit.js` | `inlineEdit` | The inline edit's enter / commit / cancel: Enter and Escape on the root (with upstream's exceptions, and React's open-menu Escape), a document `focusout` listener while editing that treats elements named in `aria-controls` / `aria-owns` as inside, focus to the editor on entry and back to the trigger on a keyboard exit, the revert of the editor's values on cancel, and the optional client-side read-view update. The feedback link and `aria-invalid` on the editor's control are re-applied after a Livewire morph |
+| `src/text-editor.js` | `textEditor` | The text editor's loader, and nothing else: on init it `import()`s `dist/tedi-text-editor.js` and inserts `dist/tedi-text-editor.css` before the page's other stylesheets (URLs rendered by the Blade component), then calls the module's `mount()`. Owns `editorValue`, which the root's `x-modelable` exposes. The initial value is read from the root's `data-value` in `init()`, never passed in the `x-data` expression (see below) |
 | `src/sidenav.js` | `sidenav` | The sidenav's collapse and mobile-drawer state (item count, drawer offset, scroll lock), formerly inline, and the open drawer's focus trap: focus in, Tab wraps, everything but the nav, the toggle and the kept regions `inert` (upstream's `hideOutside()`), Escape closes, focus returns to the toggle. Property names are unchanged because `tedi:sidenav.item` reads them through Alpine's data stack |
 | `src/category-search.js` | `categorySearch`, `categorySearchCategory` | The React community category search. React's callbacks become slots and DOM events: `tedi:search` / `tedi:validate-filters` carry `detail.respond(resultOrPromise, getResultCount?)`, which the listener calls synchronously, so sync results skip the loading state as upstream's do. Per-category drafts, results and validation; filter drafts are the form's fields (FormData on submit, `form.reset()` on Clear). The validation slot's rendered content is the app's message, read after Alpine's flush (React reads it in the same commit). Controlled `data-open` / `data-category-id` / `data-minimize-counter` via a MutationObserver. Places the panel like floating-ui's `bottom-start` + `shift` + `size` relative to the root, and moves the bar, panel and live region into the modal for the mobile presentation (restored around a Livewire morph). Focus checks wait for Alpine's x-show, which toggles `display` a frame after the flush. Its method names avoid every name of the dropdown, overlay, modal and form-field scopes nested inside it: a method called from inside one of them resolves `this.x` there first |
 
@@ -549,6 +550,29 @@ non-module, es2017) `dist/tedi.js`. That output is unchanged in kind from
 before the split: consumers still load one plain `<script>`, and `dist/` is
 committed so Composer consumers never run npm. npm was already required for
 the sass build, so esbuild adds a devDependency, not a new prerequisite.
+
+### On-demand modules
+
+A behaviour whose dependency is too large for every page (Quill, for
+`tedi:text-editor`) is a **second esbuild entry point**, not part of
+`tedi.js`: `resources/js/<name>.js` → `dist/tedi-<name>.js`, built as a
+minified ES module (`--format=esm --target=es2020`). The dependency is a
+devDependency in `package.json`, bundled into that file. `tedi.js` registers
+only a small loader `Alpine.data()` that `import()`s the module the first time
+a component initialises, from a URL the Blade component renders with
+`Tedi::asset('tedi-<name>.js')` (so it follows `config('tedi.asset_path')`);
+a stylesheet the dependency needs is copied to `dist/tedi-<name>.css` and
+inserted the same way. `npm run build:js` must leave `tedi.js` free of the
+dependency; a test greps for it (`TextEditorComponentsTest`). The module exports
+a `mount(root, options, model)` that returns `{ destroy }`. Two rules learnt
+from the first one:
+
+- Keep the component's `x-data` expression **identical across renders**. A
+  Livewire morph that changes it makes Alpine re-initialise the component,
+  which mounts the dependency a second time. Values that change per render go
+  in `data-*` attributes; the module observes them with a `MutationObserver`.
+- Mark the subtree the dependency builds `wire:ignore`, and carry the live
+  server state (`invalid`, `disabled`, ARIA) on an element outside it.
 
 Two consequences worth knowing. The bundle is **comment-stripped**, so the
 prose that documents each behaviour lives in `resources/js/` and not in the

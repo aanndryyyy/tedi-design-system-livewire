@@ -83,6 +83,7 @@ class IntegrityTest extends TestCase
             'button-group-button' => 'label="Kuu"',
             'table-header-button' => 'icon="sort"',
             'rating' => 'label="Hinnang"',
+            'text-editor' => 'input-id="kirjeldus"',
             'header.mobile-button' => 'icon="menu"',
             'header.language' => ':languages="[\'et\' => \'Eesti\']"',
             'header.role' => ':representatives="[[\'id\' => 1, \'name\' => \'Firma\']]"'

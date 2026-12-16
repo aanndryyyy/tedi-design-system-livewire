@@ -2,7 +2,7 @@
     <h2>Community components</h2>
     <p>The components that exist only in Angular's <code>community/</code> entry point
         (CONVENTIONS.md §12): <code>choicegroup</code>, <code>file-dropzone</code> (now <code>tedi:community-file-dropzone</code>),
-        <code>vertical-stepper</code>, <code>multiselect</code> and <code>process-timeline</code>. This matrix exists to harvest every interpolated
+        <code>vertical-stepper</code>, <code>multiselect</code>, <code>process-timeline</code> and <code>text-editor</code>. This matrix exists to harvest every interpolated
         modifier class they emit — see <code>tests/IntegrityTest.php</code>.</p>
 
     <h3>Choicegroup</h3>
@@ -152,6 +152,25 @@
                             </tedi:process-timeline-item>
                         @endforeach
                     </tedi:process-timeline>
+                @endforeach
+            @endforeach
+        </div>
+    </div>
+
+    <h3>Text editor</h3>
+
+    <div class="gx-case">
+        <div class="gx-case__label">invalid × disabled (the focused modifier is client-side only)</div>
+        <div class="gx-case__demo">
+            @foreach ([false, true] as $invalid)
+                @foreach ([false, true] as $disabled)
+                    <tedi:text-editor
+                        input-id="matrix-text-editor-{{ (int) $invalid }}-{{ (int) $disabled }}"
+                        aria-label="Kirjeldus"
+                        :invalid="$invalid"
+                        :disabled="$disabled"
+                        :min-rows="3"
+                    />
                 @endforeach
             @endforeach
         </div>

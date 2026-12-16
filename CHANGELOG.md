@@ -59,6 +59,33 @@
   does on a listbox's `aria-selected` one.
 - Storybook: `Community/Form/CategorySearch`, all nine React stories.
 
+### Community text editor
+
+- New `<tedi:text-editor>`, ported from Angular's community `text-editor`
+  (`angular/src/community/text-editor`): a rich text editor on Quill 2, with
+  upstream's default toolbar, translated toolbar labels, the Tab key left to
+  the browser, `min-rows`, `placeholder`, `invalid` / `required` / `disabled`,
+  `aria-labelledby` / `aria-label`, and a custom `modules` configuration. The
+  value is Quill HTML; `wire:model` / `x-model` go on the component
+  (`x-modelable`), and `name` adds a hidden input for plain form posts.
+- Quill is **not** in `dist/tedi.js`. It ships as two new files,
+  `dist/tedi-text-editor.js` (an ES module: Quill plus the editor) and
+  `dist/tedi-text-editor.css` (Quill's Snow theme), which `tedi.js` loads the
+  first time an editor initialises. Pages without an editor never request
+  them. Both are published with the other assets by
+  `php artisan vendor:publish --tag=tedi-assets` (re-publish to get them), and
+  the editor needs `@tediScripts`.
+- `quill` ^2.0.3 is a new build dependency (`package.json`), matching
+  Angular's peer range.
+- Inside `tedi:form-field` the editor reports its visible text length to the
+  character counter and keeps the counter current as the user types. A
+  control can now register a `characterCount` with the field context
+  (Angular's `FormFieldControl.characterCount`); the form field and
+  `FieldContext::characterLimitExceeded()` prefer it to the value's length.
+- New `Tedi::asset($file)`: the URL of a published `dist/` file under
+  `config('tedi.asset_path')`.
+- Stories: `Community/Form/TextEditor` (all seven upstream stories).
+
 ### Angular 10.1.0-rc.4 / React 22.0.0-rc.1 sync
 
 Syncs Angular 10.1.0-rc.1 → 10.1.0-rc.4 and React 21.0.1-rc.1 → 22.0.0-rc.1;

@@ -40,7 +40,11 @@ final class FieldContext
      * The registered control: the first control inside that called
      * Tedi::fieldContext() with a description of itself.
      *
-     * @var array{reset?: bool, value?: mixed, disabled?: bool, readOnly?: bool, invalid?: bool}|null
+     * `characterCount` is Angular's optional `FormFieldControl.characterCount`:
+     * what the counter shows when the raw value is not what a reader counts
+     * (`tedi:text-editor` reports its visible text, not its markup).
+     *
+     * @var array{reset?: bool, value?: mixed, disabled?: bool, readOnly?: bool, invalid?: bool, characterCount?: int}|null
      */
     public ?array $control = null;
 
@@ -107,7 +111,7 @@ final class FieldContext
      * Only the first control registers; an empty description registers
      * nothing (`tedi:form.label` reads the context without being a control).
      *
-     * @param  array{reset?: bool, value?: mixed, disabled?: bool, readOnly?: bool, invalid?: bool}  $control
+     * @param  array{reset?: bool, value?: mixed, disabled?: bool, readOnly?: bool, invalid?: bool, characterCount?: int}  $control
      */
     public function register(array $control): void
     {
@@ -151,7 +155,9 @@ final class FieldContext
         $value = $this->control['value'] ?? '';
         // Only a string value has a length to count; a date field in
         // `multiple` / `range` mode registers an array.
-        $count = $this->characterCount ?? (is_scalar($value) ? mb_strlen((string) $value) : 0);
+        $count = $this->characterCount
+            ?? $this->control['characterCount']
+            ?? (is_scalar($value) ? mb_strlen((string) $value) : 0);
 
         return $count > $this->characterLimit;
     }
@@ -167,8 +173,12 @@ final class FieldContext
      *   disabled     bool — the field's `disabled`, or an enclosing input group's
      *   clearable    bool
      *   describedBy  string[] — ids the control adds to its aria-describedby
+     *   characterLimit  int|null — the counter's limit, for a control that
+     *                updates the counter itself (`tedi:text-editor`)
+     *   fieldInvalid bool — `invalid` without the exceeded character limit,
+     *                for the same control, which re-derives that half live
      *
-     * @return array{provider: string, size: string, ownsSurface: bool, invalid: bool, valid: bool, disabled: bool, clearable: bool, describedBy: list<string>}
+     * @return array{provider: string, size: string, ownsSurface: bool, invalid: bool, valid: bool, disabled: bool, clearable: bool, describedBy: list<string>, characterLimit: mixed, fieldInvalid: bool}
      */
     public function toArray(): array
     {
@@ -181,6 +191,8 @@ final class FieldContext
             'disabled' => $this->disabled,
             'clearable' => $this->clearable,
             'describedBy' => $this->characterLimit !== null ? [$this->id().'-character-count'] : [],
+            'characterLimit' => $this->characterLimit,
+            'fieldInvalid' => $this->invalid,
         ];
     }
 }
