@@ -11,9 +11,12 @@
     ],
 ])
 
-<tedi:date-time-field
-    :display="$display"
-    time-variant="grid"
-    :available-times="[]"
-    :open="true"
-/>
+{{-- The popup's state (open, value, step, month) lives in a Livewire owner: storybook/resources/views/livewire/date-time-field-state.blade.php. --}}
+{{-- An empty `available-times` falls back to the wheel, as upstream's does. --}}
+<livewire:date-time-field-state :field="[
+    'inputId' => 'date-time-no-times',
+    'display' => $display,
+    'timeVariant' => 'grid',
+    'availableTimes' => [],
+    'open' => true,
+]" />

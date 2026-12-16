@@ -14,9 +14,11 @@
 {{-- Upstream's matcher machinery (minDate, disablePast, shouldDisableMonth, …)
      collapses into the flat disabled-days list the calendar already takes —
      the same ruling tedi:date-field documents. --}}
-<tedi:date-time-field
-    :display="$display"
-    current-month="2026-01-01"
-    :disabled-days="['2026-01-02', '2026-01-03', '2026-01-06', '2026-01-07']"
-    :open="true"
-/>
+{{-- The popup's state (open, value, step, month) lives in a Livewire owner: storybook/resources/views/livewire/date-time-field-state.blade.php. --}}
+<livewire:date-time-field-state :field="[
+    'inputId' => 'date-time-constraints',
+    'display' => $display,
+    'currentMonth' => '2026-01-01',
+    'disabledDays' => ['2026-01-02', '2026-01-03', '2026-01-06', '2026-01-07'],
+    'open' => true,
+]" />

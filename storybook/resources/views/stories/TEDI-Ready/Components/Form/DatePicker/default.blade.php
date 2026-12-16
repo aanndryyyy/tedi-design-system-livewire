@@ -166,21 +166,22 @@
     ],
 ])
 
-<tedi:date-picker
-    :selected="$selected ?: null"
-    :month="$month ?: null"
-    :show-navigation="(bool) $showNavigation"
-    :month-mode="$monthMode"
-    :year-mode="$yearMode"
-    :start-year="filled($startYear) ? (int) $startYear : null"
-    :end-year="filled($endYear) ? (int) $endYear : null"
-    :input-id="$inputId ?: null"
-    :input-placeholder="$inputPlaceholder ?: null"
-    :input-state="$inputState"
-    :input-size="$inputSize"
-    :input-disabled="(bool) $inputDisabled"
-    :allow-manual-input="(bool) $allowManualInput"
-    :show-week-numbers="(bool) $showWeekNumbers"
-    :current-view="$currentView"
-    :open="(bool) $open"
-/>
+{{-- The picker's state (open, selected, month, view, year page) lives in a Livewire owner: storybook/resources/views/livewire/date-picker-state.blade.php. --}}
+<livewire:date-picker-state :picker="[
+    'selected' => $selected ?: null,
+    'month' => $month ?: null,
+    'showNavigation' => (bool) $showNavigation,
+    'monthMode' => $monthMode,
+    'yearMode' => $yearMode,
+    'startYear' => filled($startYear) ? (int) $startYear : null,
+    'endYear' => filled($endYear) ? (int) $endYear : null,
+    'inputId' => $inputId ?: null,
+    'inputPlaceholder' => $inputPlaceholder ?: null,
+    'inputState' => $inputState,
+    'inputSize' => $inputSize,
+    'inputDisabled' => (bool) $inputDisabled,
+    'allowManualInput' => (bool) $allowManualInput,
+    'showWeekNumbers' => (bool) $showWeekNumbers,
+    'currentView' => $currentView,
+    'open' => (bool) $open,
+]" />
