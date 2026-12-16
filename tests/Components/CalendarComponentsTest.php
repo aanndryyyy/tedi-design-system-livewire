@@ -101,6 +101,66 @@ class CalendarComponentsTest extends TestCase
         $this->assertStringContainsString('2025-2036', $html);
     }
 
+    public function test_calendar_passes_min_and_max_year_to_the_header(): void
+    {
+        $html = Blade::render('<tedi:calendar :current-month="\''.self::MONTH.'\'" :min-year="2029" :max-year="2031" />');
+
+        $this->assertSame(12 + 3, substr_count($html, 'role="option"'));
+
+        $default = Blade::render('<tedi:calendar view="months" />');
+        // calendar.component.ts: 100 years back, 20 forward.
+        $this->assertSame(121, substr_count($default, 'role="option"'));
+    }
+
+    public function test_calendar_disables_months_and_years_with_no_selectable_day(): void
+    {
+        $html = Blade::render('<tedi:calendar :current-month="\''.self::MONTH.'\'" min-date="2030-04-30" :min-year="2028" :max-year="2031" />');
+
+        // January–March 2030 (April keeps its 30th), 2028 and 2029.
+        $this->assertSame(5, preg_match_all('/role="option"[^>]*aria-disabled="true"/', $html));
+        // April is not fully disabled, so the previous chevron stays enabled.
+        $this->assertSame(0, preg_match_all('/<button\s[^>]*\bdisabled\b[^>]*tedi-calendar-header__nav-button/', $html));
+
+        $html = Blade::render('<tedi:calendar :current-month="\''.self::MONTH.'\'" min-date="2030-05-01" max-date="2030-05-31" />');
+        // Both neighbours are fully disabled.
+        $this->assertSame(2, preg_match_all('/<button\s[^>]*\bdisabled\b[^>]*tedi-calendar-header__nav-button/', $html));
+    }
+
+    public function test_calendar_min_and_max_date_disable_grid_days(): void
+    {
+        $html = Blade::render('<tedi:calendar :current-month="\''.self::MONTH.'\'" min-date="2030-05-10" :show-outside-days="false" />');
+
+        // 1–9 May are disabled; the 10th (the boundary) is not.
+        $this->assertSame(9, substr_count($html, 'tedi-calendar-day-grid__day--disabled'));
+    }
+
+    public function test_calendar_availability_drives_the_header(): void
+    {
+        $html = Blade::render('<tedi:calendar :current-month="\''.self::MONTH.'\'" :available-days="[\'2030-05-10\']" :min-year="2030" :max-year="2030" />');
+
+        // Only May 2030 has a selectable day: 11 months disabled, the year is not.
+        $this->assertSame(11, preg_match_all('/role="option"[^>]*aria-disabled="true"/', $html));
+        $this->assertSame(2, preg_match_all('/<button\s[^>]*\bdisabled\b[^>]*tedi-calendar-header__nav-button/', $html));
+    }
+
+    public function test_calendar_month_and_year_grids_get_the_disabled_state(): void
+    {
+        $months = Blade::render('<tedi:calendar view="months" :current-month="\''.self::MONTH.'\'" min-date="2030-03-01" />');
+        $this->assertSame(2, substr_count($months, 'tedi-calendar-month-grid__month--disabled'));
+
+        $years = Blade::render('<tedi:calendar view="years" :current-month="\''.self::MONTH.'\'" min-date="2027-06-01" />');
+        // Page 2025–2036: 2025 and 2026 are entirely before the minimum.
+        $this->assertSame(2, substr_count($years, 'tedi-calendar-year-grid__year--disabled'));
+    }
+
+    public function test_calendar_multi_month_headers_carry_their_offset(): void
+    {
+        $html = Blade::render('<tedi:calendar :current-month="\''.self::MONTH.'\'" :number-of-months="2" :min-year="2030" :max-year="2030" />');
+
+        // Second header (June): picking January moves the calendar to December 2029.
+        $this->assertStringContainsString('\u0022date\u0022:\u00222030-01-01\u0022,\u0022currentMonth\u0022:\u00222029-12-01\u0022', $html);
+    }
+
     // -- calendar-header ----------------------------------------------------
 
     public function test_calendar_header_root_classes_and_role(): void
@@ -147,15 +207,91 @@ class CalendarComponentsTest extends TestCase
         $this->assertMissingClass('tedi-calendar-header__label-button', $static, on: 'tedi-calendar-header__label-button');
     }
 
-    /** CALENDAR-SPEC §0.2 — the dropdown listbox panel is not ported. */
-    public function test_calendar_header_dropdown_panel_is_not_rendered(): void
+    /** The dropdown mode composes <tedi:dropdown> listboxes, as Angular does. */
+    public function test_calendar_header_dropdowns_are_listboxes(): void
     {
-        $html = Blade::render('<tedi:calendar-header month-year-select-type="dropdown" />');
+        $html = Blade::render('<tedi:calendar-header :current-month="\''.self::MONTH.'\'" :min-year="2028" :max-year="2031" />');
 
-        $this->assertMissingClass('tedi-calendar-header__dropdown', $html, on: 'tedi-calendar-header__dropdown');
+        $this->assertSame(2, substr_count($html, '<tedi-dropdown'.PHP_EOL));
+        $this->assertSame(2, substr_count($html, 'role="listbox"'));
+        $this->assertSame(12 + 4, substr_count($html, 'role="option"'));
+        $this->assertHasClass('tedi-calendar-header__dropdown', $html, on: 'tedi-calendar-header__dropdown');
+        // No rule in dist/tedi.css, so dropped (CONVENTIONS.md §4).
         $this->assertMissingClass('tedi-calendar-header__dropdown--month', $html, on: 'tedi-calendar-header__dropdown--month');
         $this->assertMissingClass('tedi-calendar-header__dropdown--year', $html, on: 'tedi-calendar-header__dropdown--year');
-        $this->assertStringNotContainsString('<li', $html);
+        // The trigger is still the faithful __select button, announced as a listbox popup.
+        $this->assertSame(2, substr_count($html, 'class="tedi-calendar-header__select"'));
+        $this->assertSame(2, substr_count($html, "ariaHaspopup: 'listbox'"));
+        // The list is labelled by its trigger.
+        $this->assertMatchesRegularExpression('/id="(tedi-calendar-header-month-[0-9a-f]+)"\s+role="listbox"\s+aria-labelledby="\1_trigger"/', $html);
+        // Year dropdown is end-aligned in the days view (position="bottom-end").
+        $this->assertStringContainsString("placement: 'bottom-end'", $html);
+    }
+
+    public function test_calendar_header_marks_the_shown_month_and_year_selected(): void
+    {
+        $html = Blade::render('<tedi:calendar-header :current-month="\''.self::MONTH.'\'" :min-year="2028" :max-year="2031" />');
+
+        $this->assertSame(2, substr_count($html, 'aria-selected="true"'));
+        $this->assertMatchesRegularExpression('/aria-selected="true"[^>]*tedi-calendar-month-change`[^>]*u00222030-05-01/', $html);
+        $this->assertMatchesRegularExpression('/aria-selected="true"[^>]*tedi-calendar-year-change`[^>]*u00222030-01-01/', $html);
+    }
+
+    public function test_calendar_header_disabled_options(): void
+    {
+        $html = Blade::render('<tedi:calendar-header :current-month="\''.self::MONTH.'\'" :min-year="2028" :max-year="2031" :disabled-months="[0, 1, 2]" :disabled-years="[2028]" />');
+
+        $this->assertSame(4, preg_match_all('/role="option"[^>]*aria-disabled="true"/', $html));
+        // A disabled option swallows the click, so it never dispatches.
+        $this->assertSame(4, substr_count($html, 'x-on:click.capture.prevent.stop'));
+    }
+
+    public function test_calendar_header_year_list_defaults(): void
+    {
+        $html = Blade::render('<tedi:calendar-header view="months" />');
+        $year = (int) date('Y');
+
+        // calendar-header.component.ts: minYear = now - 100, maxYear = now + 100.
+        $this->assertSame(201, substr_count($html, 'role="option"'));
+        $this->assertStringContainsString('>'.($year - 100).'</tedi-option-content-label>', $html);
+        $this->assertStringContainsString('>'.($year + 100).'</tedi-option-content-label>', $html);
+        // The months view's year dropdown opens start-aligned.
+        $this->assertStringContainsString("placement: 'bottom-start'", $html);
+    }
+
+    public function test_calendar_header_change_events_carry_the_next_current_month(): void
+    {
+        $html = Blade::render('<tedi:calendar-header current-month="2030-02-01" :month-offset="1" :min-year="2031" :max-year="2031" />');
+
+        // Picking June in the second header of a two-month calendar moves the calendar to May.
+        $this->assertStringContainsString('\u0022date\u0022:\u00222030-06-01\u0022,\u0022currentMonth\u0022:\u00222030-05-01\u0022,\u0022month\u0022:6', $html);
+        // Picking 2031 keeps the header's month (February) and subtracts the offset.
+        $this->assertStringContainsString('\u0022date\u0022:\u00222031-01-01\u0022,\u0022currentMonth\u0022:\u00222031-01-01\u0022,\u0022year\u0022:2031', $html);
+    }
+
+    public function test_calendar_header_grid_and_static_modes_render_no_dropdown(): void
+    {
+        foreach (['grid', 'static'] as $type) {
+            $html = Blade::render('<tedi:calendar-header month-year-select-type="'.$type.'" />');
+            $this->assertStringNotContainsString('<tedi-dropdown', $html);
+            $this->assertStringNotContainsString('role="option"', $html);
+        }
+    }
+
+    public function test_calendar_header_input_disabled_disables_triggers_and_chevrons(): void
+    {
+        $html = Blade::render('<tedi:calendar-header :input-disabled="true" :min-year="2030" :max-year="2030" />');
+
+        // Two chevrons (Angular's prevDisabled()/nextDisabled() short-circuit) and two triggers.
+        $this->assertSame(4, preg_match_all('/<button\s[^>]*\bdisabled\b/', $html));
+    }
+
+    public function test_calendar_header_years_view_chevrons_follow_min_and_max_year(): void
+    {
+        $html = Blade::render('<tedi:calendar-header view="years" :year-page-start="2020" :min-year="2015" :max-year="2031" />');
+
+        // 2020 - 12 < 2015 → no previous page; 2031 + 1 > 2031 → no next page.
+        $this->assertSame(2, preg_match_all('/<button\s[^>]*\bdisabled\b/', $html));
     }
 
     public function test_calendar_header_months_view_hides_the_month_control(): void

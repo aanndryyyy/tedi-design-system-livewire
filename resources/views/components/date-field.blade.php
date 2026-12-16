@@ -105,11 +105,14 @@
       props: `display` (Angular's `displayValue()`) and `tags` (its
       `tagsForMultipleMode()`), per CONVENTIONS.md §5. Format the value however
       your application wants and pass the result.
-    * `disabledMatchers`, `minDate`, `maxDate`, `disablePast`, `disableFuture`,
-      `shouldDisableMonth`, `shouldDisableYear`, `availableDays`,
-      `unavailableDays`, `minYear` and `maxYear` are matcher machinery with no
-      server-side analogue — they collapse into the flat `disabledDays` array of
-      'Y-m-d' strings that <tedi:calendar> already takes.
+    * `disabledMatchers`, `disablePast`, `disableFuture`, `shouldDisableMonth`,
+      `shouldDisableYear`, `availableDays` and `unavailableDays` are matcher
+      machinery with no server-side analogue — they collapse into the flat
+      `disabledDays` array of 'Y-m-d' strings that <tedi:calendar> already
+      takes. `minDate` / `maxDate` (a 'Y-m-d' each; `disablePast` is
+      `min-date` = today) and `minYear` / `maxYear` are forwarded to the
+      calendar as they are, so the header's month/year dropdowns disable and
+      bound their options as upstream's do.
     * The FIELD CONTEXT (Angular 8.0's `TEDI_FIELD_CONTEXT`). Since 8.0 the
       date field paints its own field surface — `tedi-field-surface` and its
       `--invalid` / `--valid` / `--disabled` modifiers, plus
@@ -215,6 +218,14 @@
     'firstDayOfWeek' => 1,
     /** Days that cannot be selected, as 'Y-m-d' strings. */
     'disabledDays' => [],
+    /** Days before this 'Y-m-d' cannot be selected (the date itself can). */
+    'minDate' => null,
+    /** Days after this 'Y-m-d' cannot be selected (the date itself can). */
+    'maxDate' => null,
+    /** Earliest year in the calendar's year dropdown. null → the current year - 100. */
+    'minYear' => null,
+    /** Latest year in the calendar's year dropdown. null → the current year + 20. */
+    'maxYear' => null,
     /** default|small — overrides the wrapping form-field's size. Null inherits it (else `default`). */
     'size' => null,
     /** Whether the clear button shows once the field has a value. Null inherits the form-field's `clearable` (else true). */
@@ -366,6 +377,10 @@
                 :required="(bool) $required"
                 :input-disabled="$fieldDisabled"
                 :disabled-days="$disabledDays"
+                :min-date="$minDate"
+                :max-date="$maxDate"
+                :min-year="$minYear"
+                :max-year="$maxYear"
                 :first-day-of-week="$firstDayOfWeek"
             >{{-- one line: .tedi-calendar__footer relies on :empty --}}<x-slot:footer>{{ $footer ?? '' }}</x-slot:footer>
             </tedi:calendar>
@@ -406,6 +421,10 @@
                     :required="(bool) $required"
                     :input-disabled="$fieldDisabled"
                     :disabled-days="$disabledDays"
+                    :min-date="$minDate"
+                    :max-date="$maxDate"
+                    :min-year="$minYear"
+                    :max-year="$maxYear"
                     :first-day-of-week="$firstDayOfWeek"
                 />
             </tedi:modal-content>

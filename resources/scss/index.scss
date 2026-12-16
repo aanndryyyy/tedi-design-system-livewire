@@ -93,6 +93,7 @@
 @use 'components/form/search/search-suggestion.component';
 @use 'components/form/select/select.component';
 @use 'components/form/slider/slider.component';
+@use 'components/form/text-editor/text-editor.component';
 @use 'components/form/text-field/text-field.component';
 @use 'components/form/textarea/textarea.component';
 @use 'components/form/time-field/time-field.component';
@@ -167,9 +168,13 @@
 @use 'components/navigation/tabs/tabs-trigger/tabs-trigger.component';
 @use 'components/navigation/tabs/tabs.component';
 @use 'components/navigation/table-of-contents/table-of-contents.component';
+@use 'components/navigation/vertical-progress/vertical-progress.composition';
 @use 'components/navigation/vertical-stepper/vertical-stepper-item/vertical-stepper-item.component';
 @use 'components/navigation/vertical-stepper/vertical-stepper.component';
 @use 'components/notifications/alert/alert.component';
+// React community CardNotification (CONVENTIONS.md §13). After the alert on
+// purpose: `.card__notification` overrides `.tedi-alert` at equal specificity.
+@use 'components/content/community-card-notification/card-notification.module';
 @use 'components/notifications/toast/toast.component';
 @use 'components/overlay/dropdown/dropdown-content/dropdown-content.component';
 @use 'components/overlay/dropdown/dropdown-item/dropdown-item.component';
@@ -189,3 +194,9 @@
 @use 'components/tags/status-badge/status-badge.component';
 @use 'components/tags/status-indicator/status-indicator.component';
 @use 'components/tags/tag/tag.component';
+// React community CategorySearch (CONVENTIONS.md §13). Last on purpose: it
+// restyles the input group, button, dropdown item and modal parts it is
+// composed of, and upstream's own module loads after theirs. Its three
+// `--category-search-*` properties are component-local (set inline by the
+// component and its script), so the token gate needs nothing from core.
+@use 'components/form/category-search/category-search.module';

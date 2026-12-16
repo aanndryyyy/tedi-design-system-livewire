@@ -2,6 +2,134 @@
 
 ## Unreleased
 
+### Community CardNotification
+
+- New: `tedi:community-card-notification`, ported from React's `community/`
+  CardNotification on request (deprecated upstream). An alert spanning the card
+  edge to edge: the block has no padding, and the alert takes the card's
+  padding (`padding`, falling back to the card's through `@aware`, then 1) and
+  drops its side borders and radius. Every `tedi:alert` prop and the `action`
+  slot pass through. The `community-` prefix keeps `card-notification` free
+  for React's TEDI-Ready `Card.Notification`.
+- Its stylesheet's `--card-content-padding-*` properties are not core tokens;
+  the component writes them inline, as React's CardContent does.
+- Storybook: `Community/Card` · With Notification. The other 15 Community/Card
+  stories belong to the community card itself, which `tedi:card` (from
+  Angular) covers.
+
+### Community VerticalProgress
+
+- New: `tedi:vertical-progress` and `tedi:vertical-progress-item`, ported from
+  React's `community/` VerticalProgress on request. The steps of a multi-step
+  form as stacked cards: a status circle per `state` (active, completed,
+  error, disabled or none), the title as a string or slot, content in any
+  state, and an edit button for a step that can be reopened (`isToggable`,
+  never for an active or disabled step). No TEDI-Ready component shares the
+  name, so it takes the plain tag.
+- Upstream's `onItemOpen(index)` is a bubbling `tedi:item-open` DOM event
+  with `{ index }` from the edit button; `edit-attributes` binds the button
+  directly (`wire:click`). Which step is open stays application state.
+- The status circle is React's community Tag. Its stylesheet is vendored
+  verbatim and loaded only under the item's `data-tedi-vertical-progress-item`
+  attribute (its `.tag*` class names are unprefixed). All its tokens are in
+  core 6.14.
+- Divergence: upstream's larger padding from the lg breakpoint is a
+  breakpoint prop, so the base padding applies at every width.
+- Storybook: `Community/VerticalProgress` (Default, First Completed Not
+  Toggleable, backed by a Livewire component for the open and completed
+  steps) and `Community/VerticalProgress/VerticalProgressItem` (all six).
+
+### New: `<tedi:category-search>` (React community `form/category-search`)
+
+- `<tedi:category-search>` and `<tedi:category-search-category>` port React
+  22.0.0-rc.1's community CategorySearch: live text search and per-category
+  filter forms in a non-modal desktop panel or a full-screen mobile modal,
+  with saved drafts and results, `validateFilters`, `searchOnOpen`, controlled
+  category / visibility and `minimizeCounter`. Behaviour is the new
+  `tediCategorySearch` Alpine data. React's callbacks become slots and DOM
+  events (`tedi:search`, `tedi:validate-filters`, `tedi:category-change`,
+  `tedi:open-change`); see the README table for the subset.
+- `max-panel-height` takes a length, percentage or math function and throws on
+  a CSS keyword such as `none`, as React 22 (#1237) narrowed `maxPanelHeight`.
+- Its stylesheet is vendored verbatim; its three `--category-search-*`
+  properties are component-local, so no token is added.
+- `<tedi:search>`'s `button` array takes an `iconSize` key (React's
+  `button.icon.size`).
+- `tediDropdown` opens on a `menuitemradio`'s `aria-checked="true"` item as it
+  does on a listbox's `aria-selected` one.
+- Storybook: `Community/Form/CategorySearch`, all nine React stories.
+
+### Community text editor
+
+- New `<tedi:text-editor>`, ported from Angular's community `text-editor`
+  (`angular/src/community/text-editor`): a rich text editor on Quill 2, with
+  upstream's default toolbar, translated toolbar labels, the Tab key left to
+  the browser, `min-rows`, `placeholder`, `invalid` / `required` / `disabled`,
+  `aria-labelledby` / `aria-label`, and a custom `modules` configuration. The
+  value is Quill HTML; `wire:model` / `x-model` go on the component
+  (`x-modelable`), and `name` adds a hidden input for plain form posts.
+- Quill is **not** in `dist/tedi.js`. It ships as two new files,
+  `dist/tedi-text-editor.js` (an ES module: Quill plus the editor) and
+  `dist/tedi-text-editor.css` (Quill's Snow theme), which `tedi.js` loads the
+  first time an editor initialises. Pages without an editor never request
+  them. Both are published with the other assets by
+  `php artisan vendor:publish --tag=tedi-assets` (re-publish to get them), and
+  the editor needs `@tediScripts`.
+- `quill` ^2.0.3 is a new build dependency (`package.json`), matching
+  Angular's peer range.
+- Inside `tedi:form-field` the editor reports its visible text length to the
+  character counter and keeps the counter current as the user types. A
+  control can now register a `characterCount` with the field context
+  (Angular's `FormFieldControl.characterCount`); the form field and
+  `FieldContext::characterLimitExceeded()` prefer it to the value's length.
+- New `Tedi::asset($file)`: the URL of a published `dist/` file under
+  `config('tedi.asset_path')`.
+- Stories: `Community/Form/TextEditor` (all seven upstream stories).
+
+### Calendar month/year pickers
+
+`calendar-header`, `date-picker-header`
+
+- The `dropdown` month and year pickers are now real `<tedi:dropdown>`
+  listboxes, as upstream's are (README "Not ported" no longer lists them): the
+  shown month/year is `aria-selected`, fully disabled ones are
+  `aria-disabled`, and opening, Arrow/Home/End, Enter/Space, Escape, Tab and
+  focus return are `tediDropdown`'s. Picking an option dispatches a bubbling
+  `tedi-calendar-month-change` / `tedi-calendar-year-change` (detail `date`,
+  `currentMonth`, `month` / `year`) or `tedi-date-picker-month-select` /
+  `tedi-date-picker-year-select` (detail `value`); bind it with
+  `wire:tedi-calendar-month-change` and re-render with the new month.
+- New props: `calendar-header` `min-year`, `max-year`, `disabled-months`,
+  `disabled-years`, `month-offset`; `date-picker-header` `years`,
+  `disabled-months`, `disabled-years`.
+
+`calendar`, `date-picker`, `date-field`, `date-time-field`
+
+- `calendar` takes `min-year` / `max-year` (upstream's) and port-only
+  `min-date` / `max-date` (upstream's `{ before }` / `{ after }` matchers),
+  and works out which months and years have no selectable day left
+  (`Tedi\Livewire\View\CalendarAvailability`, a port of
+  `effectiveIsMonthDisabled()` / `effectiveIsYearDisabled()`). That drives the
+  header options, the month/year grids and the prev/next chevrons.
+- `date-field` gains `min-date`, `max-date`, `min-year`, `max-year`;
+  `date-time-field` gains `min-year`, `max-year`.
+- `date-picker` feeds its header the year range, the disabled months/years
+  and `canGoPrev` / `canGoNext` from `disabled-days`.
+- Stories: Calendar Disabled Matchers uses `min-date` for its `{ before }`
+  matcher; DateField Range gains the "min/max limits" field and uses
+  `min-date` for "past dates disabled"; DateField Default gains `minYear` /
+  `maxYear` controls.
+
+`modal`, overlay engine
+
+- `tedi:modal` ignores an Escape an overlay inside it already handled, so
+  Escape in a date-field modal's month dropdown closes only the dropdown, as
+  CDK does.
+- `tediOverlay` compensates for a `transform`ed ancestor, so a dropdown inside
+  the centred modal opens under its trigger.
+
+See README "Breaking changes in the calendar month/year pickers".
+
 ### Tabs: the overflow "More" dropdown
 
 - `tabs.list` now collapses overflowing tabs into upstream's "More" dropdown
@@ -19,7 +147,7 @@
 Syncs Angular 10.1.0-rc.1 → 10.1.0-rc.4 and React 21.0.1-rc.1 → 22.0.0-rc.1;
 core stays on 6.14.0. No breaking changes in the port. React 22's one breaking
 change (`category-search`'s `maxPanelHeight`) is in a component this package
-does not port.
+did not port at the time; it is ported below, with that change.
 
 Dependencies
 
