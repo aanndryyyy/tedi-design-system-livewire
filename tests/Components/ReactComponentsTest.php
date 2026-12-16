@@ -593,7 +593,7 @@ class ReactComponentsTest extends TestCase
         preg_match('/<button[^>]*tedi-date-input__icon[^>]*>/s', $open, $button);
         $this->assertStringContainsString('aria-expanded="true"', $button[0]);
         $this->assertStringContainsString('aria-controls="dtf-popup"', $button[0]);
-        $this->assertMatchesRegularExpression('/<div class="tedi-date-time-field__popup" id="dtf-popup" role="dialog">/', $open);
+        $this->assertMatchesRegularExpression('/<div class="tedi-date-time-field__popup" id="dtf-popup" role="dialog"\s/', $open);
     }
 
     // =====================================================================

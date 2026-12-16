@@ -24,12 +24,16 @@
     * Month abbreviations use the existing `date-picker.{january…december}-short`
       translation keys — the same keys Angular reads.
     * The `monthSelect` output is not re-emitted (CONVENTIONS.md §7 item 2).
+      A button with a `targets` entry carries it as `data-navigate`, which
+      picker-events.js dispatches as `tedi-date-picker-navigate`.
 --}}
 @props([
     /** Month whose index is marked selected (any strtotime-parsable string or timestamp). Defaults to today. */
     'currentMonth' => null,
     /** Month indices (0-11) rendered disabled. */
     'disabledMonths' => [],
+    /** Port-only: month index → its `tedi-date-picker-navigate` detail (null: inert, as upstream ignores it). */
+    'targets' => [],
 ])
 
 @php
@@ -52,6 +56,7 @@
             type="button"
             class="tedi-date-picker__month-year-button{{ $index === $selectedIndex ? ' tedi-date-picker__month-year-button--selected' : '' }}"
             @disabled(in_array($index, $disabledMonths, true))
+            @if (! empty($targets[$index])) data-navigate="{{ json_encode($targets[$index]) }}" @endif
         >
             {{ __('tedi::tedi.date-picker.'.$monthShortKey) }}
         </button>

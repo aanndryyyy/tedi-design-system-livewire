@@ -20,6 +20,8 @@
     * `disabledYears` is added for parity with the sibling month grid — Angular never
       disables a year button, and the default `[]` keeps the output identical.
     * The `yearSelect` output is not re-emitted (CONVENTIONS.md §7 item 2).
+      A button with a `targets` entry carries it as `data-navigate`, which
+      picker-events.js dispatches as `tedi-date-picker-navigate`.
 --}}
 @props([
     /** First year of the page. Defaults to `current year - 100`, the parent's own fallback. */
@@ -30,6 +32,8 @@
     'selectedYear' => null,
     /** Years rendered disabled. */
     'disabledYears' => [],
+    /** Port-only: year → its `tedi-date-picker-navigate` detail (null: inert, as upstream ignores it). */
+    'targets' => [],
 ])
 
 @php
@@ -46,6 +50,7 @@
             type="button"
             class="tedi-date-picker__month-year-button{{ $year === $selectedYear ? ' tedi-date-picker__month-year-button--selected' : '' }}"
             @disabled(in_array($year, $disabledYears, true))
+            @if (! empty($targets[$year])) data-navigate="{{ json_encode($targets[$year]) }}" @endif
         >
             {{ $year }}
         </button>

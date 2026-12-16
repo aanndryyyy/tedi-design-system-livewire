@@ -1308,7 +1308,7 @@
           if (panel.querySelector('[aria-expanded="true"]')) return;
           event.preventDefault();
           self.fieldOverlayHide("escape");
-          self.fieldOverlayReturnFocus();
+          self.fieldOverlayReturnFocus(cfg.escapeFocus);
         });
         listen(document, "mousedown", function(event) {
           if (shown() && !host.contains(event.target) && !panel.contains(event.target)) {
@@ -1375,8 +1375,9 @@
           this.fieldOverlayReturnFocus();
         }
       },
-      fieldOverlayReturnFocus: function() {
-        var target = cfg.returnFocus && host && host.querySelector(cfg.returnFocus);
+      fieldOverlayReturnFocus: function(selector) {
+        selector = selector || cfg.returnFocus;
+        var target = selector && host && host.querySelector(selector);
         if (target) target.focus({ preventScroll: true });
       },
       fieldOverlayPosition: function() {
@@ -1487,18 +1488,18 @@
     };
     setTimeout(tick, 50);
   }
-  function refocusHeaderTrigger(root, option) {
+  function refocusHeaderTrigger(root, option, headerSelector, triggerSelector) {
     var nth = function(list, el) {
       return Array.prototype.indexOf.call(list, el);
     };
-    var header = option.closest(".tedi-calendar-header");
+    var header = option.closest(headerSelector);
     var dropdown2 = option.closest("tedi-dropdown, .tedi-dropdown");
-    var headerIndex = nth(root.querySelectorAll(".tedi-calendar-header"), header);
-    var triggerIndex = dropdown2 ? nth(header.querySelectorAll(".tedi-calendar-header__select"), dropdown2.querySelector(".tedi-calendar-header__select")) : -1;
+    var headerIndex = nth(root.querySelectorAll(headerSelector), header);
+    var triggerIndex = dropdown2 ? nth(header.querySelectorAll(triggerSelector), dropdown2.querySelector(triggerSelector)) : -1;
     if (headerIndex < 0 || triggerIndex < 0) return;
     refocusAfterRender(root, function() {
-      var h = root.querySelectorAll(".tedi-calendar-header")[headerIndex];
-      return h ? h.querySelectorAll(".tedi-calendar-header__select")[triggerIndex] : null;
+      var h = root.querySelectorAll(headerSelector)[headerIndex];
+      return h ? h.querySelectorAll(triggerSelector)[triggerIndex] : null;
     });
   }
   function onCalendarClick(event) {
@@ -1506,7 +1507,7 @@
     if (!root) return;
     var option = event.target.closest('.tedi-calendar-header [role="option"]');
     if (option) {
-      refocusHeaderTrigger(root, option);
+      refocusHeaderTrigger(root, option, ".tedi-calendar-header", ".tedi-calendar-header__select");
       return;
     }
     var state = calendarState(root);
@@ -1565,7 +1566,7 @@
   }
   function onDateFieldClick(event) {
     var root = event.target.closest(".tedi-date-field");
-    if (!root || root.closest(".tedi-date-time-field")) return;
+    if (!root || root.closest(".tedi-date-time-field__container")) return;
     var icon = event.target.closest(".tedi-date-input__icon");
     var input = event.target.closest(".tedi-date-input__input");
     var trigger = icon ? "button" : input && root.getAttribute("data-calendar-trigger") === "input" ? "input" : null;
@@ -1591,8 +1592,85 @@
   function onDateFieldChange(event) {
     var input = event.target.closest && event.target.closest(".tedi-date-input__input");
     var root = input && input.closest(".tedi-date-field");
-    if (!root || root.closest(".tedi-date-time-field")) return;
+    if (!root || root.closest(".tedi-date-time-field__container")) return;
     dispatch(input, "tedi-date-field-input", { value: input.value });
+  }
+  function onDateTimeFieldClick(event) {
+    var root = event.target.closest(".tedi-date-time-field__container");
+    if (!root) return;
+    var icon = event.target.closest(".tedi-date-input__icon");
+    if (icon) {
+      if (inactive(icon)) return;
+      if (panelShown(root, ".tedi-date-time-field__popup")) {
+        dispatch(icon, "tedi-date-time-field-close", { reason: "button" });
+      } else {
+        dispatch(icon, "tedi-date-time-field-open", { trigger: "button" });
+      }
+      return;
+    }
+    var clear = event.target.closest(".tedi-date-input__clear");
+    if (clear) {
+      dispatch(clear, "tedi-date-time-field-clear", {});
+      return;
+    }
+    var step = event.target.closest("[data-date-time-field-step]");
+    if (step && root.contains(step)) {
+      dispatch(step, "tedi-date-time-field-step", { step: step.getAttribute("data-date-time-field-step") });
+    }
+  }
+  function onDateTimeFieldChange(event) {
+    var input = event.target.closest && event.target.closest(".tedi-date-input__input");
+    var root = input && input.closest(".tedi-date-time-field__container");
+    if (!root) return;
+    dispatch(input, "tedi-date-time-field-input", { value: input.value });
+  }
+  function onDatePickerClick(event) {
+    var root = event.target.closest("tedi-date-picker");
+    if (!root) return;
+    var option = event.target.closest('.tedi-date-picker__header [role="option"]');
+    if (option) {
+      refocusHeaderTrigger(root, option, ".tedi-date-picker__header", ".tedi-date-picker__dropdown-trigger");
+      return;
+    }
+    var toggle = event.target.closest(".tedi-date-picker__toggle");
+    var input = event.target.closest(".tedi-date-picker__input");
+    var trigger = toggle ? "button" : input && root.hasAttribute("data-input-trigger") ? "input" : null;
+    if (trigger) {
+      if (inactive(toggle || input)) return;
+      if (panelShown(root, ".tedi-date-picker__calendar")) {
+        dispatch(toggle || input, "tedi-date-picker-close", { reason: trigger });
+      } else {
+        dispatch(toggle || input, "tedi-date-picker-open", { trigger });
+      }
+      return;
+    }
+    var clear = event.target.closest(".tedi-date-picker__clear");
+    if (clear) {
+      if (!inactive(clear)) dispatch(clear, "tedi-date-picker-clear", {});
+      return;
+    }
+    var nav = event.target.closest("[data-navigate]");
+    if (nav && root.contains(nav)) {
+      if (!inactive(nav)) dispatch(nav, "tedi-date-picker-navigate", readJson(nav, "data-navigate"));
+      return;
+    }
+    var day = event.target.closest(".tedi-date-picker__day[data-date]");
+    if (day && !inactive(day)) {
+      dispatch(day, "tedi-date-picker-select", { date: day.getAttribute("data-date") });
+    }
+  }
+  function onDatePickerChange(event) {
+    var input = event.target.closest && event.target.closest(".tedi-date-picker__input");
+    if (!input || !input.closest("tedi-date-picker")) return;
+    dispatch(input, "tedi-date-picker-input", { value: input.value });
+  }
+  function onDatePickerKeydown(event) {
+    if (event.key !== "Escape" || event.defaultPrevented || !(event.target instanceof Element)) return;
+    var panel = event.target.closest("tedi-date-picker .tedi-date-picker__calendar[data-view]");
+    if (!panel || panel.getAttribute("data-view") === "calendar-grid") return;
+    if (panel.querySelector('[aria-expanded="true"]')) return;
+    event.preventDefault();
+    dispatch(panel, "tedi-date-picker-navigate", readJson(panel, "data-back"));
   }
   function onTimePickerClick(event) {
     var item = event.target.closest(".tedi-time-picker__item, .tedi-time-picker__dropdown-item");
@@ -1652,7 +1730,7 @@
     var clear = event.target.closest(".tedi-time-field__clear");
     if (clear) dispatch(clear, "tedi-time-field-clear", {});
   }
-  var FIELD_INPUT = ".tedi-date-input__input, .tedi-time-field__input";
+  var FIELD_INPUT = ".tedi-date-input__input, .tedi-time-field__input, .tedi-date-picker__input";
   function followValueAttribute(mutations) {
     mutations.forEach(function(mutation) {
       var input = mutation.target;
@@ -1673,11 +1751,16 @@
       onDateFieldClick(event);
       onTimePickerClick(event);
       onTimeFieldClick(event);
+      onDateTimeFieldClick(event);
+      onDatePickerClick(event);
     });
+    document.addEventListener("keydown", onDatePickerKeydown);
     document.addEventListener("change", function(event) {
       if (!(event.target instanceof Element)) return;
       onDateFieldChange(event);
       onTimePickerChange(event);
+      onDateTimeFieldChange(event);
+      onDatePickerChange(event);
     });
     var observe = function() {
       new MutationObserver(followValueAttribute).observe(document.documentElement, {

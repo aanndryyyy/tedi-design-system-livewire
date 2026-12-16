@@ -148,6 +148,119 @@ class PickerEventsMarkupTest extends TestCase
         $this->assertStringNotContainsString('data-picker-trigger', $root(Blade::render('<tedi:time-field picker-trigger="input" picker-variant="none" />')));
     }
 
+    // -- date-picker (deprecated upstream) -------------------------------------
+
+    private function navigateOf(string $element): array
+    {
+        preg_match('/data-navigate="([^"]*)"/', $element, $m);
+
+        return json_decode(html_entity_decode($m[1] ?? 'null', ENT_QUOTES), true) ?? [];
+    }
+
+    public function test_date_picker_controls_carry_the_state_they_lead_to(): void
+    {
+        $html = Blade::render('<tedi:date-picker input-id="dp" :open="true" month="2030-05-10" month-mode="grid" year-mode="grid" :start-year="2020" :end-year="2040" />');
+
+        $prev = $this->element('/<button[^>]*aria-label="Previous month"[^>]*>/s', $html);
+        $this->assertSame(['month' => '2030-04-01', 'view' => 'calendar-grid', 'yearPageIndex' => 0], $this->navigateOf($prev));
+        $next = $this->element('/<button[^>]*aria-label="Next month"[^>]*>/s', $html);
+        $this->assertSame('2030-06-01', $this->navigateOf($next)['month']);
+        $month = $this->element('/<button[^>]*aria-label="Select month"[^>]*>/s', $html);
+        $this->assertSame('month-grid', $this->navigateOf($month)['view']);
+        // onYearClick(): the page holding the shown year (2030 is the 11th of 2020…).
+        $year = $this->element('/<button[^>]*aria-label="Select year"[^>]*>/s', $html);
+        $this->assertSame(['month' => '2030-05-01', 'view' => 'year-grid', 'yearPageIndex' => 0], $this->navigateOf($year));
+        // Every day carries its date.
+        $this->assertMatchesRegularExpression('/class="tedi-date-picker__day[^"]*"[^>]*data-date="2030-05-14"/s', $html);
+
+        $months = Blade::render('<tedi:date-picker input-id="dp" :open="true" month="2030-05-10" current-view="month-grid" :disabled-days="$days" />', [
+            'days' => array_map(fn ($d) => sprintf('2030-02-%02d', $d), range(1, 28)),
+        ]);
+        // February has no enabled day: upstream ignores the click, so it stays inert.
+        $this->assertSame(11, substr_count($months, 'data-navigate="'));
+        $this->assertStringNotContainsString('2030-02-01', $months);
+
+        $years = Blade::render('<tedi:date-picker input-id="dp" :open="true" month="2030-05-10" current-view="year-grid" :start-year="2020" :end-year="2040" :year-page-index="1" />');
+        $this->assertStringContainsString('&quot;month&quot;:&quot;2033-05-01&quot;', $years);
+        $prevPage = $this->element('/<button[^>]*aria-label="Previous years"[^>]*>/s', $years);
+        $this->assertSame(0, $this->navigateOf($prevPage)['yearPageIndex']);
+    }
+
+    public function test_date_picker_dropdown_picks_carry_the_navigation(): void
+    {
+        $html = Blade::render('<tedi:date-picker input-id="dp" :open="true" month="2030-05-10" :start-year="2029" :end-year="2031" />');
+
+        $detail = fn (string $json) => "JSON.parse('".str_replace('"', '\\u0022', $json)."')";
+        $this->assertStringContainsString("tedi-date-picker-month-select`, { value: '2', navigate: ".$detail('{"month":"2030-03-01","view":"calendar-grid","yearPageIndex":0}'), $html);
+        $this->assertStringContainsString("tedi-date-picker-year-select`, { value: '2031', navigate: ".$detail('{"month":"2031-05-01","view":"calendar-grid","yearPageIndex":0}'), $html);
+    }
+
+    public function test_date_picker_panel_is_a_field_overlay(): void
+    {
+        $html = Blade::render('<tedi:date-picker input-id="dp" :open="true" current-view="month-grid" month="2030-05-10" />');
+        $panel = $this->element('/<div class="tedi-date-picker__calendar"[^>]*>/s', $html);
+
+        $this->assertStringContainsString('data-view="month-grid"', $panel);
+        $this->assertStringContainsString('data-back="{&quot;month&quot;:&quot;2030-05-01&quot;,&quot;view&quot;:&quot;calendar-grid&quot;', $panel);
+        $this->assertStringContainsString('x-show="! fieldOverlayHidden"', $panel);
+        $this->assertStringContainsString('tediFieldOverlay(', $panel);
+        $this->assertStringContainsString('tedi-date-picker-close', html_entity_decode($panel));
+
+        // The ids follow the input id, so a morph keeps the grid.
+        $again = Blade::render('<tedi:date-picker input-id="dp" :open="true" />');
+        preg_match('/aria-controls="([^"]+)"/', $html, $a);
+        preg_match('/aria-controls="([^"]+)"/', $again, $b);
+        $this->assertSame($a[1], $b[1]);
+
+        $this->assertStringContainsString('<tedi-date-picker data-input-trigger>', Blade::render('<tedi:date-picker :allow-manual-input="false" />'));
+        $this->assertStringContainsString('<tedi-date-picker>', Blade::render('<tedi:date-picker />'));
+    }
+
+    // -- date-time-field ---------------------------------------------------------
+
+    public function test_date_time_field_time_pickers_show_the_values_time(): void
+    {
+        $single = Blade::render('<tedi:date-time-field :open="true" value="2026-01-01 10:45" />');
+        $this->assertStringContainsString('data-value="10:45"', $single);
+
+        $none = Blade::render('<tedi:date-time-field :open="true" />');
+        // getTimeOf(undefined) is 00:00.
+        $this->assertStringContainsString('data-value="00:00"', $none);
+
+        $range = Blade::render('<tedi:date-time-field :open="true" mode="range" :value="[\'from\' => \'2026-01-01 09:15\', \'to\' => \'2026-01-05 18:30\']" />');
+        $this->assertMatchesRegularExpression('/data-time-kind="from".*?data-value="09:15"/s', $range);
+        $this->assertMatchesRegularExpression('/data-time-kind="to".*?data-value="18:30"/s', $range);
+    }
+
+    public function test_date_time_field_available_times_render_the_slot_grid(): void
+    {
+        $html = Blade::render('<tedi:date-time-field :open="true" time-variant="grid" :available-times="[\'09:00\', \'09:30\']" />');
+        $this->assertSame(2, substr_count($html, 'type="radio"'));
+        $this->assertStringContainsString('tedi-radio-card--hide-indicator', $html);
+
+        // Multi-step: radio cards with their dot, as upstream's `radio` grid variant.
+        $multi = Blade::render('<tedi:date-time-field :open="true" layout="multi-step" step="time" :available-times="[\'09:00\']" />');
+        $this->assertStringNotContainsString('tedi-radio-card--hide-indicator', $multi);
+
+        // No times: the wheel, as upstream falls back to.
+        $this->assertStringContainsString('data-unit="hour"', Blade::render('<tedi:date-time-field :open="true" time-variant="grid" :available-times="[]" />'));
+    }
+
+    public function test_date_time_field_step_links_and_popup_overlay(): void
+    {
+        $date = Blade::render('<tedi:date-time-field :open="true" layout="multi-step" />');
+        $this->assertMatchesRegularExpression('/<button[^>]*data-date-time-field-step="time"/s', $date);
+        $time = Blade::render('<tedi:date-time-field :open="true" layout="multi-step" step="time" value="2026-01-01 10:00" />');
+        $this->assertMatchesRegularExpression('/<button[^>]*data-date-time-field-step="date"/s', $time);
+
+        $popup = $this->element('/<div class="tedi-date-time-field__popup"[^>]*>/s', $date);
+        $this->assertStringContainsString('x-show="! fieldOverlayHidden"', $popup);
+        $this->assertStringContainsString('tedi-date-time-field-close', html_entity_decode($popup));
+
+        $grid = Blade::render('<tedi:date-time-field :open="true" view="months" current-month="2030-05-01" />');
+        $this->assertStringContainsString('tedi-calendar-month-grid', $grid);
+    }
+
     /** The events are installed by the bundle itself, once, with no Alpine scope. */
     public function test_the_bundle_installs_the_picker_events_once(): void
     {
@@ -157,6 +270,8 @@ class PickerEventsMarkupTest extends TestCase
             'tedi-calendar-select', 'tedi-calendar-prev', 'tedi-calendar-next', 'tedi-calendar-view-change',
             'tedi-date-field-open', 'tedi-date-field-close', 'tedi-date-field-clear', 'tedi-date-field-tag-remove', 'tedi-date-field-input',
             'tedi-time-picker-select', 'tedi-time-field-open', 'tedi-time-field-close', 'tedi-time-field-clear',
+            'tedi-date-time-field-open', 'tedi-date-time-field-close', 'tedi-date-time-field-clear', 'tedi-date-time-field-step', 'tedi-date-time-field-input',
+            'tedi-date-picker-open', 'tedi-date-picker-close', 'tedi-date-picker-select', 'tedi-date-picker-clear', 'tedi-date-picker-navigate', 'tedi-date-picker-input',
         ] as $event) {
             $this->assertStringContainsString($event, $js, $event);
         }
