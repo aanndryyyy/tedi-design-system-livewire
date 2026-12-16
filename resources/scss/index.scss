@@ -167,9 +167,13 @@
 @use 'components/navigation/tabs/tabs-trigger/tabs-trigger.component';
 @use 'components/navigation/tabs/tabs.component';
 @use 'components/navigation/table-of-contents/table-of-contents.component';
+@use 'components/navigation/vertical-progress/vertical-progress.composition';
 @use 'components/navigation/vertical-stepper/vertical-stepper-item/vertical-stepper-item.component';
 @use 'components/navigation/vertical-stepper/vertical-stepper.component';
 @use 'components/notifications/alert/alert.component';
+// React community CardNotification (CONVENTIONS.md §13). After the alert on
+// purpose: `.card__notification` overrides `.tedi-alert` at equal specificity.
+@use 'components/content/community-card-notification/card-notification.module';
 @use 'components/notifications/toast/toast.component';
 @use 'components/overlay/dropdown/dropdown-content/dropdown-content.component';
 @use 'components/overlay/dropdown/dropdown-item/dropdown-item.component';

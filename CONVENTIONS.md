@@ -883,7 +883,10 @@ from and re-syncing against two upstreams is how a port drifts.
 
 React's own `community/` tree used to be skipped wholesale. It is now ported on
 request, component by component, under the same rules: `dock-panel`,
-`map-components/resizer`, `map-components/split-pane` and `form/category-search` are ported. `layout/mobile-nav` stays unported: it is deprecated upstream, and
+`map-components/resizer`, `map-components/split-pane`,
+`card/card-notification` (as `tedi:community-card-notification`, §12.1's
+naming, because React's `tedi/` ships its successor under the same name),
+`vertical-progress` and `form/category-search` are ported. `layout/mobile-nav` stays unported: it is deprecated upstream, and
 `<tedi:sidenav.toggle>` already does its job.
 
 Seven things differ, and only these seven.
@@ -1002,8 +1005,12 @@ Sometimes a React-only component is built on a React primitive whose stylesheet
 **collides** with the Angular one this package already ships under the same
 class names. `content/table-card` was the case until Angular 10.0.0 shipped its
 own table card, which this package now ports instead (§13: Angular wins where
-both exist). **No component uses scoped vendoring today**; the rule and the
-worked example below are kept for the next one. The table card's rows were React's
+both exist). The rule and the worked example below are kept from it. Two
+components use the technique today: `community-file-dropzone` (§12.1) and
+`vertical-progress-item`, whose status circle is React's community `Tag`. That
+sheet collides with nothing here, but its class names are unprefixed (`.tag`),
+so loaded globally it would style any `.tag` on a consumer's page; the same
+attribute scoping keeps it inside the item. The table card's rows were React's
 `TextGroupList`, styled by React's `text-group.module.scss`, which also styles
 `.tedi-text-group` and `.tedi-text-group--horizontal`, the classes Angular's
 `<tedi:text-group>` uses. A global `@use` would restyle every Angular text group

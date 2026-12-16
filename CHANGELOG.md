@@ -2,6 +2,43 @@
 
 ## Unreleased
 
+### Community CardNotification
+
+- New: `tedi:community-card-notification`, ported from React's `community/`
+  CardNotification on request (deprecated upstream). An alert spanning the card
+  edge to edge: the block has no padding, and the alert takes the card's
+  padding (`padding`, falling back to the card's through `@aware`, then 1) and
+  drops its side borders and radius. Every `tedi:alert` prop and the `action`
+  slot pass through. The `community-` prefix keeps `card-notification` free
+  for React's TEDI-Ready `Card.Notification`.
+- Its stylesheet's `--card-content-padding-*` properties are not core tokens;
+  the component writes them inline, as React's CardContent does.
+- Storybook: `Community/Card` · With Notification. The other 15 Community/Card
+  stories belong to the community card itself, which `tedi:card` (from
+  Angular) covers.
+
+### Community VerticalProgress
+
+- New: `tedi:vertical-progress` and `tedi:vertical-progress-item`, ported from
+  React's `community/` VerticalProgress on request. The steps of a multi-step
+  form as stacked cards: a status circle per `state` (active, completed,
+  error, disabled or none), the title as a string or slot, content in any
+  state, and an edit button for a step that can be reopened (`isToggable`,
+  never for an active or disabled step). No TEDI-Ready component shares the
+  name, so it takes the plain tag.
+- Upstream's `onItemOpen(index)` is a bubbling `tedi:item-open` DOM event
+  with `{ index }` from the edit button; `edit-attributes` binds the button
+  directly (`wire:click`). Which step is open stays application state.
+- The status circle is React's community Tag. Its stylesheet is vendored
+  verbatim and loaded only under the item's `data-tedi-vertical-progress-item`
+  attribute (its `.tag*` class names are unprefixed). All its tokens are in
+  core 6.14.
+- Divergence: upstream's larger padding from the lg breakpoint is a
+  breakpoint prop, so the base padding applies at every width.
+- Storybook: `Community/VerticalProgress` (Default, First Completed Not
+  Toggleable, backed by a Livewire component for the open and completed
+  steps) and `Community/VerticalProgress/VerticalProgressItem` (all six).
+
 ### New: `<tedi:category-search>` (React community `form/category-search`)
 
 - `<tedi:category-search>` and `<tedi:category-search-category>` port React
