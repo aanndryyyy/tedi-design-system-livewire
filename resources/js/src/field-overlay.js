@@ -52,9 +52,11 @@
 // the time field's `tedi-popover`): hidden on the client, `closeEvent` with
 // `reason: 'escape'` / `'outside'`. "Outside" is outside the field's root
 // (`config.host`, the panel's closest match), so the field's own icon — which
-// toggles through picker-events.js — is not an outside press. An Escape that
-// something inside the panel handled first (the header's month / year
-// dropdown closing itself calls `preventDefault()`) does not close it.
+// toggles through picker-events.js — is not an outside press. While a
+// dropdown inside the panel is open (a trigger there has
+// `aria-expanded="true"`), Escape is the dropdown's. Otherwise the panel
+// takes it in the same tick and calls `preventDefault()`, so an enclosing
+// `tedi:modal` stays open.
 // Escape returns focus to `config.returnFocus` in the host, as upstream's
 // `focusIconButton()` does; and when the owner closes the panel while focus
 // is inside it (a day was picked), focus goes there too instead of to
