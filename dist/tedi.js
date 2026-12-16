@@ -1179,6 +1179,206 @@
       }
     };
   }
+  var timeField = dateField;
+
+  // resources/js/src/position.js
+  var SIDES = ["top", "bottom", "left", "right"];
+  var OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" };
+  var BASE_GAP = 8;
+  var VIEWPORT_PADDING = 4;
+  function parsePlacement(placement) {
+    var parts = String(placement || "bottom").split("-");
+    var side = parts[0];
+    var align = parts[1] || "center";
+    if (side !== "auto" && SIDES.indexOf(side) === -1) {
+      side = "bottom";
+    }
+    return { side, align };
+  }
+  function viewport() {
+    return {
+      width: document.documentElement.clientWidth,
+      height: document.documentElement.clientHeight
+    };
+  }
+  function fits(side, trigger, panel, gap, view) {
+    if (side === "top") return trigger.top - gap - panel.height >= 0;
+    if (side === "bottom") return trigger.bottom + gap + panel.height <= view.height;
+    if (side === "left") return trigger.left - gap - panel.width >= 0;
+    return trigger.right + gap + panel.width <= view.width;
+  }
+  function coordsFor(side, align, trigger, panel, gap) {
+    var x;
+    var y;
+    if (side === "top" || side === "bottom") {
+      y = side === "top" ? trigger.top - gap - panel.height : trigger.bottom + gap;
+      if (align === "start") {
+        x = trigger.left;
+      } else if (align === "end") {
+        x = trigger.right - panel.width;
+      } else {
+        x = trigger.left + (trigger.width - panel.width) / 2;
+      }
+    } else {
+      x = side === "left" ? trigger.left - gap - panel.width : trigger.right + gap;
+      if (align === "start") {
+        y = trigger.top;
+      } else if (align === "end") {
+        y = trigger.bottom - panel.height;
+      } else {
+        y = trigger.top + (trigger.height - panel.height) / 2;
+      }
+    }
+    return { x, y };
+  }
+  function arrowOffset(side, trigger, panelRect, size) {
+    var edgeMargin = VIEWPORT_PADDING + size * 0.7;
+    if (side === "top" || side === "bottom") {
+      var center = trigger.left + trigger.width / 2;
+      var left = center - panelRect.left;
+      return {
+        left: Math.round(Math.max(edgeMargin, Math.min(panelRect.width - edgeMargin, left))),
+        top: null
+      };
+    }
+    var centerY = trigger.top + trigger.height / 2;
+    var top = centerY - panelRect.top;
+    return {
+      left: null,
+      top: Math.round(Math.max(edgeMargin, Math.min(panelRect.height - edgeMargin, top)))
+    };
+  }
+  function pickConnectedPosition(candidates, trigger, panel, gap, view) {
+    var best = null;
+    var bestArea = -1;
+    for (var i = 0; i < candidates.length; i++) {
+      var candidate = candidates[i];
+      var coords = coordsFor(candidate.side, candidate.align, trigger, panel, gap);
+      var result = { side: candidate.side, align: candidate.align, x: coords.x, y: coords.y };
+      var visibleWidth = Math.min(coords.x + panel.width, view.width) - Math.max(coords.x, 0);
+      var visibleHeight = Math.min(coords.y + panel.height, view.height) - Math.max(coords.y, 0);
+      var area = Math.max(0, visibleWidth) * Math.max(0, visibleHeight);
+      if (coords.x >= 0 && coords.y >= 0 && coords.x + panel.width <= view.width && coords.y + panel.height <= view.height) {
+        return result;
+      }
+      if (area > bestArea) {
+        best = result;
+        bestArea = area;
+      }
+    }
+    return best;
+  }
+
+  // resources/js/src/field-overlay.js
+  function fieldOverlay(config) {
+    var cfg = config || {};
+    var candidates = (cfg.positions || ["bottom-start"]).map(parsePlacement);
+    var gap = cfg.gap == null ? 4 : cfg.gap;
+    var panel = null;
+    var frame = null;
+    var applied = null;
+    var cleanups = [];
+    function listen(target, event, handler, options) {
+      target.addEventListener(event, handler, options);
+      cleanups.push(function() {
+        target.removeEventListener(event, handler, options);
+      });
+    }
+    function anchorElement() {
+      var parent = panel && panel.parentElement;
+      return parent ? parent.querySelector(":scope > " + cfg.anchor) : null;
+    }
+    return {
+      /** Resolved side, mirrored to `data-placement`. */
+      fieldOverlaySide: candidates[0].side,
+      /** True once `hideOnScroll` has closed the panel on the client. */
+      fieldOverlayHidden: false,
+      init: function() {
+        var self = this;
+        panel = this.$el;
+        var schedule = function() {
+          if (frame) cancelAnimationFrame(frame);
+          frame = requestAnimationFrame(function() {
+            frame = null;
+            self.fieldOverlayPosition();
+          });
+        };
+        listen(window, "resize", schedule);
+        listen(document, "scroll", function(event) {
+          if (cfg.hideOnScroll && !self.fieldOverlayHidden && panel.getClientRects().length && !panel.contains(event.target)) {
+            self.fieldOverlayHide("scroll");
+            return;
+          }
+          schedule();
+        }, { capture: true, passive: true });
+        if (window.ResizeObserver) {
+          var resizeObserver = new ResizeObserver(schedule);
+          var anchor = anchorElement();
+          if (anchor) resizeObserver.observe(anchor);
+          resizeObserver.observe(panel);
+          cleanups.push(function() {
+            resizeObserver.disconnect();
+          });
+        }
+        var mutationObserver = new MutationObserver(function() {
+          if (panel.getAttribute("style") !== applied) schedule();
+        });
+        mutationObserver.observe(panel, { attributes: true, attributeFilter: ["style"] });
+        cleanups.push(function() {
+          mutationObserver.disconnect();
+        });
+        this.$nextTick(function() {
+          self.fieldOverlayPosition();
+        });
+      },
+      destroy: function() {
+        if (frame) cancelAnimationFrame(frame);
+        frame = null;
+        cleanups.forEach(function(off) {
+          off();
+        });
+        cleanups = [];
+      },
+      fieldOverlayPosition: function() {
+        var anchor = anchorElement();
+        if (!anchor || !panel.getClientRects().length) return;
+        panel.style.position = "fixed";
+        panel.style.left = "0px";
+        panel.style.top = "0px";
+        panel.style.right = "auto";
+        panel.style.bottom = "auto";
+        var triggerRect = anchor.getBoundingClientRect();
+        var panelRect = panel.getBoundingClientRect();
+        var panelStyle = window.getComputedStyle(panel);
+        var origin = {
+          x: panelRect.left - (parseFloat(panelStyle.marginLeft) || 0),
+          y: panelRect.top - (parseFloat(panelStyle.marginTop) || 0)
+        };
+        var size = { width: panelRect.width, height: panelRect.height };
+        var view = viewport();
+        var picked = pickConnectedPosition(candidates, triggerRect, size, gap, view) || { side: candidates[0].side, align: candidates[0].align };
+        var coords = picked.x == null ? coordsFor(picked.side, picked.align, triggerRect, size, gap) : picked;
+        var x = coords.x;
+        if (cfg.push) {
+          if (x + size.width > view.width) x = view.width - size.width;
+          if (x < 0) x = 0;
+        }
+        panel.style.left = Math.round(x - origin.x) + "px";
+        panel.style.top = Math.round(coords.y - origin.y) + "px";
+        applied = panel.getAttribute("style");
+        this.fieldOverlaySide = picked.side;
+      },
+      fieldOverlayHide: function(reason) {
+        this.fieldOverlayHidden = true;
+        if (cfg.closeEvent) {
+          panel.dispatchEvent(new CustomEvent(cfg.closeEvent, {
+            bubbles: true,
+            detail: { reason }
+          }));
+        }
+      }
+    };
+  }
 
   // resources/js/src/sheet.js
   var DRAG_DISMISS_THRESHOLD = 120;
@@ -2092,74 +2292,6 @@
     };
     Object.defineProperties(scope, Object.getOwnPropertyDescriptors(overrides));
     return scope;
-  }
-
-  // resources/js/src/position.js
-  var SIDES = ["top", "bottom", "left", "right"];
-  var OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" };
-  var BASE_GAP = 8;
-  var VIEWPORT_PADDING = 4;
-  function parsePlacement(placement) {
-    var parts = String(placement || "bottom").split("-");
-    var side = parts[0];
-    var align = parts[1] || "center";
-    if (side !== "auto" && SIDES.indexOf(side) === -1) {
-      side = "bottom";
-    }
-    return { side, align };
-  }
-  function viewport() {
-    return {
-      width: document.documentElement.clientWidth,
-      height: document.documentElement.clientHeight
-    };
-  }
-  function fits(side, trigger, panel, gap, view) {
-    if (side === "top") return trigger.top - gap - panel.height >= 0;
-    if (side === "bottom") return trigger.bottom + gap + panel.height <= view.height;
-    if (side === "left") return trigger.left - gap - panel.width >= 0;
-    return trigger.right + gap + panel.width <= view.width;
-  }
-  function coordsFor(side, align, trigger, panel, gap) {
-    var x;
-    var y;
-    if (side === "top" || side === "bottom") {
-      y = side === "top" ? trigger.top - gap - panel.height : trigger.bottom + gap;
-      if (align === "start") {
-        x = trigger.left;
-      } else if (align === "end") {
-        x = trigger.right - panel.width;
-      } else {
-        x = trigger.left + (trigger.width - panel.width) / 2;
-      }
-    } else {
-      x = side === "left" ? trigger.left - gap - panel.width : trigger.right + gap;
-      if (align === "start") {
-        y = trigger.top;
-      } else if (align === "end") {
-        y = trigger.bottom - panel.height;
-      } else {
-        y = trigger.top + (trigger.height - panel.height) / 2;
-      }
-    }
-    return { x, y };
-  }
-  function arrowOffset(side, trigger, panelRect, size) {
-    var edgeMargin = VIEWPORT_PADDING + size * 0.7;
-    if (side === "top" || side === "bottom") {
-      var center = trigger.left + trigger.width / 2;
-      var left = center - panelRect.left;
-      return {
-        left: Math.round(Math.max(edgeMargin, Math.min(panelRect.width - edgeMargin, left))),
-        top: null
-      };
-    }
-    var centerY = trigger.top + trigger.height / 2;
-    var top = centerY - panelRect.top;
-    return {
-      left: null,
-      top: Math.round(Math.max(edgeMargin, Math.min(panelRect.height - edgeMargin, top)))
-    };
   }
 
   // resources/js/src/overlay.js
@@ -4189,6 +4321,119 @@
         const max = bound(input, "max");
         const outOfRange = min !== null && value < min || max !== null && value > max;
         this._forcedInvalid = field.classList.contains("tedi-number-field--invalid") && !outOfRange;
+      }
+    };
+  }
+
+  // resources/js/src/pagination.js
+  var ITEM_SIZE = 48;
+  var MIN_BUFFER = 240;
+  var MAX_BUFFER = 480;
+  function pagination(config) {
+    var cfg = config || {};
+    var rows = { page: 1, pageCount: 0 };
+    var query = null;
+    var onQuery = null;
+    var root = null;
+    function fill(template, page) {
+      return template.split(rows.sentinel).join(String(page));
+    }
+    return {
+      compact: false,
+      /** The open picker modal: 'page', 'pageSize' or null. */
+      picker: null,
+      pickerReady: false,
+      pickerScroll: 0,
+      pickerViewportHeight: 0,
+      pickerPage: 1,
+      pickerPageCount: 0,
+      pageSizeLabel: cfg.pageSizeLabel || "",
+      init: function() {
+        var self = this;
+        root = this.$el;
+        query = window.matchMedia("(min-width: " + BREAKPOINTS.md + "rem)");
+        onQuery = function() {
+          self.compact = !query.matches;
+          if (!self.compact) self.picker = null;
+        };
+        onQuery();
+        query.addEventListener("change", onQuery);
+      },
+      destroy: function() {
+        if (query && onQuery) query.removeEventListener("change", onQuery);
+      },
+      // -- the page rows ----------------------------------------------
+      pageRows: function() {
+        var count = this.pickerPageCount;
+        var start = Math.max(0, Math.floor((this.pickerScroll - MIN_BUFFER) / ITEM_SIZE));
+        var end = Math.min(count, Math.ceil((this.pickerScroll + this.pickerViewportHeight + MAX_BUFFER) / ITEM_SIZE));
+        var list = [];
+        for (var i = start; i < end; i++) list.push(i + 1);
+        return list;
+      },
+      pageRowsHeight: function() {
+        return this.pickerPageCount * ITEM_SIZE + "px";
+      },
+      pageRowsOffset: function() {
+        var rendered = this.pageRows();
+        return "translateY(" + (rendered.length ? (rendered[0] - 1) * ITEM_SIZE : 0) + "px)";
+      },
+      pageHref: function(page) {
+        if (rows.hrefTemplate) return fill(rows.hrefTemplate, page);
+        if (rows.hrefs) return rows.hrefs[page - 1] || null;
+        return null;
+      },
+      pageLabel: function(page) {
+        var template = page === rows.page ? rows.currentPageLabel : rows.pageLabel;
+        return template ? fill(template, page) : String(page);
+      },
+      // -- the modals ---------------------------------------------------
+      /** A picker modal has opened: centre the selected row, then reveal. */
+      pickerShown: function(modal2, name) {
+        var self = this;
+        this.pickerReady = false;
+        var source = name === "page" && modal2.querySelector("[data-tedi-pagination-picker]");
+        if (source) {
+          rows = JSON.parse(source.dataset.tediPaginationPicker);
+          this.pickerPage = rows.page;
+          this.pickerPageCount = rows.pageCount;
+        }
+        this.$nextTick(function() {
+          var viewport2 = modal2.querySelector(".tedi-pagination-option-picker-modal__viewport");
+          if (!viewport2) {
+            self.pickerReady = true;
+            return;
+          }
+          self.pickerViewportHeight = viewport2.clientHeight;
+          var selected = name === "page" ? self.pickerPage - 1 : Array.prototype.indexOf.call(
+            viewport2.querySelectorAll(".tedi-pagination-option-picker-modal__item"),
+            viewport2.querySelector(".tedi-pagination-option-picker-modal__item--selected")
+          );
+          var offset = selected < 0 ? 0 : Math.max(0, (selected + 0.5) * ITEM_SIZE - viewport2.clientHeight / 2);
+          viewport2.scrollTop = offset;
+          self.pickerScroll = viewport2.scrollTop;
+          self.pickerReady = true;
+        });
+      },
+      /** A picker modal has closed, by any route. */
+      pickerHidden: function(name) {
+        if (this.picker === name) this.picker = null;
+        this.pickerReady = false;
+        this.pickerScroll = 0;
+      },
+      /**
+       * `handlePageSizeChange()`: hand the value to the page-size `<select>`
+       * so whatever is bound to it (`wire:model`, a form) follows.
+       */
+      selectPageSize: function(value, label) {
+        var select = root && root.querySelector("select[data-tedi-pagination-page-size]");
+        if (select && select.value !== value) {
+          select.value = value;
+          select.dispatchEvent(new Event("input", { bubbles: true }));
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        this.pageSizeLabel = label;
+        this.picker = null;
       }
     };
   }
@@ -6874,6 +7119,9 @@
     Alpine.data("tediProcessTimeline", processTimeline);
     Alpine.data("tediRating", rating);
     Alpine.data("tediDateField", dateField);
+    Alpine.data("tediTimeField", timeField);
+    Alpine.data("tediFieldOverlay", fieldOverlay);
+    Alpine.data("tediPagination", pagination);
     Alpine.data("tediToastContainer", toastContainer);
     Alpine.data("tediNumberField", numberField);
     Alpine.data("tediDockPanel", dockPanel);

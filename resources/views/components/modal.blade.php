@@ -48,12 +48,16 @@
       per CONVENTIONS §8 — a stripped-JS consumer still gets the real markup and
       the parity tests have something to assert against.
 
-    Dropped class: `tedi-modal--bottom`. Angular emits it for `position="bottom"`
-    but the vendored SCSS has no rule for it (`--center`, `--top`, `--left`,
-    `--right` all do), so per CONVENTIONS §4 the stylesheet guardrail wins.
-    `position="bottom"` remains a legal value; it simply emits no position class,
-    which is behaviourally identical to what Angular renders. Restore it if TEDI
-    ever ships the rule.
+    Position `bottom`. Angular's service branch places a `bottom` modal with
+    CDK's global position strategy — centred horizontally, its bottom edge
+    `var(--modal-top-margin)` above the viewport's — and gives the pane
+    `tedi-modal-dialog--center` plus `--bottom`, which has no rule. The
+    standalone branch emits `tedi-modal--bottom`, which has no rule either,
+    and so leaves the dialog wherever it falls. Here `bottom` emits
+    `tedi-modal--center` (as `top` does, and as the service pane does) for
+    the max-height, and the dialog gets the strategy's placement as inline
+    styles, which is what CDK writes too. `tedi-modal--bottom` stays dropped
+    (CONVENTIONS §4).
 --}}
 @props([
     /** Is the modal open? Angular's `[(open)]` model; here the Alpine initial state. */
@@ -62,7 +66,7 @@
     'size' => 'default',
     /** xs|sm|md|lg|xl (preset → modifier class) or any CSS length (→ inline width on the dialog). */
     'width' => 'sm',
-    /** center|top|bottom|left|right. `bottom` emits no class — see the header comment. */
+    /** center|top|bottom|left|right. `bottom` is placed inline — see the header comment. */
     'position' => 'center',
     /** Whether clicking the backdrop closes the modal. */
     'closeOnBackdropClick' => true,
@@ -90,12 +94,17 @@
     $labelled = $dialogAriaLabel !== null || $dialogAriaLabelledBy !== null;
 
     // classes(): position 'top' emits BOTH --center and --top; 'bottom' emits
-    // neither (dropped, no rule).
+    // --center only (--bottom has no rule) and is placed inline below.
     $positionClasses = match ($position) {
         'top' => ['tedi-modal--center', 'tedi-modal--top'],
-        'bottom' => [],
+        'bottom' => ['tedi-modal--center'],
         default => ['tedi-modal--'.$position],
     };
+    // ModalService's global().centerHorizontally().bottom('var(--modal-top-margin)').
+    $dialogStyle = array_filter([
+        $customWidth ? 'width: '.$customWidth : null,
+        $position === 'bottom' ? 'top: auto; bottom: var(--modal-top-margin); transform: translateX(-50%)' : null,
+    ]);
 @endphp
 
 <tedi-modal
@@ -119,7 +128,7 @@
         @if ($dialogAriaLabel) aria-label="{{ $dialogAriaLabel }}" @endif
         @if ($dialogAriaLabelledBy) aria-labelledby="{{ $dialogAriaLabelledBy }}" @endif
         tabindex="-1"
-        @if ($customWidth) style="width: {{ $customWidth }}" @endif
+        @if ($dialogStyle !== []) style="{{ implode('; ', $dialogStyle) }}" @endif
         x-ref="dialog"
     >
         {{ $slot }}

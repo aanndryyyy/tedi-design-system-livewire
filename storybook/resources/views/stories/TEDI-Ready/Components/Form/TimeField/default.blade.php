@@ -20,6 +20,8 @@
         'columns' => 3,
         'minuteStep' => 1,
         'open' => false,
+        'modal' => 'md',
+        'fullscreen' => false,
     ],
     'argTypes' => [
         'inputId' => [
@@ -162,7 +164,7 @@
             ],
         ],
         'open' => [
-            'description' => "Whether the picker panel is shown. Stands in for Angular's runtime popover open state, which a server render cannot hold.",
+            'description' => "Whether the picker is shown (the popover, or the modal below the `modal` breakpoint). Stands in for Angular's runtime open state, which a server render cannot hold.",
             'control' => ['type' => 'boolean'],
             'table' => [
                 'category' => 'Time Field inputs',
@@ -170,18 +172,38 @@
                 'defaultValue' => ['summary' => 'false'],
             ],
         ],
+        'modal' => [
+            'description' => 'Open the picker in a modal: `true` always, `false` never, breakpoint name (`sm | md | lg | xl`) means modal below that breakpoint.',
+            'control' => ['type' => 'select'],
+            'options' => [true, false, 'sm', 'md', 'lg', 'xl'],
+            'table' => [
+                'category' => 'Time Field inputs',
+                'type' => ['summary' => 'TimeFieldModal', 'detail' => "boolean \nsm \nmd \nlg \nxl"],
+                'defaultValue' => ['summary' => 'md'],
+            ],
+        ],
+        'fullscreen' => [
+            'description' => 'Render the picker modal fullscreen: `true` always, `false` never, breakpoint name (`sm | md | lg | xl`) means fullscreen below that breakpoint. Only applies when the picker opens as a modal. Accepted but inert in this port: the standalone `tedi:modal` has no fullscreen styles.',
+            'control' => ['type' => 'select'],
+            'options' => [true, false, 'sm', 'md', 'lg', 'xl'],
+            'table' => [
+                'category' => 'Time Field inputs',
+                'type' => ['summary' => 'TimeFieldFullscreen', 'detail' => "boolean \nsm \nmd \nlg \nxl"],
+                'defaultValue' => ['summary' => 'false'],
+            ],
+        ],
     ],
 ])
 
 {{--
-    Angular's argTypes also expose `useNativePicker`, `modal` and `fullscreen`
-    (breakpoint props, CONVENTIONS.md §7 item 1) and `closeOnSelect` (runtime
-    only). All four are dropped rather than declared as inert controls
-    (CONTRACT.md §5).
+    Angular's argTypes also expose `useNativePicker` (a breakpoint prop,
+    CONVENTIONS.md §7 item 1) and `closeOnSelect` (runtime only). Both are
+    dropped rather than declared as inert controls (CONTRACT.md §5). `modal`
+    is resolved in the browser by `tediTimeField`; `fullscreen` is declared
+    but inert (see time-field.blade.php).
 
-    `open` is added instead: overlay positioning is out of scope (§7 item 3), so
-    the picker panel renders inline under an explicit prop. That is the only way
-    the open state is reachable at all in a template-only port.
+    `open` is added instead: the picker renders under an explicit prop,
+    standing in for Angular's runtime open state.
 --}}
 <tedi:form-field :size="$formFieldSize" :clearable="(bool) $formFieldClearable">
     <x-slot:label>
@@ -203,5 +225,7 @@
         :columns="(int) $columns"
         :minute-step="(int) $minuteStep"
         :open="(bool) $open"
+        :modal="$modal"
+        :fullscreen="$fullscreen"
     />
 </tedi:form-field>

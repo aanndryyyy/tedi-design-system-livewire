@@ -33,7 +33,9 @@
  *   src/sheet.js              tediSheet — the bottom sheet: open/close, focus, drag and snap points
  *   src/process-timeline.js   tediProcessTimeline — horizontal process timeline falls back to vertical when it overflows
  *   src/rating.js             tediRating — the rating's hover preview and live selected/caption state
- *   src/date-field.js         tediDateField — resolves a breakpoint-name date-field `modal` (popover vs modal)
+ *   src/date-field.js         tediDateField, tediTimeField — resolve a breakpoint-name date-field / time-field `modal` (popover vs modal)
+ *   src/field-overlay.js      tediFieldOverlay — CDK connected-position placement (flip, fallback, hideOnScroll) for the date-field / time-field panel
+ *   src/pagination.js         tediPagination — the compact pager below md and its option-picker modals
  *   src/toast-container.js    tediToastContainer + window.TediToast — ToastService: spawn, time, pause and announce toasts
  *   src/number-field.js       tediNumberField — the step buttons, their live disabled state and the value announcement
  *   src/dock-panel.js         tediDockPanel, tediDockPanelSheet — the community dock panel: collapse, events, mobile sheet presentation, resizable mode
@@ -54,7 +56,8 @@
 import { breakpoint } from './src/breakpoint.js';
 import { carousel } from './src/carousel.js';
 import { categorySearch, categorySearchCategory } from './src/category-search.js';
-import { dateField } from './src/date-field.js';
+import { dateField, timeField } from './src/date-field.js';
+import { fieldOverlay } from './src/field-overlay.js';
 import { dockPanel, dockPanelSheet } from './src/dock-panel.js';
 import { dropdown } from './src/dropdown.js';
 import { fileUpload } from './src/file-upload.js';
@@ -65,6 +68,7 @@ import { modal } from './src/modal.js';
 import { multiselect } from './src/multiselect.js';
 import { numberField } from './src/number-field.js';
 import { overlay } from './src/overlay.js';
+import { pagination } from './src/pagination.js';
 import { processTimeline } from './src/process-timeline.js';
 import { progressBar } from './src/progress-bar.js';
 import { rating } from './src/rating.js';
@@ -106,6 +110,9 @@ function register(Alpine) {
     Alpine.data('tediProcessTimeline', processTimeline);
     Alpine.data('tediRating', rating);
     Alpine.data('tediDateField', dateField);
+    Alpine.data('tediTimeField', timeField);
+    Alpine.data('tediFieldOverlay', fieldOverlay);
+    Alpine.data('tediPagination', pagination);
     Alpine.data('tediToastContainer', toastContainer);
     Alpine.data('tediNumberField', numberField);
     Alpine.data('tediDockPanel', dockPanel);
