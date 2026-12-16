@@ -48,6 +48,7 @@
  *   src/text-editor.js        tediTextEditor — the text editor's LOADER only: imports dist/tedi-text-editor.js
  *                             (Quill + the editor, built from resources/js/text-editor.js) on first use
  *   src/category-search.js    tediCategorySearch, tediCategorySearchCategory — the community category search: categories, text and filter searches through DOM events, the panel and the mobile modal
+ *   src/tabs-list.js          tediTabsList — the tab list's "More" dropdown and scroll fades
  */
 import { breakpoint } from './src/breakpoint.js';
 import { carousel } from './src/carousel.js';
@@ -69,6 +70,7 @@ import { rating } from './src/rating.js';
 import { resizer } from './src/resizer.js';
 import { scrollSpy } from './src/scroll-spy.js';
 import { scrollVisibility } from './src/scroll-visibility.js';
+import { tabsList } from './src/tabs-list.js';
 import { sheet } from './src/sheet.js';
 import { sidenav } from './src/sidenav.js';
 import { skipLinks } from './src/skip-links.js';
@@ -114,6 +116,7 @@ function register(Alpine) {
     Alpine.data('tediInlineEdit', inlineEdit);
     Alpine.data('tediScrollSpy', scrollSpy);
     Alpine.data('tediTextEditor', textEditor);
+    Alpine.data('tediTabsList', tabsList);
 }
 
 if (window.Alpine) {
