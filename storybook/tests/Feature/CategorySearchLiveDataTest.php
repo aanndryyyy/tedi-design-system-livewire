@@ -91,7 +91,7 @@ class CategorySearchLiveDataTest extends TestCase
             ->call('search', 'company', 'telia')
             ->assertReturned(fn (array $answer) => $answer['source'] === 'sample');
 
-        RateLimiter::clear('live-data:ip:'.sha1('127.0.0.1'));
+        RateLimiter::clear('live-data:ip:'.hash_hmac('sha256', '127.0.0.1', config('app.key')));
         config(['live-data.rate_limits.ip' => 100, 'live-data.rate_limits.global' => 1]);
         Livewire::test(self::COMPONENT)
             ->call('search', 'company', 'telia')

@@ -51,10 +51,11 @@ new class extends Component
 
         $service = RegisterSearch::make();
 
-        // The IP is hashed so the cache store never holds it.
+        // The IP is keyed-hashed so the cache store never holds it, nor a
+        // plain hash that a brute force over the IPv4 space would reverse.
         $limits = [
             'live-data:session:'.session()->getId() => $config['rate_limits']['session'],
-            'live-data:ip:'.sha1((string) request()->ip()) => $config['rate_limits']['ip'],
+            'live-data:ip:'.hash_hmac('sha256', (string) request()->ip(), (string) config('app.key')) => $config['rate_limits']['ip'],
             'live-data:global' => $config['rate_limits']['global'],
         ];
 
@@ -78,9 +79,10 @@ new class extends Component
 ?>
 
 @php
+    $minQueryLength = config('live-data.min_query_length');
     $categories = [
-        ['id' => 'address', 'label' => 'Address', 'mode' => 'search', 'placeholder' => 'Search In-ADS, e.g. Narva mnt 5', 'minQueryLength' => 3],
-        ['id' => 'company', 'label' => 'Company', 'mode' => 'search', 'placeholder' => 'Search Äriregister, e.g. Telia', 'minQueryLength' => 3],
+        ['id' => 'address', 'label' => 'Address', 'mode' => 'search', 'placeholder' => 'Search In-ADS, e.g. Narva mnt 5', 'minQueryLength' => $minQueryLength],
+        ['id' => 'company', 'label' => 'Company', 'mode' => 'search', 'placeholder' => 'Search Äriregister, e.g. Telia', 'minQueryLength' => $minQueryLength],
     ];
 @endphp
 

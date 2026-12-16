@@ -1042,7 +1042,10 @@ the public deployment is not an open proxy. If a register fails or times out,
 or a limit is reached, the panel says so and shows a few committed results
 marked Sample, so the story also renders and works offline.
 `storybook/config/live-data.php` holds the URLs, timeouts, cache lifetime and
-limits; the `LIVE_DATA_*` environment variables override them. Point
+limits; the `LIVE_DATA_*` environment variables override them. The cache and
+the limits use the default cache store, which `storybook/config/cache.php` makes
+`file` when `CACHE_STORE` is unset (Laravel's own default, `database`, does not
+exist in this app). Point
 `LIVE_DATA_INADS_URL` at an unreachable host to see the fallback. Like the other
 Livewire stories, it needs the story's `/storybook_preview/…` URL locally (see
 above). Behind a reverse proxy, the per-IP limit needs Laravel's trusted

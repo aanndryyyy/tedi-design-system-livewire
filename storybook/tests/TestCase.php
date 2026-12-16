@@ -11,7 +11,9 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
-        // No test may reach a real service: an unfaked request fails the test.
+        // No test may reach a real service. RegisterSearch turns any failure,
+        // a stray request included, into samples, so tests that expect the
+        // fallback also count the requests sent.
         Http::preventStrayRequests();
     }
 }

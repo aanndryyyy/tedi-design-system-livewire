@@ -188,6 +188,7 @@ class RegisterSearchTest extends TestCase
             'Narva mnt 5, Kesklinna linnaosa, Tallinn, Harju maakond',
             'Narva mnt 5, Jõhvi linn, Jõhvi vald, Ida-Viru maakond',
         ], array_column($answer['items'], 'title'));
+        Http::assertSentCount(1);
     }
 
     public function test_an_unexpected_body_falls_back_to_samples(): void
@@ -199,6 +200,7 @@ class RegisterSearchTest extends TestCase
 
         $this->assertSame('sample', RegisterSearch::make()->search('company', 'telia')['source']);
         $this->assertSame('sample', RegisterSearch::make()->search('address', 'narva')['source']);
+        Http::assertSentCount(2);
     }
 
     public function test_the_fallback_shows_every_sample_when_none_match(): void
