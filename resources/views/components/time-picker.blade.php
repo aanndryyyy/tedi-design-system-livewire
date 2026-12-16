@@ -128,7 +128,7 @@
     'tedi-time-picker--bordered' => (bool) $border,
 ])->merge([
     // The selection picker-events.js builds the next value from.
-    'data-value' => is_string($value) && preg_match('/^\d{2}:\d{2}$/', $value) ? $value : '',
+    'data-value' => $safe ?? '',
 ]) }}>
     @if ($variant === 'scroll')
         <div class="tedi-time-picker__columns" role="group">

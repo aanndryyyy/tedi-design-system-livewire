@@ -118,14 +118,17 @@ export function fieldOverlay(config) {
             };
 
             listen(document, 'keydown', function (event) {
-                if (event.key !== 'Escape' || !shown() || !host.contains(event.target)) return;
-                // After the event has run its course: a nested dropdown that
-                // closed on it has called preventDefault() by then.
-                setTimeout(function () {
-                    if (event.defaultPrevented || !shown()) return;
-                    self.fieldOverlayHide('escape');
-                    self.fieldOverlayReturnFocus();
-                });
+                if (event.key !== 'Escape' || event.defaultPrevented || !shown()) return;
+                // Focus in the field, or nowhere (a browser that does not
+                // focus a clicked button): CDK gives Escape to the topmost
+                // overlay wherever focus is.
+                if (!host.contains(event.target) && event.target !== document.body) return;
+                // A nested dropdown that is open takes this Escape itself.
+                if (panel.querySelector('[aria-expanded="true"]')) return;
+                // Handled here, so an enclosing tedi:modal does not close too.
+                event.preventDefault();
+                self.fieldOverlayHide('escape');
+                self.fieldOverlayReturnFocus();
             });
 
             // mousedown, as tediOverlay: a press that starts inside and ends

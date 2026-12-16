@@ -41,8 +41,9 @@
   re-render even once the user has typed into it (inputs bound with
   `wire:model` are left to Livewire).
 - Fix: `tedi:time-field`'s popover id is derived from the input id instead of
-  being random per render, so a Livewire round trip no longer replaces the
-  field (and drops the focus on its icon).
+  being random per render, so with an `input-id` a Livewire round trip no
+  longer replaces the field (and drops the focus on its icon). Without one
+  the input id itself is still generated per render.
 - Markup: the calendar root carries `data-calendar` (its state as JSON), each
   day / month / year cell `data-date`, the chevrons `data-calendar-nav` and
   the grid labels `data-calendar-view`; date-input tag close buttons

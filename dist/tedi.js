@@ -1303,12 +1303,12 @@
           return !self.fieldOverlayHidden && panel.getClientRects().length > 0;
         };
         listen(document, "keydown", function(event) {
-          if (event.key !== "Escape" || !shown() || !host.contains(event.target)) return;
-          setTimeout(function() {
-            if (event.defaultPrevented || !shown()) return;
-            self.fieldOverlayHide("escape");
-            self.fieldOverlayReturnFocus();
-          });
+          if (event.key !== "Escape" || event.defaultPrevented || !shown()) return;
+          if (!host.contains(event.target) && event.target !== document.body) return;
+          if (panel.querySelector('[aria-expanded="true"]')) return;
+          event.preventDefault();
+          self.fieldOverlayHide("escape");
+          self.fieldOverlayReturnFocus();
         });
         listen(document, "mousedown", function(event) {
           if (shown() && !host.contains(event.target) && !panel.contains(event.target)) {
