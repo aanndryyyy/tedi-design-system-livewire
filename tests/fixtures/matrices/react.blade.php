@@ -110,3 +110,17 @@
 <tedi:card-stepper :steps="$cardSteps" :active-step="3" :show-step-number="false" :show-progress="false" :show-step-list="false">
     <x-slot:bottom>Lisa</x-slot:bottom>
 </tedi:card-stepper>
+
+{{-- Community / VerticalProgress (react/src/community/components/vertical-progress).
+     Every state × isToggable, with and without content. The status circle's
+     `tag*` classes are unprefixed, so the harvest skips them;
+     VerticalProgressComponentsTest checks them against the stylesheet. --}}
+<tedi:vertical-progress>
+    @foreach ([null, 'active', 'completed', 'error', 'disabled'] as $i => $state)
+        @foreach ([true, false] as $isToggable)
+            <tedi:vertical-progress-item :index="$i" :state="$state" :is-toggable="$isToggable" title="Samm">
+                @if ($isToggable)<p>Sisu</p>@endif
+            </tedi:vertical-progress-item>
+        @endforeach
+    @endforeach
+</tedi:vertical-progress>

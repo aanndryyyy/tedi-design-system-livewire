@@ -68,9 +68,9 @@
       an `icon`, no box either; with an `icon` the box paints the surface
       and the shell carries `tedi-date-field` alone.
     * NOT ported: `labelProps` (this component renders no label — wrap it in
-      `tedi:form-field` with a `tedi:form.label`, and style that), and
-      `minYear` / `maxYear`, which only feed the calendar header's year
-      dropdown that `tedi:calendar` does not render (see calendar.blade.php).
+      `tedi:form-field` with a `tedi:form.label`, and style that).
+      `minYear` / `maxYear` are forwarded to every `tedi:calendar` and bound
+      its header's year dropdown.
 
     `{{ $attributes }}` goes on the container, as in `tedi:date-field`: this
     component renders no control of its own, and the nested `tedi:date-input`
@@ -103,6 +103,10 @@
     'currentMonth' => null,
     /** Days that cannot be selected, as 'Y-m-d' strings. */
     'disabledDays' => [],
+    /** Earliest year in the calendar's year dropdown. null → the current year - 100. */
+    'minYear' => null,
+    /** Latest year in the calendar's year dropdown. null → the current year + 20. */
+    'maxYear' => null,
     /** dropdown|grid — how the calendar header exposes month/year picking. */
     'monthYearSelectType' => 'dropdown',
     /** Render the leading/trailing days of the adjacent months. */
@@ -206,6 +210,8 @@
                         :show-outside-days="(bool) $showOutsideDays"
                         :first-day-of-week="$firstDayOfWeek"
                         :disabled-days="$disabledDays"
+                        :min-year="$minYear"
+                        :max-year="$maxYear"
                         :required="(bool) $required"
                         :number-of-months="2"
                     />
@@ -262,6 +268,8 @@
                         :show-outside-days="(bool) $showOutsideDays"
                         :first-day-of-week="$firstDayOfWeek"
                         :disabled-days="$disabledDays"
+                        :min-year="$minYear"
+                        :max-year="$maxYear"
                         :required="(bool) $required"
                     />
 
@@ -316,6 +324,8 @@
                     :show-outside-days="(bool) $showOutsideDays"
                     :first-day-of-week="$firstDayOfWeek"
                     :disabled-days="$disabledDays"
+                    :min-year="$minYear"
+                    :max-year="$maxYear"
                     :required="(bool) $required"
                 >{{-- one line: .tedi-calendar__footer relies on :empty --}}<x-slot:footer><div class="tedi-date-time-field__select-time-wrapper"><tedi:link size="small" icon-start="schedule">{{ __('tedi::tedi.dateTimeField.selectTime') }}</tedi:link></div></x-slot:footer>
                 </tedi:calendar>

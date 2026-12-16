@@ -1,0 +1,1 @@
+validateFilters rejects an empty Name before searching; the response warns when more than one person matches. Search for a to get the warning, then for Anna: the warning stays during the one-second validation and clears when onSearch starts, followed by the row after another second.

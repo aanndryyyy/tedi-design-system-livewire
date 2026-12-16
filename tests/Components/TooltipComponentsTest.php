@@ -79,6 +79,26 @@ class TooltipComponentsTest extends TestCase
         $this->assertStringContainsString('hoverDelay: 100', $html);
         $this->assertStringContainsString('showDelay: 0', $html);
         $this->assertStringContainsString('open: false', $html);
+        $this->assertStringContainsString('trackPosition: false', $html);
+    }
+
+    public function test_tooltip_track_position_reaches_the_overlay_engine(): void
+    {
+        $this->assertStringContainsString('trackPosition: true', $this->tooltip(':track-position="true"'));
+        $this->assertStringContainsString('trackPosition: false', $this->tooltip(':track-position="false"'));
+    }
+
+    public function test_open_with_none_is_controlled_so_an_outside_press_does_not_close(): void
+    {
+        // Upstream's hideTooltip() is a no-op while `open` is controlled, and
+        // CDK ignores outside clicks; CDK's Escape detach still applies.
+        $html = $this->tooltip('open-with="none"');
+        $this->assertStringContainsString('dismissible: false', $html);
+        $this->assertStringNotContainsString('closeOnEscape', $html);
+
+        foreach (['both', 'hover', 'click'] as $openWith) {
+            $this->assertStringNotContainsString('dismissible', $this->tooltip('open-with="'.$openWith.'"'));
+        }
     }
 
     /** Angular 10.0.0-rc.24 (#879): TooltipDelay = 0 | 100 | 200 | 300. */

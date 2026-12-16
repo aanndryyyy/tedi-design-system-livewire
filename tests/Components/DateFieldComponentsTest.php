@@ -877,7 +877,7 @@ class DateFieldComponentsTest extends TestCase
         $plain = Blade::render('<tedi:date-field input-id="d" :open="true" :modal="true" />');
         foreach ([':fullscreen="true"', 'fullscreen="md"'] as $attr) {
             $html = Blade::render('<tedi:date-field input-id="d" :open="true" :modal="true" '.$attr.' />');
-            $strip = fn (string $h) => preg_replace('/tedi-date-field-modal-title-[0-9a-f]+/', 'T', $h);
+            $strip = fn (string $h) => preg_replace('/tedi-(date-field-modal-title|calendar-header-month|calendar-header-year)-[0-9a-f]+/', 'T', $h);
             $this->assertSame($strip($plain), $strip($html));
         }
     }
@@ -901,5 +901,52 @@ class DateFieldComponentsTest extends TestCase
     {
         $html = Blade::render('<tedi:date-field :open="true" :modal="true" :input-disabled="true" />');
         $this->assertHasClass('tedi-calendar--disabled', $this->element('/<tedi-modal-content\b.*<\/tedi-modal-content>/s', $html), on: 'tedi-calendar');
+    }
+
+    // -- overlay placement (tediFieldOverlay) -----------------------------
+
+    /** @return array<string, mixed> the panel's tediFieldOverlay config */
+    private function overlayConfig(string $tag): array
+    {
+        $this->assertMatchesRegularExpression('/tediFieldOverlay\(JSON\.parse\(\'(.*?)\'\)\)/', $tag);
+        preg_match('/tediFieldOverlay\(JSON\.parse\(\'(.*?)\'\)\)/', $tag, $m);
+
+        return json_decode(json_decode('"'.$m[1].'"'), true);
+    }
+
+    /**
+     * Upstream's overlayPositions(): the opener's alignment below the date
+     * input, then above it, then the other alignment below and above, 4px.
+     */
+    public function test_date_field_overlay_carries_upstreams_position_list(): void
+    {
+        $overlay = $this->element('/<div class="tedi-date-field__overlay"[^>]*>/s', Blade::render('<tedi:date-field :open="true" />'));
+        $this->assertSame([
+            'anchor' => '.tedi-date-input',
+            'positions' => ['bottom-end', 'top-end', 'bottom-start', 'top-start'],
+            'gap' => 4,
+            'hideOnScroll' => false,
+            'closeEvent' => 'tedi-date-field-close',
+        ], $this->overlayConfig($overlay));
+        // The no-JS fallback: absolute, below the field, end-aligned.
+        $this->assertStringContainsString('style="position: absolute; top: calc(100% + 4px); right: 0; z-index: var(--z-index-dropdown)"', $overlay);
+        $this->assertStringNotContainsString('x-show', $overlay);
+
+        $overlay = $this->element('/<div class="tedi-date-field__overlay"[^>]*>/s', Blade::render('<tedi:date-field :open="true" calendar-trigger="input" />'));
+        $this->assertSame(['bottom-start', 'top-start', 'bottom-end', 'top-end'], $this->overlayConfig($overlay)['positions']);
+        $this->assertStringContainsString('top: calc(100% + 4px); left: 0;', $overlay);
+    }
+
+    /** hideOnScroll hides the panel on the client; it combines with the breakpoint modal's x-show. */
+    public function test_date_field_hide_on_scroll(): void
+    {
+        $html = Blade::render('<tedi:date-field :open="true" :hide-on-scroll="true" />');
+        $overlay = $this->element('/<div class="tedi-date-field__overlay"[^>]*>/s', $html);
+        $this->assertTrue($this->overlayConfig($overlay)['hideOnScroll']);
+        $this->assertStringContainsString('x-show="! fieldOverlayHidden"', $overlay);
+        $this->assertStringNotContainsString('hide-on-scroll', $this->element('/<div[^>]*>/', $html));
+
+        $overlay = $this->element('/<div class="tedi-date-field__overlay"[^>]*>/s', Blade::render('<tedi:date-field :open="true" :hide-on-scroll="true" modal="md" />'));
+        $this->assertStringContainsString('x-show="! modalActive &amp;&amp; ! fieldOverlayHidden"', $overlay);
     }
 }

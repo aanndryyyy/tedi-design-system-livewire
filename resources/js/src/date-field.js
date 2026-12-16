@@ -1,6 +1,8 @@
 // `tediDateField` — resolves `tedi:date-field`'s breakpoint-name `modal` on the
 // client, so the open picker renders as the popover from that breakpoint up and
-// as the date-field modal below it.
+// as the date-field modal below it. `tediTimeField` is the same factory for
+// `tedi:time-field`'s `modal` (`useMobileModal()` in time-field.component.ts
+// reads it exactly the same way), which defaults to `md` upstream.
 //
 // Port of `modalEnabled()` in
 // `src/tedi/components/form/date-field/date-field.component.ts`:
@@ -59,3 +61,6 @@ export function dateField({ modal: name = 'md' } = {}) {
         },
     };
 }
+
+/** `tedi:time-field`'s `modal`: the same resolution as the date field's. */
+export var timeField = dateField;

@@ -9,9 +9,11 @@
     the precedent is radio-card-group.blade.php. `{{ $attributes }}` sits on that
     single root.
 
-    SUBSET: the default `monthYearSelectType="dropdown"` renders the header
-    trigger only — see calendar-header.blade.php for why the dropdown panel is
-    dropped (no dropdown component in this package; CONVENTIONS.md §7 item 3).
+    The default `monthYearSelectType="dropdown"` renders the header's month
+    and year dropdowns (<tedi:dropdown> listboxes). Picking an option
+    dispatches `tedi-calendar-month-change` / `tedi-calendar-year-change`
+    with the calendar's next `currentMonth` in the detail — see
+    calendar-header.blade.php — rather than moving the calendar itself.
 
     Class dropped because dist/tedi.css ships no rule for it (CONVENTIONS.md §4
     "classes Angular emits but TEDI never styles"; restore on a re-sync if TEDI
@@ -25,9 +27,19 @@
       derived from the locale, is an explicit numeric prop instead.
     * `disabledMatchers`, `shouldDisableMonth` and `shouldDisableYear` are
       callable/object matchers with no server-side analogue — they are replaced
-      by the flat `disabledDays` array (CONVENTIONS.md §5). `minYear` / `maxYear`
-      only fed the unported year dropdown and the prev/next disabled computation
-      that itself depends on the matchers, so they are dropped too.
+      by the flat `disabledDays` array (CONVENTIONS.md §5), plus the port-only
+      `minDate` / `maxDate` for the `{ before }` / `{ after }` matchers a flat
+      list cannot express (every past date, say). Both are strict, as the
+      matchers are: the boundary day itself stays enabled.
+    * From those day lists the calendar works out, as Angular's
+      `effectiveIsMonthDisabled()` / `effectiveIsYearDisabled()` do, which
+      months and years have no selectable day left
+      (View\CalendarAvailability). That disables their options in the header
+      dropdowns, their cells in the month/year grids, and the prev/next
+      chevrons when the month (days view) or year (months view) they would
+      move to is fully disabled. `minYear` / `maxYear` bound the year
+      dropdown and the year-page chevrons, with Angular's defaults (100 years
+      back, 20 forward).
     * Angular distinguishes `availableDays === undefined` from `[]` (an
       explicitly-empty whitelist disables every day). Blade cannot tell the two
       apart, so an empty array means "no whitelist" and disables nothing.
@@ -102,6 +114,14 @@
     'dayStatus' => [],
     /** Hovered day driving the range preview modifiers, as 'Y-m-d'. */
     'hoveredDate' => null,
+    /** Port-only: days before this 'Y-m-d' are disabled (Angular's `{ before }` matcher). */
+    'minDate' => null,
+    /** Port-only: days after this 'Y-m-d' are disabled (Angular's `{ after }` matcher). */
+    'maxDate' => null,
+    /** Earliest year in the year dropdown. null → the current year - 100. */
+    'minYear' => null,
+    /** Latest year in the year dropdown. null → the current year + 20. */
+    'maxYear' => null,
 ])
 
 @php
@@ -137,6 +157,56 @@
     $resolvedYearPageStart = $yearPageStart !== null && $yearPageStart !== ''
         ? (int) $yearPageStart
         : $baseYear - 5;
+    $yearPageSize = 12;
+
+    // resolvedMinYear() / resolvedMaxYear()
+    $resolvedMinYear = $minYear !== null && $minYear !== '' ? (int) $minYear : (int) date('Y') - 100;
+    $resolvedMaxYear = $maxYear !== null && $maxYear !== '' ? (int) $maxYear : (int) date('Y') + 20;
+
+    // computedDisabledMatchers() → effectiveIsMonthDisabled() / effectiveIsYearDisabled()
+    $availability = new \Tedi\Livewire\View\CalendarAvailability(
+        is_array($disabledDays) ? $disabledDays : [],
+        is_array($availableDays) ? $availableDays : [],
+        is_array($unavailableDays) ? $unavailableDays : [],
+        $minDate,
+        $maxDate,
+    );
+    $headerYears = $view === 'years' ? [] : range($resolvedMinYear, max($resolvedMinYear, $resolvedMaxYear));
+
+    // Per header: its month/year option states and its prev/next chevrons
+    // (calendar-header.component.ts prevDisabled() / nextDisabled()).
+    $headerState = function (int $year, int $month) use ($availability, $view, $numberOfMonths, $headerYears) {
+        if ($view === 'months') {
+            return [
+                'disabledMonths' => [],
+                'disabledYears' => $availability->disabledYears($headerYears),
+                'prevDisabled' => $availability->isYearDisabled($year - 1),
+                'nextDisabled' => $availability->isYearDisabled($year + 1),
+            ];
+        }
+
+        if ($view === 'years') {
+            return ['disabledMonths' => [], 'disabledYears' => [], 'prevDisabled' => false, 'nextDisabled' => false];
+        }
+
+        return [
+            'disabledMonths' => $availability->disabledMonthIndexes($year),
+            'disabledYears' => $availability->disabledYears($headerYears),
+            'prevDisabled' => $availability->isMonthDisabled($year, $month - 1),
+            'nextDisabled' => $availability->isMonthDisabled($year, $month + $numberOfMonths),
+        ];
+    };
+
+    // The day grid takes a flat list, so minDate / maxDate become the days
+    // they disable within each grid's six-week window.
+    $gridDisabledDays = function (string $monthDate) use ($availability, $disabledDays) {
+        $first = strtotime($monthDate);
+
+        return array_merge(
+            is_array($disabledDays) ? $disabledDays : [],
+            $availability->boundDisabledDays(date('Y-m-d', strtotime('-7 days', $first)), date('Y-m-d', strtotime('+42 days', $first))),
+        );
+    };
 @endphp
 
 <div {{ $attributes->class([
@@ -150,15 +220,23 @@
 ]) }}>
     @if ($view === 'days')
         <div class="tedi-calendar__months">
-            @foreach ($monthDates as $monthDate)
+            @foreach ($monthDates as $index => $monthDate)
+                @php($state = $headerState((int) substr($monthDate, 0, 4), (int) substr($monthDate, 5, 2)))
                 <div class="tedi-calendar__month">
                     <tedi:calendar-header
                         :current-month="$monthDate"
                         view="days"
                         :show-navigation="$showNavigation"
                         :month-year-select-type="$monthYearSelectType"
+                        :min-year="$resolvedMinYear"
+                        :max-year="$resolvedMaxYear"
+                        :disabled-months="$state['disabledMonths']"
+                        :disabled-years="$state['disabledYears']"
+                        :prev-disabled="$state['prevDisabled']"
+                        :next-disabled="$state['nextDisabled']"
                         :year-page-start="$resolvedYearPageStart"
                         :number-of-months="$numberOfMonths"
+                        :month-offset="$index"
                         :input-disabled="$inputDisabled"
                     />
                     <tedi:calendar-day-grid
@@ -169,7 +247,7 @@
                         :show-outside-days="$showOutsideDays"
                         :show-week-numbers="$showWeekNumbers"
                         :input-disabled="$inputDisabled"
-                        :disabled-days="$disabledDays"
+                        :disabled-days="$gridDisabledDays($monthDate)"
                         :available-days="$availableDays"
                         :unavailable-days="$unavailableDays"
                         :day-status="$dayStatus"
@@ -179,12 +257,18 @@
             @endforeach
         </div>
     @elseif ($view === 'months')
+        @php($state = $headerState($baseYear, $baseMonth))
         <div class="tedi-calendar__month">
             <tedi:calendar-header
                 :current-month="$monthDates[0]"
                 view="months"
                 :show-navigation="$showNavigation"
                 :month-year-select-type="$monthYearSelectType"
+                :min-year="$resolvedMinYear"
+                :max-year="$resolvedMaxYear"
+                :disabled-years="$state['disabledYears']"
+                :prev-disabled="$state['prevDisabled']"
+                :next-disabled="$state['nextDisabled']"
                 :year-page-start="$resolvedYearPageStart"
                 :number-of-months="$numberOfMonths"
                 :input-disabled="$inputDisabled"
@@ -192,6 +276,7 @@
             <tedi:calendar-month-grid
                 :year="$baseYear"
                 :selected-month="$selectedSingle"
+                :disabled-months="$availability->disabledMonthIndexes($baseYear)"
                 :input-disabled="$inputDisabled"
             />
         </div>
@@ -202,13 +287,18 @@
                 view="years"
                 :show-navigation="$showNavigation"
                 :month-year-select-type="$monthYearSelectType"
+                :min-year="$resolvedMinYear"
+                :max-year="$resolvedMaxYear"
                 :year-page-start="$resolvedYearPageStart"
+                :year-page-size="$yearPageSize"
                 :number-of-months="$numberOfMonths"
                 :input-disabled="$inputDisabled"
             />
             <tedi:calendar-year-grid
                 :page-start="$resolvedYearPageStart"
+                :page-size="$yearPageSize"
                 :selected-year="$selectedSingle ? (int) date('Y', $selectedSingle) : null"
+                :disabled-years="$availability->disabledYears(range($resolvedYearPageStart, $resolvedYearPageStart + $yearPageSize - 1))"
                 :input-disabled="$inputDisabled"
             />
         </div>

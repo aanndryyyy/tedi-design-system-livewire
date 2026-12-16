@@ -93,10 +93,10 @@
 @use 'components/form/search/search-suggestion.component';
 @use 'components/form/select/select.component';
 @use 'components/form/slider/slider.component';
+@use 'components/form/text-editor/text-editor.component';
 @use 'components/form/text-field/text-field.component';
 @use 'components/form/textarea/textarea.component';
 @use 'components/form/time-field/time-field.component';
-@use 'components/form/time-field/time-picker-modal.component';
 @use 'components/form/time-picker/time-picker.component';
 @use 'components/form/toggle/toggle.component';
 @use 'components/helpers/affix/affix.module';
@@ -172,16 +172,19 @@
 @use 'components/navigation/horizontal-stepper/horizontal-stepper-item/horizontal-stepper-item.component';
 @use 'components/navigation/horizontal-stepper/horizontal-stepper.component';
 @use 'components/navigation/link/link.component';
-@use 'components/navigation/pagination/pagination-option-picker-modal/pagination-option-picker-modal.component';
 @use 'components/navigation/pagination/pagination.component';
 @use 'components/navigation/tabs/tabs-content/tabs-content.component';
 @use 'components/navigation/tabs/tabs-list/tabs-list.component';
 @use 'components/navigation/tabs/tabs-trigger/tabs-trigger.component';
 @use 'components/navigation/tabs/tabs.component';
 @use 'components/navigation/table-of-contents/table-of-contents.component';
+@use 'components/navigation/vertical-progress/vertical-progress.composition';
 @use 'components/navigation/vertical-stepper/vertical-stepper-item/vertical-stepper-item.component';
 @use 'components/navigation/vertical-stepper/vertical-stepper.component';
 @use 'components/notifications/alert/alert.component';
+// React community CardNotification (CONVENTIONS.md §13). After the alert on
+// purpose: `.card__notification` overrides `.tedi-alert` at equal specificity.
+@use 'components/content/community-card-notification/card-notification.module';
 @use 'components/notifications/toast/toast.component';
 @use 'components/overlay/dropdown/dropdown-content/dropdown-content.component';
 @use 'components/overlay/dropdown/dropdown-item/dropdown-item.component';
@@ -189,15 +192,26 @@
 @use 'components/overlay/dropdown/dropdown.component';
 @use 'components/overlay/info-tooltip/info-tooltip.component';
 @use 'components/overlay/modal/modal.component';
-// Out of alphabetical order on purpose: `.tedi-date-field-modal` resets
-// `--_tedi-modal-body-padding` on the same element `.tedi-modal--small` sets it
-// on, both one class, so it has to come later in the cascade (upstream gets the
-// same order from the date-field modal's component styles loading after the
-// modal's).
+// Out of alphabetical order on purpose: `.tedi-date-field-modal`,
+// `.tedi-time-picker-modal` and `.tedi-pagination-option-picker-modal` reset
+// `--_tedi-modal-body-padding` on the same element `.tedi-modal--small` /
+// `--default` sets it on, both one class, and the last overrides
+// `.tedi-modal .tedi-modal-content`'s overflow at the same specificity, so they
+// have to come later in the cascade. Upstream gets the same result from its
+// service-mode pane: the size class sits on an ancestor there, and the
+// component styles load after the modal's.
 @use 'components/form/date-field/date-field-modal/date-field-modal.component';
+@use 'components/form/time-field/time-picker-modal.component';
+@use 'components/navigation/pagination/pagination-option-picker-modal/pagination-option-picker-modal.component';
 @use 'components/overlay/popover/popover.component';
 @use 'components/overlay/sheet/sheet.component';
 @use 'components/overlay/tooltip/tooltip.component';
 @use 'components/tags/status-badge/status-badge.component';
 @use 'components/tags/status-indicator/status-indicator.component';
 @use 'components/tags/tag/tag.component';
+// React community CategorySearch (CONVENTIONS.md §13). Last on purpose: it
+// restyles the input group, button, dropdown item and modal parts it is
+// composed of, and upstream's own module loads after theirs. Its three
+// `--category-search-*` properties are component-local (set inline by the
+// component and its script), so the token gate needs nothing from core.
+@use 'components/form/category-search/category-search.module';

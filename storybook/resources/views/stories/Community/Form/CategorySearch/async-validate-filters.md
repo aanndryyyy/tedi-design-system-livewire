@@ -1,0 +1,1 @@
+Validation takes one second. The filter form stays visible meanwhile, with a spinner on Search. An empty Name then shows the Alert in the same form; Anna shows rows. Editing a field while validation runs cancels it.

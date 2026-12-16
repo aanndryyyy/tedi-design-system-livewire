@@ -1,7 +1,7 @@
 @storybook([
     'name' => 'Default',
     'order' => 1,
-    'status' => 'subset',
+    'status' => 'stable',
     'design' => 'https://www.figma.com/design/jWiRIXhHRxwVdMSimKX2FF/TEDI-READY-2.65.83?node-id=19071-105925&m=dev',
     'args' => [
         'inputId' => 'slider-example',
@@ -18,6 +18,7 @@
         'minLabel' => '0%',
         'maxLabel' => '100%',
         'showCurrentValue' => false,
+        'tooltip' => true,
         'feedbackText' => '',
         'ariaLabel' => '',
         'ariaLabelledby' => '',
@@ -131,6 +132,15 @@
                 'defaultValue' => ['summary' => 'false'],
             ],
         ],
+        'tooltip' => [
+            'control' => 'boolean',
+            'description' => 'Show a tooltip with the current value above the thumb while hovered, focused or dragged.',
+            'table' => [
+                'category' => 'inputs',
+                'type' => ['summary' => 'boolean'],
+                'defaultValue' => ['summary' => 'true'],
+            ],
+        ],
         'feedbackText' => [
             'control' => 'object',
             'description' => 'FeedbackText component inputs, rendered below the slider.',
@@ -158,12 +168,10 @@
 ])
 
 {{--
-    The Angular meta also exposes `valueFormatter` (a function input) and
-    `tooltip`. `valueFormatter` is a PHP callable in the Blade port and has no
-    Storybook control, so it is passed inline below exactly as the Angular
-    render function does (`(value) => `${value}%``). `tooltip` is not a prop at
-    all — the thumb tooltip is CDK-Overlay based and out of scope
-    (CONVENTIONS.md §7 item 3); see slider.blade.php's header.
+    The Angular meta also exposes `valueFormatter`, a function input. It is a
+    PHP callable in the Blade port and has no Storybook control, so it is
+    passed inline below exactly as the Angular render function does
+    (`(value) => `${value}%``).
 --}}
 <tedi:row>
     <tedi:col :width="6">
@@ -182,6 +190,7 @@
             :min-label="$minLabel ?: null"
             :max-label="$maxLabel ?: null"
             :show-current-value="(bool) $showCurrentValue"
+            :tooltip="(bool) $tooltip"
             :value-formatter="fn ($v) => $v.'%'"
             :feedback-text="$feedbackText"
             :aria-label="$ariaLabel ?: null"

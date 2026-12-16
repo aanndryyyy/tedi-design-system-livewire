@@ -12,21 +12,53 @@
     static classes.
 
     Divergences:
-    - **Popover positioning is dropped** (CONVENTIONS.md §7 item 3). Angular mounts
-      the picker in a `<tedi-popover-content>` placed by the overlay engine. Here
-      `.tedi-time-field__popover-content` renders under an explicit `open` prop,
-      anchored with inline styles at upstream's `popoverPosition()`: below the
-      field, `bottom-start` for the input trigger and `bottom-end` for the button,
-      4px gap (`FIELD_OVERLAY_GAP`). It cannot stay in the flow: `__popover` is a
-      flex row, so an in-flow panel would sit beside the field. The overlay
-      engine's flip and re-parenting are not ported.
-    - **The mobile-modal branch and the `modal` prop are NOT ported.** Angular's
-      `modal` defaults to `"md"` (modal below the md breakpoint) and opens
-      `<tedi-time-picker-modal>`, which composes four `tedi-modal*` components that
-      do not exist in this package; `grep -c '.tedi-time-picker-modal__form' dist/tedi.css`
-      is 0. Both the breakpoint prop (CONVENTIONS.md §7 item 1) and the modal
-      itself (§7 item 3) are out of scope, so the port always takes the
-      popover/inline branch. `fullscreen` goes with it.
+    - **The popover.** Angular wraps the field in `<tedi-popover>` (`position`
+      `bottom-end`, `bottom-start` for the input trigger; `preventOverflow`;
+      no arrow), whose panel is `.tedi-popover__container` (`role="dialog"`,
+      labelled by the field, `data-placement`) around a
+      `<tedi-popover-content maxWidth="none">`. Here the panel renders under
+      an explicit `open` prop with the same markup, and the bundled
+      `tediFieldOverlay` places it (resources/js/src/field-overlay.js) with
+      the popover's CDK position list — the preferred position, the other
+      alignment below, then both above — its 8px `offset`, and its horizontal
+      push back into the viewport. The inline styles are the no-JS fallback:
+      `absolute`, below the field at the preferred alignment. The trigger
+      directive's `tabindex="-1"` / `[tedi-popover-trigger]` and the
+      focus-forwarding into the input are runtime and not emitted; the
+      field carries the `<id>_trigger` id the panel is labelled by.
+    - **The modal branch** (`time-picker-modal.component.*`). `modal` takes
+      `true`, `false` or a breakpoint name (`sm`|`md`|`lg`|`xl`), default `md`
+      as upstream: the modal below that breakpoint, the popover from it up.
+      A breakpoint name is resolved in the browser by `tediTimeField`
+      (resources/js/src/date-field.js), exactly as `tedi:date-field`'s is — a
+      deliberate exception to CONVENTIONS.md §7 item 1, because the choice is
+      between two whole branches. Both branches render under `open`; the
+      popover is `x-show`n off `modalActive` and the modal's `open` follows it.
+      Without JS the popover shows. The field's own markup stays the popover
+      branch's: the `__popover` wrapper and `__field--button-trigger`, which
+      upstream drops in modal mode, change nothing visible (the wrapper's
+      `tedi-popover` class follows `modalActive` anyway), and the icon's
+      `aria-haspopup` / `aria-expanded` follow `modalActive`.
+      The modal composes `tedi:modal` (size `small`, width `sm`, position
+      `center`; upstream's `maxWidth: var(--tedi-containers-03)` becomes an
+      inline `--_tedi-modal-max-width` on the host), `tedi:modal-header` with
+      the `time-field.modal-title` `<h2>`, `tedi:modal-content` with the time
+      picker, and `tedi:modal-footer` with Cancel / Confirm. Upstream opens it
+      through `ModalService`; the standalone host carries
+      `tedi-time-picker-modal` with the standalone size classes, and its
+      `<form class="tedi-time-picker-modal__form">` (unstyled) is not
+      rendered: it would nest inside a consumer's form. Its submit-on-Enter is
+      ported instead: Enter on anything but a button or the picker confirms.
+      The selection is an explicit `draft` prop, as date-field's: the picker
+      shows `draft`, falling back to `value`. Confirm dispatches a bubbling
+      `tedi-time-field-confirm`, closes and focuses the input, as upstream;
+      every other close goes through `tediModal`'s cancelable
+      `tedi-modal-close`. `$attributes` sit on the <input>, which neither event
+      passes through — listen on an element around the field.
+      `fullscreen` is declared but INERT, for the reason date-field's is:
+      Angular 10.1.0-rc.4 still styles fullscreen only on the `ModalService`
+      pane (`.tedi-modal-dialog--fullscreen[-<bp>]`), and the standalone
+      `.tedi-modal` has no fullscreen rule.
     - **`useNativePicker` is dropped** (breakpoint prop, §7 item 1). The input is
       therefore always `type="text"`; the `type="time"` branch is unreachable.
     - `closeOnSelect` is dropped: runtime behaviour with no markup effect.
@@ -89,6 +121,12 @@
     'minuteStep' => 1,
     /** Whether the picker panel is shown. Stands in for Angular's popover open state. */
     'open' => false,
+    /** Open the picker in a modal: true always, false never, sm|md|lg|xl → modal below that breakpoint (resolved in the browser). */
+    'modal' => 'md',
+    /** Upstream: make the modal fullscreen (true|false|breakpoint). INERT — the standalone modal has no fullscreen rule; see the header comment. */
+    'fullscreen' => false,
+    /** The modal's uncommitted selection (`HH:mm`). Null → the modal's picker shows `value`. */
+    'draft' => null,
 ])
 
 @php
@@ -121,9 +159,31 @@
 
     // hasPicker(): useNativePicker is dropped, so it reduces to the variant check.
     $hasPicker = $pickerVariant !== 'none';
-    // usePopover(): useMobileModal() is always false here (modal branch not ported).
-    $usePopover = $hasPicker && ! $disabled;
+    // useMobileModal(): true | false | a breakpoint name resolved in the browser.
+    $modalMode = ! $hasPicker ? false : match (true) {
+        $modal === true, $modal === 'true' => true,
+        is_string($modal) && in_array($modal, ['sm', 'md', 'lg', 'xl'], true) => $modal,
+        default => false,
+    };
+    $modalBreakpoint = is_string($modalMode) ? $modalMode : null;
+    // usePopover(): a picker, not always the modal, and not disabled. With a
+    // breakpoint `modal` the popover markup renders and `modalActive` decides.
+    $usePopover = $hasPicker && $modalMode !== true && ! $disabled;
     $inputIsTrigger = $pickerTrigger === 'input' && $hasPicker;
+
+    // popoverPosition(), then toConnectedPositions(…, preventOverflow: true):
+    // the other alignment on the same side, then the opposite side with the
+    // preferred alignment and with the other one.
+    $popoverAlign = $inputIsTrigger ? 'start' : 'end';
+    $popoverOpposite = $popoverAlign === 'start' ? 'end' : 'start';
+    $popoverId = \Tedi\Livewire\Tedi::id('tedi-time-field-popover');
+    $overlayConfig = [
+        'anchor' => '.tedi-time-field__field',
+        'positions' => ['bottom-'.$popoverAlign, 'bottom-'.$popoverOpposite, 'top-'.$popoverAlign, 'top-'.$popoverOpposite],
+        'gap' => 8,
+        'push' => true,
+    ];
+    $modalTitleId = $modalMode !== false ? \Tedi\Livewire\Tedi::id('tedi-time-field-modal-title') : null;
 
     $showClear = $hasValue && $clearableResolved && ! $disabled;
 
@@ -148,15 +208,23 @@
     'tedi-time-field',
     'tedi-time-field--small' => $resolvedSize === 'small',
     'tedi-time-field--large' => $resolvedSize === 'large',
-])>
+]) @if ($modalBreakpoint !== null) x-data="tediTimeField({ modal: '{{ $modalBreakpoint }}' })" @endif>
     {{-- The popover wrapper only exists in the popover branch; Angular renders a
          bare field div otherwise, and `.tedi-time-field__popover` is a flex box
          that would change the layout if emitted unconditionally. --}}
     @if ($usePopover)
-    <div class="tedi-time-field__popover" @if ($open) style="position: relative" @endif>
+    {{-- `<tedi-popover class="tedi-time-field__popover">`, host class
+         included (`.tedi-time-field__popover`'s `display: flex` wins over its
+         `inline-flex`). Upstream renders no wrapper in the modal branch, so a
+         breakpoint `modal` drops the popover class while the modal is active. --}}
+    <div
+        class="tedi-popover tedi-time-field__popover"
+        @if ($open) style="position: relative" @endif
+        @if ($modalBreakpoint !== null) x-bind:class="{ 'tedi-popover': ! modalActive }" @endif
+    >
     @endif
 
-        <div @class($fieldClasses)>
+        <div @class($fieldClasses) @if ($usePopover) id="{{ $popoverId }}_trigger" @endif>
             <input
                 inputmode="numeric"
                 type="text"
@@ -191,6 +259,8 @@
                         :aria-label="$iconLabel"
                         :aria-expanded="$open ? 'true' : null"
                         aria-haspopup="dialog"
+                        :x-bind:aria-haspopup="$modalBreakpoint !== null ? 'modalActive ? null : \'dialog\'' : null"
+                        :x-bind:aria-expanded="$modalBreakpoint !== null && $open ? 'modalActive ? null : \'true\'' : null"
                     >
                         <tedi:icon name="schedule" color="inherit" size="inherit" />
                     </tedi:button>
@@ -214,22 +284,80 @@
         </div>
 
         @if ($usePopover && $open)
-            {{-- Angular portals the picker out with CDK, anchored below the field
-                 (FIELD_OVERLAY_GAP = 4px). Inline it would sit beside the field in
-                 the flex row, so it is taken out of the flow and anchored the same way. --}}
-            <div class="tedi-time-field__popover-content" style="position: absolute; top: calc(100% + 4px); {{ $inputIsTrigger ? 'left' : 'right' }}: 0; z-index: var(--z-index-dropdown)">
+            {{-- `.tedi-popover__container` around `<tedi-popover-content>`, as
+                 `<tedi-popover>` renders it. tediFieldOverlay places it (see the
+                 header); the inline styles are the no-JS fallback. --}}
+            <div
+                id="{{ $popoverId }}"
+                class="tedi-popover__container"
+                role="dialog"
+                tabindex="-1"
+                aria-labelledby="{{ $popoverId }}_trigger"
+                data-placement="bottom"
+                style="position: absolute; top: calc(100% + 8px); {{ $popoverAlign === 'start' ? 'left' : 'right' }}: 0"
+                x-data="tediFieldOverlay(@js($overlayConfig))"
+                x-bind:data-placement="fieldOverlaySide"
+                @if ($modalBreakpoint !== null) x-show="! modalActive" @endif
+            >
+                <tedi:popover-content class="tedi-time-field__popover-content" max-width="none">
+                    <tedi:time-picker
+                        :value="$value"
+                        :variant="$pickerVariant"
+                        :time-slots="$timeSlots"
+                        :columns="$columns"
+                        :show-slot-indicator="(bool) $showSlotIndicator"
+                        :minute-step="$minuteStep"
+                    />
+                </tedi:popover-content>
+            </div>
+        @endif
+
+    @if ($usePopover)
+    </div>
+    @endif
+
+    @if ($open && $hasPicker && ! $disabled && $modalMode !== false)
+        {{-- time-picker-modal.component.html. `modal=true`: open now. A
+             breakpoint name: rendered closed, and opened by tediTimeField's
+             `modalActive` once Alpine runs (popover fallback without JS). --}}
+        <tedi:modal
+            class="tedi-time-picker-modal"
+            size="small"
+            width="sm"
+            position="center"
+            style="--_tedi-modal-max-width: var(--tedi-containers-03)"
+            :open="$modalMode === true"
+            :aria-labelledby="$modalTitleId"
+            :x-effect="$modalBreakpoint !== null ? 'modalActive ? show() : close()' : null"
+            x-on:keydown.enter="if ($event.target.tagName !== 'BUTTON' && ! $event.target.closest('.tedi-time-picker')) { $event.preventDefault(); $refs.timeFieldConfirm.click() }"
+        >
+            <tedi:modal-header>
+                <h2 id="{{ $modalTitleId }}">{{ __('tedi::tedi.time-field.modal-title') }}</h2>
+            </tedi:modal-header>
+            <tedi:modal-content class="tedi-time-picker-modal__content">
                 <tedi:time-picker
-                    :value="$value"
+                    :value="$draft ?? $value"
                     :variant="$pickerVariant"
                     :time-slots="$timeSlots"
                     :columns="$columns"
                     :show-slot-indicator="(bool) $showSlotIndicator"
                     :minute-step="$minuteStep"
                 />
-            </div>
-        @endif
-
-    @if ($usePopover)
-    </div>
+            </tedi:modal-content>
+            <tedi:modal-footer>
+                <tedi:button type="button" variant="secondary" x-on:click="requestClose('programmatic')">
+                    {{ __('tedi::tedi.time-field.cancel') }}
+                </tedi:button>
+                {{-- Backticks, not quotes: the event name is not a class, and
+                     IntegrityTest harvests quoted 'tedi-…' literals as classes. --}}
+                <tedi:button
+                    type="button"
+                    x-ref="timeFieldConfirm"
+                    x-on:click="$dispatch(`tedi-time-field-confirm`); close(); setTimeout(() => document.getElementById({{ \Illuminate\Support\Js::from($inputId) }})?.focus({ preventScroll: true }))"
+                >
+                    {{ __('tedi::tedi.time-field.confirm') }}
+                </tedi:button>
+            </tedi:modal-footer>
+        </tedi:modal>
     @endif
 </div>

@@ -342,6 +342,818 @@
     };
   }
 
+  // resources/js/src/category-search.js
+  var STATE_ATTRIBUTES = ["data-open", "data-category-id", "data-minimize-counter"];
+  function isThenable(value) {
+    return (typeof value === "object" || typeof value === "function") && value !== null && typeof value.then === "function";
+  }
+  function hasContent(value) {
+    return value !== void 0 && value !== null && typeof value !== "boolean" && value !== "";
+  }
+  function formValues(form) {
+    const values = {};
+    if (!form || typeof FormData === "undefined") return values;
+    new FormData(form).forEach((value, name) => {
+      if (Object.prototype.hasOwnProperty.call(values, name)) {
+        values[name] = [].concat(values[name], value);
+      } else {
+        values[name] = value;
+      }
+    });
+    return values;
+  }
+  function afterShow(callback) {
+    const frame = document.visibilityState === "visible" ? requestAnimationFrame : setTimeout;
+    setTimeout(() => frame(callback));
+  }
+  function visibleContent(container) {
+    if (!container) return false;
+    return Array.prototype.some.call(container.children, (child) => {
+      if (child.tagName === "TEMPLATE" || child.hidden) return false;
+      return child.style.display !== "none";
+    });
+  }
+  function clippingRect(element, boundary) {
+    let rect = {
+      left: 0,
+      top: 0,
+      right: document.documentElement.clientWidth,
+      bottom: document.documentElement.clientHeight
+    };
+    const intersect = (other) => {
+      rect = {
+        left: Math.max(rect.left, other.left),
+        top: Math.max(rect.top, other.top),
+        right: Math.min(rect.right, other.right),
+        bottom: Math.min(rect.bottom, other.bottom)
+      };
+    };
+    if (boundary) {
+      intersect(boundary.getBoundingClientRect());
+      return rect;
+    }
+    for (let node = element.parentElement; node && node !== document.body; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.overflowX !== "visible" || style.overflowY !== "visible") {
+        intersect(node.getBoundingClientRect());
+      }
+    }
+    return rect;
+  }
+  function categorySearch(config) {
+    const cfg = config || {};
+    const categories = cfg.categories || [];
+    const labels = cfg.labels || {};
+    const s = {
+      root: null,
+      requests: /* @__PURE__ */ new Map(),
+      validating: /* @__PURE__ */ new Set(),
+      countFns: {},
+      searchedOnOpen: /* @__PURE__ */ new Set(),
+      openRequestedInside: false,
+      filterFormSubmitted: false,
+      previousPanelView: "closed",
+      previousOpen: false,
+      attributes: {},
+      query: null,
+      onQuery: null,
+      observers: [],
+      offMorph: null,
+      frame: null,
+      positionCleanup: null,
+      morphFocus: null,
+      ready: false
+    };
+    const meta = (id) => categories.find((category) => category.id === id) || categories[0];
+    function createState(category) {
+      return {
+        draft: category.mode === "search" ? category.initialQuery || "" : null,
+        revision: 0,
+        completed: null,
+        status: "idle",
+        validating: false,
+        validation: void 0
+      };
+    }
+    const initialStates = {};
+    const initialMessages = {};
+    categories.forEach((category) => {
+      initialStates[category.id] = createState(category);
+      initialMessages[category.id] = false;
+    });
+    const firstId = categories.length ? categories[0].id : null;
+    const startId = [cfg.categoryId, cfg.defaultCategoryId].find((id) => id != null && categories.some((category) => category.id === id)) || firstId;
+    return {
+      activeId: startId,
+      isOpen: cfg.open != null ? !!cfg.open : !!cfg.defaultOpen,
+      isMobile: cfg.mobile === true,
+      keepFiltersVisible: false,
+      states: initialStates,
+      /** Whether each category's `validation` slot currently renders something. */
+      messages: initialMessages,
+      init() {
+        s.root = this.$el;
+        s.previousOpen = this.isOpen;
+        if (cfg.mobile == null && typeof window.matchMedia === "function") {
+          s.query = window.matchMedia(`(min-width: ${BREAKPOINTS.md}rem)`);
+          this.isMobile = !s.query.matches;
+          s.onQuery = () => {
+            this.isMobile = !s.query.matches;
+          };
+          s.query.addEventListener("change", s.onQuery);
+        }
+        this.$watch("isMobile", () => this._present());
+        this.$watch("isOpen", () => this._afterOpenChange());
+        this.$nextTick(() => {
+          STATE_ATTRIBUTES.forEach((name) => {
+            s.attributes[name] = s.root.getAttribute(name);
+          });
+          const controlledOpen = this._controlled("data-open");
+          if (controlledOpen !== null) this.isOpen = controlledOpen === "true";
+          const controlledId = this._controlled("data-category-id");
+          if (controlledId !== null && categories.some((c) => c.id === controlledId)) {
+            this.activeId = controlledId;
+          }
+          this._observe();
+          this._present();
+          s.ready = true;
+          s.previousOpen = this.isOpen;
+          this._afterOpenChange(true);
+        });
+        const livewire = window.Livewire;
+        if (livewire && typeof livewire.hook === "function") {
+          const offs = [
+            livewire.hook("morph", ({ el }) => {
+              if (el && s.root && el.contains(s.root)) this._restoreServerLayout();
+            }),
+            livewire.hook("morphed", ({ el }) => {
+              if (el && s.root && el.contains(s.root)) this._afterMorph();
+            })
+          ];
+          s.offMorph = () => offs.forEach((off) => typeof off === "function" && off());
+        }
+      },
+      destroy() {
+        s.requests.forEach((controller) => controller.abort());
+        s.requests.clear();
+        if (s.query && s.onQuery) s.query.removeEventListener("change", s.onQuery);
+        s.observers.forEach((observer) => observer.disconnect());
+        s.observers = [];
+        if (s.offMorph) s.offMorph();
+        this._stopPositioning();
+      },
+      // -- derived state (category-search.tsx render) -------------------------
+      get category() {
+        return meta(this.activeId);
+      },
+      get state() {
+        return this.states[this.category.id];
+      },
+      get textMode() {
+        return this.category.mode === "search";
+      },
+      get loading() {
+        return this.state.status === "loading";
+      },
+      get hasError() {
+        return this.state.status === "error";
+      },
+      get hasSearch() {
+        return !!(this.state.completed || this.loading || this.hasError);
+      },
+      get hasValidationMessage() {
+        if (this.textMode) return false;
+        return !!this.messages[this.category.id] || hasContent(this.state.validation);
+      },
+      get validatingFilters() {
+        return !!this.state.validating;
+      },
+      get canShowResults() {
+        return this.hasSearch && !this.hasValidationMessage && !this.validatingFilters;
+      },
+      get panelView() {
+        if (!this.isOpen) return "closed";
+        if (this.textMode) return this.state.draft && this.hasSearch ? "results" : "closed";
+        if (this.canShowResults && !this.keepFiltersVisible) return "results";
+        return "filters";
+      },
+      get panelVisible() {
+        return this.panelView !== "closed";
+      },
+      get count() {
+        return this.state.completed ? this.state.completed.count : void 0;
+      },
+      get showEmptyState() {
+        return this.count === 0 && !this.loading && !this.hasError;
+      },
+      get showResults() {
+        return !this.loading && !!this.state.completed;
+      },
+      get filtersChanged() {
+        return !this.textMode && !!this.state.completed && this.state.revision !== this.state.completed.revision;
+      },
+      get toggleLabel() {
+        if (this.panelView === "results") return labels.showFilters;
+        if (this.canShowResults) {
+          return labels.showResults + (this.count !== void 0 ? ` (${this.count})` : "");
+        }
+        return labels.filter;
+      },
+      get panelLabel() {
+        return `${this.category.label}: ${this.panelView === "results" ? labels.results : labels.filter}`;
+      },
+      get announcement() {
+        if (!this.panelVisible) return "";
+        if (this.validatingFilters) return labels.loading;
+        if (!this.loading && !this.hasError && this.state.completed) {
+          return `${this.category.label}: ${this.count !== void 0 ? this.resultCountLabel(this.count) : labels.results}`;
+        }
+        return "";
+      },
+      get barShown() {
+        return this.isMobile ? this.textMode || this.hasSearch : !cfg.hideSearchBar;
+      },
+      get fullWidthPanel() {
+        return !this.textMode && !!cfg.fullWidthFilterPanel;
+      },
+      get categoryButtonLabel() {
+        return `${labels.category}: ${this.category.label}`;
+      },
+      get selectorDisabled() {
+        return !!cfg.disabled || this.loading;
+      },
+      get textDraft() {
+        return this.textMode ? this.state.draft : "";
+      },
+      resultCountLabel(count) {
+        return String(labels.resultCount || ":count").replace(":count", count);
+      },
+      isActive(id) {
+        return this.category.id === id;
+      },
+      /** The category scope's getters (`tedi:category-search-category`). */
+      resultOf(id) {
+        const state = this.states[id];
+        return state && state.completed ? state.completed.result : void 0;
+      },
+      inputOf(id) {
+        const state = this.states[id];
+        return state && state.completed ? state.completed.input : void 0;
+      },
+      validationOf(id) {
+        const state = this.states[id];
+        return state ? state.validation : void 0;
+      },
+      countOf(id) {
+        const state = this.states[id];
+        return state && state.completed ? state.completed.count : void 0;
+      },
+      // -- open state ----------------------------------------------------------
+      _controlled(name) {
+        return s.root && s.root.hasAttribute(name) ? s.root.getAttribute(name) : null;
+      },
+      /** setOpen: the request is reported; uncontrolled, it also applies. */
+      setOpen(next) {
+        if (next && !this.isOpen) s.openRequestedInside = true;
+        const controlled = this._controlled("data-open") !== null;
+        if (!controlled) this.isOpen = next;
+        this._dispatch("tedi:open-change", { open: next });
+        if (controlled) {
+          setTimeout(() => {
+            if (!this.isOpen) {
+              s.openRequestedInside = false;
+              s.searchedOnOpen.clear();
+            }
+          });
+        }
+      },
+      _afterOpenChange(initial) {
+        if (!s.ready) return;
+        const wasOpen = initial ? false : s.previousOpen;
+        const requestedInside = s.openRequestedInside;
+        s.previousOpen = this.isOpen;
+        s.openRequestedInside = false;
+        this._searchOnOpen();
+        if (this.isOpen && !wasOpen && !requestedInside && !this.isMobile && cfg.focusOnOpen !== false && !initial) {
+          afterShow(() => {
+            const input = this._part("input");
+            if (this.textMode && input && input.offsetParent !== null) input.focus();
+            else if (this._part("panel")) this._part("panel").focus();
+          });
+        }
+        this._afterRender();
+      },
+      /** The layout effect that searches a searchOnOpen category once per opening. */
+      _searchOnOpen() {
+        if (!this.isOpen) {
+          s.searchedOnOpen.clear();
+          this.keepFiltersVisible = false;
+          return;
+        }
+        const category = this.category;
+        const controlledId = this._controlled("data-category-id");
+        if (controlledId !== null && controlledId !== category.id && !this.loading) return;
+        if (!category.searchOnOpen || cfg.disabled || s.searchedOnOpen.has(category.id)) return;
+        s.searchedOnOpen.add(category.id);
+        if (this.hasSearch || this.hasValidationMessage) return;
+        this.keepFiltersVisible = false;
+        this._search(category, this._draftOf(category));
+      },
+      // -- interactions (category-search.tsx) ----------------------------------
+      selectCategory(id) {
+        if (cfg.disabled || this.loading) return;
+        const controlled = this._controlled("data-category-id") !== null;
+        if (!controlled) {
+          if (id !== this.category.id) this.keepFiltersVisible = false;
+          this.activeId = id;
+        }
+        this._dispatch("tedi:category-change", { categoryId: id });
+        this.setOpen(true);
+        if (!controlled) this._searchOnOpen();
+        this._afterRender();
+      },
+      focusSearchControl() {
+        const target = this.textMode ? this._part("input") : this._part("toggle");
+        if (target) target.focus();
+      },
+      openMobile() {
+        if (!cfg.disabled) this.setOpen(true);
+      },
+      closePanel() {
+        this.setOpen(false);
+        if (!this.isMobile) this.focusSearchControl();
+      },
+      clearSearch() {
+        if (cfg.disabled) return;
+        const category = this.category;
+        this._clear(category);
+        this.keepFiltersVisible = false;
+        if (!this.isOpen) s.searchedOnOpen.add(category.id);
+        this.setOpen(true);
+      },
+      /** The filter action bar's Clear filter button. */
+      clearFilter() {
+        this.clearSearch();
+        this.$nextTick(() => {
+          if (this.isMobile) {
+            const panel = this._part("panel");
+            if (panel) panel.focus();
+          } else {
+            this.focusSearchControl();
+          }
+        });
+      },
+      changeQuery(query) {
+        if (cfg.disabled || !this.textMode) return;
+        const category = this.category;
+        this.setOpen(this.isMobile || query.length > 0);
+        if (!query) {
+          this._clear(category);
+          return;
+        }
+        this._changeDraft(category.id, query);
+        if (query.length < (category.minQueryLength || 1)) {
+          this._discardResults(category.id);
+          return;
+        }
+        this._search(category, query);
+      },
+      /** The text input's click: reopen saved results. */
+      reopen() {
+        if (!cfg.disabled && this.state.completed) this.setOpen(true);
+      },
+      /** renderResults' selectResult(text), for category `id`. */
+      selectResultFor(id, text) {
+        const category = meta(id);
+        if (category.mode !== "search" || cfg.disabled) return;
+        this._cancel(category.id);
+        this.states[category.id].draft = String(text);
+        this.states[category.id].status = "idle";
+        this.closePanel();
+      },
+      submitSearch() {
+        const category = this.category;
+        const state = this.state;
+        if (cfg.disabled || this.textMode && !state.draft) return;
+        if (this.textMode && state.draft.length < (category.minQueryLength || 1)) return;
+        const panel = this._part("panel");
+        const focusInPanel = !!panel && panel.contains(document.activeElement);
+        if (this.textMode && focusInPanel) this.focusSearchControl();
+        s.filterFormSubmitted = this.panelView === "filters" && focusInPanel;
+        this.keepFiltersVisible = false;
+        this.setOpen(true);
+        if (!this.textMode && !this.hasValidationMessage && state.status === "idle" && state.completed && state.revision === state.completed.revision) {
+          this._afterRender();
+          return;
+        }
+        this._search(category, this._draftOf(category));
+      },
+      /** The form's submit: a pending validation swallows it, as upstream's loading button does. */
+      submitFilters(event) {
+        if (event) event.preventDefault();
+        if (!this.validatingFilters) this.submitSearch();
+      },
+      toggleView() {
+        if (this.panelView === "closed") {
+          this.keepFiltersVisible = false;
+          this.setOpen(true);
+        } else if (this.panelView === "results") {
+          this.keepFiltersVisible = true;
+        } else if (this.canShowResults) {
+          this.keepFiltersVisible = false;
+        } else {
+          this.closePanel();
+        }
+        this._afterRender();
+      },
+      /** A field in a filter form changed: React's `onChange` → changeDraft. */
+      filtersEdited(id) {
+        this._changeDraft(id, null);
+      },
+      onKeydown(event) {
+        if (this.isMobile) return;
+        if (event.key !== "Escape" || event.defaultPrevented || !this.panelVisible) return;
+        const target = event.target;
+        if (!s.root || !s.root.contains(target)) return;
+        if (target.closest('[role="combobox"][aria-expanded="true"]')) return;
+        if (target.closest(".tedi-dropdown__panel")) return;
+        event.stopPropagation();
+        event.preventDefault();
+        this.closePanel();
+      },
+      /** tediModal's guarded close: every reason is a request through setOpen. */
+      onModalClose(event) {
+        event.preventDefault();
+        this.setOpen(false);
+      },
+      // -- use-category-search.ts ---------------------------------------------
+      _changeDraft(id, draft) {
+        const state = this.states[id];
+        if (!state) return;
+        if (s.validating.has(id)) {
+          this._cancel(id);
+          state.status = "idle";
+        }
+        if (draft === null) state.revision += 1;
+        else state.draft = draft;
+        state.validation = void 0;
+        this._afterRender();
+      },
+      _stopValidating(id) {
+        if (s.validating.delete(id) && this.states[id]) this.states[id].validating = false;
+      },
+      _cancel(id) {
+        this._stopValidating(id);
+        const request = s.requests.get(id);
+        if (request) request.abort();
+        s.requests.delete(id);
+      },
+      _discardResults(id) {
+        this._cancel(id);
+        const state = this.states[id];
+        state.completed = null;
+        state.status = "idle";
+        this._afterRender();
+      },
+      _clear(category) {
+        this._cancel(category.id);
+        const state = this.states[category.id];
+        if (category.mode === "search") {
+          state.draft = "";
+        } else {
+          this._resetFields(category.id);
+          state.revision += 1;
+        }
+        state.completed = null;
+        state.status = "idle";
+        state.validation = void 0;
+        this._afterRender();
+      },
+      _resetFields(id) {
+        const pane = this._pane(id);
+        const form = pane && pane.querySelector("form");
+        if (!form) return;
+        form.reset();
+        Array.prototype.forEach.call(form.elements, (element) => {
+          if (element.tagName === "BUTTON" || element.tagName === "FIELDSET") return;
+          element.dispatchEvent(new Event("input", { bubbles: true }));
+          element.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+      },
+      _draftOf(category) {
+        if (category.mode === "search") return this.states[category.id].draft;
+        const pane = this._pane(category.id);
+        return formValues(pane && pane.querySelector("form"));
+      },
+      _request(name, id, value, signal) {
+        const pane = this._pane(id) || s.root;
+        let responded = false;
+        let response;
+        let countFn = null;
+        const event = new CustomEvent(name, {
+          bubbles: true,
+          detail: {
+            category: id,
+            value,
+            signal,
+            respond(result, getResultCount) {
+              responded = true;
+              response = result;
+              countFn = typeof getResultCount === "function" ? getResultCount : null;
+            }
+          }
+        });
+        pane.dispatchEvent(event);
+        return { responded, response, countFn };
+      },
+      _complete(id, input, result, revision, countFn) {
+        const state = this.states[id];
+        let count;
+        if (countFn) count = countFn(result);
+        else if (Array.isArray(result)) count = result.length;
+        state.completed = { input, result, revision, count };
+        state.status = "idle";
+      },
+      async _search(category, input) {
+        const id = category.id;
+        const state = this.states[id];
+        if (!state) return;
+        this._cancel(id);
+        const request = new AbortController();
+        s.requests.set(id, request);
+        const isCurrent = () => s.requests.get(id) === request;
+        const revision = state.revision;
+        try {
+          if (category.mode === "category") {
+            let { response: validation } = this._request("tedi:validate-filters", id, input, request.signal);
+            if (isThenable(validation)) {
+              s.validating.add(id);
+              state.status = "loading";
+              state.validating = true;
+              state.validation = void 0;
+              this._afterRender();
+              validation = await validation;
+              if (!isCurrent()) return;
+              this._stopValidating(id);
+            }
+            if (hasContent(validation)) {
+              state.completed = null;
+              state.status = "idle";
+              state.validation = validation;
+              return;
+            }
+          }
+          const { response: pending2, countFn } = this._request("tedi:search", id, input, request.signal);
+          if (!isThenable(pending2)) {
+            this._complete(id, input, pending2, revision, countFn);
+            state.validation = void 0;
+            return;
+          }
+          state.status = "loading";
+          state.validation = void 0;
+          this._afterRender();
+          const result = await pending2;
+          if (!isCurrent()) return;
+          this._complete(id, input, result, revision, countFn);
+        } catch (error) {
+          if (!isCurrent()) return;
+          state.status = "error";
+          state.validation = void 0;
+        } finally {
+          if (isCurrent()) {
+            s.requests.delete(id);
+            this._stopValidating(id);
+          }
+          this._afterRender();
+        }
+      },
+      // -- effects ---------------------------------------------------------------
+      /**
+       * What React's effects do after a render: apply a controlled category
+       * once no search is pending, discard results a validation message
+       * replaced, recover focus after a submitted filter form became results,
+       * and keep the panel placed.
+       */
+      _afterRender() {
+        if (!s.ready) return;
+        const controlledId = this._controlled("data-category-id");
+        if (controlledId !== null && controlledId !== this.category.id && !this.loading && categories.some((c) => c.id === controlledId)) {
+          this.activeId = controlledId;
+          this.keepFiltersVisible = false;
+          this._searchOnOpen();
+        }
+        this.$nextTick(() => {
+          this._readMessages(true);
+          if (this.hasValidationMessage && this.hasSearch && !this.validatingFilters) {
+            this._cancel(this.category.id);
+            this.state.completed = null;
+            this.state.status = "idle";
+          }
+          const view = this.panelView;
+          const previous = s.previousPanelView;
+          const submitted = s.filterFormSubmitted;
+          s.previousPanelView = view;
+          if (!this.validatingFilters) s.filterFormSubmitted = false;
+          if (submitted && previous === "filters" && view === "results") {
+            afterShow(() => {
+              const active2 = document.activeElement;
+              if (!active2 || active2 === document.body || !active2.getClientRects().length) {
+                const panel = this._part("panel");
+                if (panel) panel.focus();
+              }
+            });
+          }
+          this._syncPositioning();
+        });
+      },
+      _onAttributes() {
+        const changed = {};
+        STATE_ATTRIBUTES.forEach((name) => {
+          const value = s.root.getAttribute(name);
+          if (value !== s.attributes[name]) changed[name] = value;
+          s.attributes[name] = value;
+        });
+        if ("data-minimize-counter" in changed) {
+          if (this._controlled("data-open") === null) this.isOpen = false;
+          this._dispatch("tedi:open-change", { open: false });
+        }
+        if ("data-category-id" in changed) this._afterRender();
+        if ("data-open" in changed && changed["data-open"] !== null) {
+          this.isOpen = changed["data-open"] === "true";
+        }
+      },
+      _observe() {
+        if (typeof MutationObserver === "undefined") return;
+        const attributes = new MutationObserver(() => this._onAttributes());
+        attributes.observe(s.root, { attributes: true, attributeFilter: STATE_ATTRIBUTES });
+        s.observers.push(attributes);
+        const messages = new MutationObserver(() => this._readMessages());
+        messages.observe(s.root, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["style", "hidden"]
+        });
+        s.observers.push(messages);
+        this._readMessages();
+      },
+      _readMessages(quiet) {
+        let changed = false;
+        categories.forEach((category) => {
+          const pane = this._pane(category.id);
+          const present = visibleContent(pane && pane.querySelector("[data-category-search-validation]"));
+          if (this.messages[category.id] !== present) {
+            this.messages[category.id] = present;
+            changed = true;
+          }
+        });
+        if (changed && !quiet) this._afterRender();
+      },
+      // -- presentation ------------------------------------------------------------
+      _part(name) {
+        return s.root ? s.root.querySelector(`[data-category-search-part="${name}"]`) : null;
+      },
+      _pane(id) {
+        if (!s.root) return null;
+        const panes = s.root.querySelectorAll("[data-category-search-category]");
+        return Array.prototype.find.call(panes, (pane) => pane.getAttribute("data-category-search-category") === id) || null;
+      },
+      _present() {
+        const bar = this._part("bar");
+        const panel = this._part("panel");
+        const status = this._part("status");
+        if (this.isMobile) {
+          const controls = this._part("mobile-controls");
+          const body = this._part("mobile-body");
+          if (controls && bar && bar.parentElement !== controls) controls.appendChild(bar);
+          if (body && panel && panel.parentElement !== body) body.appendChild(panel);
+          if (body && status && status.parentElement !== body) body.appendChild(status);
+        } else {
+          this._restoreServerLayout();
+        }
+        this._afterRender();
+      },
+      _restoreServerLayout() {
+        const active2 = document.activeElement;
+        s.morphFocus = active2 instanceof HTMLElement && s.root.contains(active2) ? active2 : null;
+        const anchor = this._part("anchor");
+        if (!anchor) return;
+        let before = anchor;
+        ["status", "panel", "bar"].forEach((name) => {
+          const node = this._part(name);
+          if (!node) return;
+          if (node.parentElement !== s.root) s.root.insertBefore(node, before);
+          before = node;
+        });
+      },
+      _afterMorph() {
+        STATE_ATTRIBUTES.forEach((name) => {
+          const value = s.root.getAttribute(name);
+          if (value !== s.attributes[name]) this._onAttributes();
+        });
+        this._present();
+        this._readMessages();
+        const target = s.morphFocus;
+        s.morphFocus = null;
+        if (target && target.isConnected) target.focus();
+      },
+      // -- positioning (floating-ui bottom-start + shift + size) ------------------
+      _reference() {
+        if (cfg.hideSearchBar) return this._part("anchor-reference");
+        if (this.fullWidthPanel) return this._part("bar");
+        return this._part("main");
+      },
+      _syncPositioning() {
+        const active2 = !this.isMobile && this.panelVisible;
+        if (!active2) {
+          this._stopPositioning();
+          return;
+        }
+        if (!s.positionCleanup) {
+          const schedule = () => {
+            if (s.frame) cancelAnimationFrame(s.frame);
+            s.frame = requestAnimationFrame(() => {
+              s.frame = null;
+              this._placePanel();
+            });
+          };
+          const offs = [];
+          window.addEventListener("resize", schedule);
+          document.addEventListener("scroll", schedule, { capture: true, passive: true });
+          offs.push(() => window.removeEventListener("resize", schedule));
+          offs.push(() => document.removeEventListener("scroll", schedule, { capture: true, passive: true }));
+          if (typeof ResizeObserver !== "undefined") {
+            const observer = new ResizeObserver(schedule);
+            [this._reference(), this._part("panel")].forEach((node) => node && observer.observe(node));
+            offs.push(() => observer.disconnect());
+          }
+          s.positionCleanup = () => offs.forEach((off) => off());
+        }
+        this._placePanel();
+      },
+      _stopPositioning() {
+        if (s.frame) cancelAnimationFrame(s.frame);
+        s.frame = null;
+        if (s.positionCleanup) s.positionCleanup();
+        s.positionCleanup = null;
+        const panel = this._part("panel");
+        if (panel && this.isMobile) {
+          ["left", "top", "width", "max-width", "--category-search-panel-available-height"].forEach((property) => panel.style.removeProperty(property));
+        }
+      },
+      _placePanel() {
+        const panel = this._part("panel");
+        const reference = this._reference();
+        if (!panel || !reference || this.isMobile || !this.panelVisible) return;
+        const padding = 8;
+        const boundary = cfg.panelBoundary ? document.querySelector(cfg.panelBoundary) : null;
+        const clip = clippingRect(panel, boundary);
+        const rootRect = s.root.getBoundingClientRect();
+        const ref = reference.getBoundingClientRect();
+        const availableHeight = Math.max(0, clip.bottom - padding - ref.bottom);
+        const availableWidth = Math.max(0, clip.right - clip.left - 2 * padding);
+        panel.style.setProperty("--category-search-panel-available-height", `${availableHeight}px`);
+        if (this.textMode) {
+          panel.style.width = "";
+          panel.style.maxWidth = `${availableWidth}px`;
+        } else {
+          panel.style.width = `${ref.width}px`;
+          panel.style.maxWidth = "";
+        }
+        let x = ref.left;
+        if (this.textMode) {
+          const width = panel.getBoundingClientRect().width;
+          if (x + width > clip.right) x = clip.right - width;
+          if (x < clip.left) x = clip.left;
+        }
+        panel.style.left = `${Math.round(x - rootRect.left)}px`;
+        panel.style.top = `${Math.round(ref.bottom - rootRect.top)}px`;
+      },
+      _dispatch(name, detail) {
+        if (s.root) s.root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+      }
+    };
+  }
+  function categorySearchCategory(id) {
+    return {
+      get result() {
+        return this.resultOf(id);
+      },
+      get query() {
+        return this.inputOf(id);
+      },
+      get filters() {
+        return this.inputOf(id);
+      },
+      get validation() {
+        return this.validationOf(id);
+      },
+      selectResult(text) {
+        this.selectResultFor(id, text);
+      }
+    };
+  }
+
   // resources/js/src/date-field.js
   function dateField({ modal: name = "md" } = {}) {
     return {
@@ -363,6 +1175,206 @@
       destroy() {
         if (this._modalQuery && this._onModalQuery) {
           this._modalQuery.removeEventListener("change", this._onModalQuery);
+        }
+      }
+    };
+  }
+  var timeField = dateField;
+
+  // resources/js/src/position.js
+  var SIDES = ["top", "bottom", "left", "right"];
+  var OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" };
+  var BASE_GAP = 8;
+  var VIEWPORT_PADDING = 4;
+  function parsePlacement(placement) {
+    var parts = String(placement || "bottom").split("-");
+    var side = parts[0];
+    var align = parts[1] || "center";
+    if (side !== "auto" && SIDES.indexOf(side) === -1) {
+      side = "bottom";
+    }
+    return { side, align };
+  }
+  function viewport() {
+    return {
+      width: document.documentElement.clientWidth,
+      height: document.documentElement.clientHeight
+    };
+  }
+  function fits(side, trigger, panel, gap, view) {
+    if (side === "top") return trigger.top - gap - panel.height >= 0;
+    if (side === "bottom") return trigger.bottom + gap + panel.height <= view.height;
+    if (side === "left") return trigger.left - gap - panel.width >= 0;
+    return trigger.right + gap + panel.width <= view.width;
+  }
+  function coordsFor(side, align, trigger, panel, gap) {
+    var x;
+    var y;
+    if (side === "top" || side === "bottom") {
+      y = side === "top" ? trigger.top - gap - panel.height : trigger.bottom + gap;
+      if (align === "start") {
+        x = trigger.left;
+      } else if (align === "end") {
+        x = trigger.right - panel.width;
+      } else {
+        x = trigger.left + (trigger.width - panel.width) / 2;
+      }
+    } else {
+      x = side === "left" ? trigger.left - gap - panel.width : trigger.right + gap;
+      if (align === "start") {
+        y = trigger.top;
+      } else if (align === "end") {
+        y = trigger.bottom - panel.height;
+      } else {
+        y = trigger.top + (trigger.height - panel.height) / 2;
+      }
+    }
+    return { x, y };
+  }
+  function arrowOffset(side, trigger, panelRect, size) {
+    var edgeMargin = VIEWPORT_PADDING + size * 0.7;
+    if (side === "top" || side === "bottom") {
+      var center = trigger.left + trigger.width / 2;
+      var left = center - panelRect.left;
+      return {
+        left: Math.round(Math.max(edgeMargin, Math.min(panelRect.width - edgeMargin, left))),
+        top: null
+      };
+    }
+    var centerY = trigger.top + trigger.height / 2;
+    var top = centerY - panelRect.top;
+    return {
+      left: null,
+      top: Math.round(Math.max(edgeMargin, Math.min(panelRect.height - edgeMargin, top)))
+    };
+  }
+  function pickConnectedPosition(candidates, trigger, panel, gap, view) {
+    var best = null;
+    var bestArea = -1;
+    for (var i = 0; i < candidates.length; i++) {
+      var candidate = candidates[i];
+      var coords = coordsFor(candidate.side, candidate.align, trigger, panel, gap);
+      var result = { side: candidate.side, align: candidate.align, x: coords.x, y: coords.y };
+      var visibleWidth = Math.min(coords.x + panel.width, view.width) - Math.max(coords.x, 0);
+      var visibleHeight = Math.min(coords.y + panel.height, view.height) - Math.max(coords.y, 0);
+      var area = Math.max(0, visibleWidth) * Math.max(0, visibleHeight);
+      if (coords.x >= 0 && coords.y >= 0 && coords.x + panel.width <= view.width && coords.y + panel.height <= view.height) {
+        return result;
+      }
+      if (area > bestArea) {
+        best = result;
+        bestArea = area;
+      }
+    }
+    return best;
+  }
+
+  // resources/js/src/field-overlay.js
+  function fieldOverlay(config) {
+    var cfg = config || {};
+    var candidates = (cfg.positions || ["bottom-start"]).map(parsePlacement);
+    var gap = cfg.gap == null ? 4 : cfg.gap;
+    var panel = null;
+    var frame = null;
+    var applied = null;
+    var cleanups = [];
+    function listen(target, event, handler, options) {
+      target.addEventListener(event, handler, options);
+      cleanups.push(function() {
+        target.removeEventListener(event, handler, options);
+      });
+    }
+    function anchorElement() {
+      var parent = panel && panel.parentElement;
+      return parent ? parent.querySelector(":scope > " + cfg.anchor) : null;
+    }
+    return {
+      /** Resolved side, mirrored to `data-placement`. */
+      fieldOverlaySide: candidates[0].side,
+      /** True once `hideOnScroll` has closed the panel on the client. */
+      fieldOverlayHidden: false,
+      init: function() {
+        var self = this;
+        panel = this.$el;
+        var schedule = function() {
+          if (frame) cancelAnimationFrame(frame);
+          frame = requestAnimationFrame(function() {
+            frame = null;
+            self.fieldOverlayPosition();
+          });
+        };
+        listen(window, "resize", schedule);
+        listen(document, "scroll", function(event) {
+          if (cfg.hideOnScroll && !self.fieldOverlayHidden && panel.getClientRects().length && !panel.contains(event.target)) {
+            self.fieldOverlayHide("scroll");
+            return;
+          }
+          schedule();
+        }, { capture: true, passive: true });
+        if (window.ResizeObserver) {
+          var resizeObserver = new ResizeObserver(schedule);
+          var anchor = anchorElement();
+          if (anchor) resizeObserver.observe(anchor);
+          resizeObserver.observe(panel);
+          cleanups.push(function() {
+            resizeObserver.disconnect();
+          });
+        }
+        var mutationObserver = new MutationObserver(function() {
+          if (panel.getAttribute("style") !== applied) schedule();
+        });
+        mutationObserver.observe(panel, { attributes: true, attributeFilter: ["style"] });
+        cleanups.push(function() {
+          mutationObserver.disconnect();
+        });
+        this.$nextTick(function() {
+          self.fieldOverlayPosition();
+        });
+      },
+      destroy: function() {
+        if (frame) cancelAnimationFrame(frame);
+        frame = null;
+        cleanups.forEach(function(off) {
+          off();
+        });
+        cleanups = [];
+      },
+      fieldOverlayPosition: function() {
+        var anchor = anchorElement();
+        if (!anchor || !panel.getClientRects().length) return;
+        panel.style.position = "fixed";
+        panel.style.left = "0px";
+        panel.style.top = "0px";
+        panel.style.right = "auto";
+        panel.style.bottom = "auto";
+        var triggerRect = anchor.getBoundingClientRect();
+        var panelRect = panel.getBoundingClientRect();
+        var panelStyle = window.getComputedStyle(panel);
+        var origin = {
+          x: panelRect.left - (parseFloat(panelStyle.marginLeft) || 0),
+          y: panelRect.top - (parseFloat(panelStyle.marginTop) || 0)
+        };
+        var size = { width: panelRect.width, height: panelRect.height };
+        var view = viewport();
+        var picked = pickConnectedPosition(candidates, triggerRect, size, gap, view) || { side: candidates[0].side, align: candidates[0].align };
+        var coords = picked.x == null ? coordsFor(picked.side, picked.align, triggerRect, size, gap) : picked;
+        var x = coords.x;
+        if (cfg.push) {
+          if (x + size.width > view.width) x = view.width - size.width;
+          if (x < 0) x = 0;
+        }
+        panel.style.left = Math.round(x - origin.x) + "px";
+        panel.style.top = Math.round(coords.y - origin.y) + "px";
+        applied = panel.getAttribute("style");
+        this.fieldOverlaySide = picked.side;
+      },
+      fieldOverlayHide: function(reason) {
+        this.fieldOverlayHidden = true;
+        if (cfg.closeEvent) {
+          panel.dispatchEvent(new CustomEvent(cfg.closeEvent, {
+            bubbles: true,
+            detail: { reason }
+          }));
         }
       }
     };
@@ -1282,74 +2294,6 @@
     return scope;
   }
 
-  // resources/js/src/position.js
-  var SIDES = ["top", "bottom", "left", "right"];
-  var OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" };
-  var BASE_GAP = 8;
-  var VIEWPORT_PADDING = 4;
-  function parsePlacement(placement) {
-    var parts = String(placement || "bottom").split("-");
-    var side = parts[0];
-    var align = parts[1] || "center";
-    if (side !== "auto" && SIDES.indexOf(side) === -1) {
-      side = "bottom";
-    }
-    return { side, align };
-  }
-  function viewport() {
-    return {
-      width: document.documentElement.clientWidth,
-      height: document.documentElement.clientHeight
-    };
-  }
-  function fits(side, trigger, panel, gap, view) {
-    if (side === "top") return trigger.top - gap - panel.height >= 0;
-    if (side === "bottom") return trigger.bottom + gap + panel.height <= view.height;
-    if (side === "left") return trigger.left - gap - panel.width >= 0;
-    return trigger.right + gap + panel.width <= view.width;
-  }
-  function coordsFor(side, align, trigger, panel, gap) {
-    var x;
-    var y;
-    if (side === "top" || side === "bottom") {
-      y = side === "top" ? trigger.top - gap - panel.height : trigger.bottom + gap;
-      if (align === "start") {
-        x = trigger.left;
-      } else if (align === "end") {
-        x = trigger.right - panel.width;
-      } else {
-        x = trigger.left + (trigger.width - panel.width) / 2;
-      }
-    } else {
-      x = side === "left" ? trigger.left - gap - panel.width : trigger.right + gap;
-      if (align === "start") {
-        y = trigger.top;
-      } else if (align === "end") {
-        y = trigger.bottom - panel.height;
-      } else {
-        y = trigger.top + (trigger.height - panel.height) / 2;
-      }
-    }
-    return { x, y };
-  }
-  function arrowOffset(side, trigger, panelRect, size) {
-    var edgeMargin = VIEWPORT_PADDING + size * 0.7;
-    if (side === "top" || side === "bottom") {
-      var center = trigger.left + trigger.width / 2;
-      var left = center - panelRect.left;
-      return {
-        left: Math.round(Math.max(edgeMargin, Math.min(panelRect.width - edgeMargin, left))),
-        top: null
-      };
-    }
-    var centerY = trigger.top + trigger.height / 2;
-    var top = centerY - panelRect.top;
-    return {
-      left: null,
-      top: Math.round(Math.max(edgeMargin, Math.min(panelRect.height - edgeMargin, top)))
-    };
-  }
-
   // resources/js/src/overlay.js
   function overlay(config) {
     var cfg = config || {};
@@ -1363,6 +2307,9 @@
       _restoringFocus: false,
       _lockedScroll: false,
       _frame: null,
+      /** requestAnimationFrame id of the `trackPosition` loop. */
+      _trackFrame: null,
+      trackPosition: !!cfg.trackPosition,
       _listeners: [],
       _contentHovered: false,
       init: function() {
@@ -1373,6 +2320,9 @@
           } else {
             self._onClose();
           }
+        });
+        this.$watch("trackPosition", function() {
+          self._syncTracking();
         });
         if (this.open) {
           this.$nextTick(function() {
@@ -1488,6 +2438,11 @@
         panel.style.top = "0px";
         var triggerRect = trigger.getBoundingClientRect();
         var panelRect = panel.getBoundingClientRect();
+        var panelStyle = window.getComputedStyle(panel);
+        var origin = {
+          x: panelRect.left - (parseFloat(panelStyle.marginLeft) || 0),
+          y: panelRect.top - (parseFloat(panelStyle.marginTop) || 0)
+        };
         var view = viewport();
         var parsed = parsePlacement(cfg.placement);
         var gap = BASE_GAP + (cfg.offset || 0);
@@ -1513,8 +2468,8 @@
         var maxX = view.width - size.width - VIEWPORT_PADDING;
         if (coords.x > maxX) coords.x = maxX;
         if (coords.x < VIEWPORT_PADDING) coords.x = VIEWPORT_PADDING;
-        panel.style.left = Math.round(coords.x) + "px";
-        panel.style.top = Math.round(coords.y) + "px";
+        panel.style.left = Math.round(coords.x - origin.x) + "px";
+        panel.style.top = Math.round(coords.y - origin.y) + "px";
         this.side = side;
         if (cfg.matchTriggerWidth) {
           panel.style.setProperty(
@@ -1523,6 +2478,30 @@
           );
         }
         this._positionArrow(side, triggerRect, panel);
+      },
+      /**
+       * tooltip.component.ts `startTracking()` / `stopTracking()`: a rAF
+       * loop that runs only while the overlay is open AND `trackPosition`
+       * is on, and calls `position()` every frame.
+       */
+      _syncTracking: function() {
+        var self = this;
+        if (this.open && this.trackPosition) {
+          if (this._trackFrame !== null) return;
+          var loop = function() {
+            self.position();
+            self._trackFrame = requestAnimationFrame(loop);
+          };
+          this._trackFrame = requestAnimationFrame(loop);
+        } else {
+          this._stopTracking();
+        }
+      },
+      _stopTracking: function() {
+        if (this._trackFrame !== null) {
+          cancelAnimationFrame(this._trackFrame);
+          this._trackFrame = null;
+        }
       },
       _positionArrow: function(side, triggerRect, panel) {
         var arrow = this.$refs.arrow;
@@ -1538,6 +2517,7 @@
         this.$nextTick(function() {
           self.position();
         });
+        this._syncTracking();
         if (window.ResizeObserver && this.$refs.trigger) {
           var observer = new ResizeObserver(function() {
             self._schedule();
@@ -1580,6 +2560,7 @@
       },
       _onClose: function() {
         clearTimeout(this._hideTimer);
+        this._stopTracking();
         if (this._frame) {
           cancelAnimationFrame(this._frame);
           this._frame = null;
@@ -1696,7 +2677,7 @@
       var livewire = window.Livewire;
       if (livewire && typeof livewire.hook === "function") {
         var off = livewire.hook("morph.updated", function(payload) {
-          if (payload && payload.el && payload.el === self._focusableTrigger()) {
+          if (payload && payload.el && (payload.el === self._focusableTrigger() || payload.el === self._containerList())) {
             self._applyTriggerAria();
           }
         });
@@ -1709,6 +2690,11 @@
         }
       }
     },
+    /** The panel's content list, once the panel ref is registered. */
+    _containerList: function() {
+      var panel = this.$refs && this.$refs.panel;
+      return panel ? panel.querySelector(".tedi-dropdown-content__list") : null;
+    },
     /**
      * Writes the trigger's role/tabindex, id and ARIA state onto the
      * resolved control. Idempotent, so a morph can call it again.
@@ -1717,12 +2703,14 @@
       var cfg = this._triggerAria;
       var focusable = this._focusableTrigger();
       if (!cfg || !focusable) return;
+      var list = this._containerList();
+      var containerId = list && list.id ? list.id : cfg.containerId;
       if (!focusable.matches(NATIVE_INTERACTIVE_SELECTOR)) {
         if (!focusable.hasAttribute("role")) focusable.setAttribute("role", "button");
         if (!focusable.hasAttribute("tabindex")) focusable.setAttribute("tabindex", "0");
       }
-      if (cfg.containerId) {
-        focusable.setAttribute("id", cfg.containerId + "_trigger");
+      if (containerId) {
+        focusable.setAttribute("id", containerId + "_trigger");
       }
       if (cfg.hasPopup === "false") {
         focusable.removeAttribute("aria-haspopup");
@@ -1730,8 +2718,8 @@
         focusable.setAttribute("aria-haspopup", cfg.hasPopup);
       }
       focusable.setAttribute("aria-expanded", this.open ? "true" : "false");
-      if (cfg.containerId && this.open) {
-        focusable.setAttribute("aria-controls", cfg.containerId);
+      if (containerId && this.open) {
+        focusable.setAttribute("aria-controls", containerId);
       } else {
         focusable.removeAttribute("aria-controls");
       }
@@ -1898,7 +2886,8 @@
         var self = this;
         var items = this.items();
         var selected = items.findIndex(function(item) {
-          return self._target(item).getAttribute("aria-selected") === "true";
+          var target = self._target(item);
+          return target.getAttribute("aria-selected") === "true" || target.getAttribute("aria-checked") === "true";
         });
         if (selected !== -1 && !this._isDisabled(items[selected])) {
           this.activeIndex = selected;
@@ -2955,6 +3944,7 @@
       onKeydown: function(event) {
         if (event.key !== "Escape" || !this.open) return;
         if (openStack[openStack.length - 1] !== this.$root) return;
+        if (event.defaultPrevented) return;
         this.requestClose("escape");
       },
       _resolveHeadingLabel: function() {
@@ -3331,6 +4321,119 @@
         const max = bound(input, "max");
         const outOfRange = min !== null && value < min || max !== null && value > max;
         this._forcedInvalid = field.classList.contains("tedi-number-field--invalid") && !outOfRange;
+      }
+    };
+  }
+
+  // resources/js/src/pagination.js
+  var ITEM_SIZE = 48;
+  var MIN_BUFFER = 240;
+  var MAX_BUFFER = 480;
+  function pagination(config) {
+    var cfg = config || {};
+    var rows = { page: 1, pageCount: 0 };
+    var query = null;
+    var onQuery = null;
+    var root = null;
+    function fill(template, page) {
+      return template.split(rows.sentinel).join(String(page));
+    }
+    return {
+      compact: false,
+      /** The open picker modal: 'page', 'pageSize' or null. */
+      picker: null,
+      pickerReady: false,
+      pickerScroll: 0,
+      pickerViewportHeight: 0,
+      pickerPage: 1,
+      pickerPageCount: 0,
+      pageSizeLabel: cfg.pageSizeLabel || "",
+      init: function() {
+        var self = this;
+        root = this.$el;
+        query = window.matchMedia("(min-width: " + BREAKPOINTS.md + "rem)");
+        onQuery = function() {
+          self.compact = !query.matches;
+          if (!self.compact) self.picker = null;
+        };
+        onQuery();
+        query.addEventListener("change", onQuery);
+      },
+      destroy: function() {
+        if (query && onQuery) query.removeEventListener("change", onQuery);
+      },
+      // -- the page rows ----------------------------------------------
+      pageRows: function() {
+        var count = this.pickerPageCount;
+        var start = Math.max(0, Math.floor((this.pickerScroll - MIN_BUFFER) / ITEM_SIZE));
+        var end = Math.min(count, Math.ceil((this.pickerScroll + this.pickerViewportHeight + MAX_BUFFER) / ITEM_SIZE));
+        var list = [];
+        for (var i = start; i < end; i++) list.push(i + 1);
+        return list;
+      },
+      pageRowsHeight: function() {
+        return this.pickerPageCount * ITEM_SIZE + "px";
+      },
+      pageRowsOffset: function() {
+        var rendered = this.pageRows();
+        return "translateY(" + (rendered.length ? (rendered[0] - 1) * ITEM_SIZE : 0) + "px)";
+      },
+      pageHref: function(page) {
+        if (rows.hrefTemplate) return fill(rows.hrefTemplate, page);
+        if (rows.hrefs) return rows.hrefs[page - 1] || null;
+        return null;
+      },
+      pageLabel: function(page) {
+        var template = page === rows.page ? rows.currentPageLabel : rows.pageLabel;
+        return template ? fill(template, page) : String(page);
+      },
+      // -- the modals ---------------------------------------------------
+      /** A picker modal has opened: centre the selected row, then reveal. */
+      pickerShown: function(modal2, name) {
+        var self = this;
+        this.pickerReady = false;
+        var source = name === "page" && modal2.querySelector("[data-tedi-pagination-picker]");
+        if (source) {
+          rows = JSON.parse(source.dataset.tediPaginationPicker);
+          this.pickerPage = rows.page;
+          this.pickerPageCount = rows.pageCount;
+        }
+        this.$nextTick(function() {
+          var viewport2 = modal2.querySelector(".tedi-pagination-option-picker-modal__viewport");
+          if (!viewport2) {
+            self.pickerReady = true;
+            return;
+          }
+          self.pickerViewportHeight = viewport2.clientHeight;
+          var selected = name === "page" ? self.pickerPage - 1 : Array.prototype.indexOf.call(
+            viewport2.querySelectorAll(".tedi-pagination-option-picker-modal__item"),
+            viewport2.querySelector(".tedi-pagination-option-picker-modal__item--selected")
+          );
+          var offset = selected < 0 ? 0 : Math.max(0, (selected + 0.5) * ITEM_SIZE - viewport2.clientHeight / 2);
+          viewport2.scrollTop = offset;
+          self.pickerScroll = viewport2.scrollTop;
+          self.pickerReady = true;
+        });
+      },
+      /** A picker modal has closed, by any route. */
+      pickerHidden: function(name) {
+        if (this.picker === name) this.picker = null;
+        this.pickerReady = false;
+        this.pickerScroll = 0;
+      },
+      /**
+       * `handlePageSizeChange()`: hand the value to the page-size `<select>`
+       * so whatever is bound to it (`wire:model`, a form) follows.
+       */
+      selectPageSize: function(value, label) {
+        var select = root && root.querySelector("select[data-tedi-pagination-page-size]");
+        if (select && select.value !== value) {
+          select.value = value;
+          select.dispatchEvent(new Event("input", { bubbles: true }));
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        this.pageSizeLabel = label;
+        this.picker = null;
       }
     };
   }
@@ -3846,6 +4949,133 @@
     };
   }
 
+  // resources/js/src/tabs-list.js
+  var OVERFLOW_CLASS = "tedi-tabs-list__items--overflow";
+  var TAB_SELECTOR = '[role="tab"]';
+  function tabsList(config = {}) {
+    const overflowMode = config.overflowMode === "scroll" ? "scroll" : "dropdown";
+    let host = null;
+    let list = null;
+    let resize = null;
+    let mutation = null;
+    let onScroll = null;
+    let state = null;
+    const triggers = () => {
+      if (!list) return [];
+      return Array.from(list.querySelectorAll(TAB_SELECTOR)).filter((el) => el.closest('[role="tablist"]') === list);
+    };
+    const trigger = (id) => triggers().find((el) => el.id === id) || null;
+    const readTabs = () => {
+      state.tediTabs = triggers().map((el) => ({
+        id: el.id,
+        disabled: el.hasAttribute("disabled") || el.getAttribute("aria-disabled") === "true",
+        label: (el.textContent || "").trim()
+      }));
+    };
+    const checkOverflow = () => {
+      if (!host || !list || list.clientWidth === 0) return;
+      const wasCollapsed = list.classList.contains(OVERFLOW_CLASS);
+      if (wasCollapsed) list.classList.remove(OVERFLOW_CLASS);
+      const naturalWidth = list.scrollWidth;
+      if (wasCollapsed) list.classList.add(OVERFLOW_CLASS);
+      state.tediIsOverflowing = naturalWidth > host.clientWidth;
+    };
+    const updateScrollFade = () => {
+      if (overflowMode !== "scroll" || !list) return;
+      state.tediCanScrollStart = list.scrollLeft > 0;
+      state.tediCanScrollEnd = Math.ceil(list.scrollLeft + list.clientWidth) < list.scrollWidth;
+    };
+    const scrollActiveIntoView = () => {
+      const el = trigger(state.tediActiveTab);
+      if (!el) return;
+      el.scrollIntoView({ block: "nearest", inline: "nearest" });
+      updateScrollFade();
+    };
+    const measure = () => {
+      if (overflowMode === "scroll") {
+        updateScrollFade();
+      } else {
+        checkOverflow();
+      }
+    };
+    return {
+      tediOverflowMode: overflowMode,
+      tediIsOverflowing: false,
+      tediCanScrollStart: false,
+      tediCanScrollEnd: false,
+      /** [{ id, disabled, label }] for every trigger, in DOM order. */
+      tediTabs: [],
+      init() {
+        var _a2, _b;
+        state = this;
+        host = this.$el;
+        list = host.querySelector('[role="tablist"]');
+        if (!list) return;
+        readTabs();
+        if (overflowMode === "dropdown") {
+          checkOverflow();
+        } else {
+          onScroll = () => updateScrollFade();
+          list.addEventListener("scroll", onScroll, { passive: true });
+          updateScrollFade();
+          this.$watch("tediActiveTab", () => this.$nextTick(scrollActiveIntoView));
+          scrollActiveIntoView();
+        }
+        if (typeof ResizeObserver !== "undefined") {
+          resize = new ResizeObserver(measure);
+          resize.observe(host);
+        }
+        (_b = (_a2 = document.fonts) == null ? void 0 : _a2.ready) == null ? void 0 : _b.then(measure);
+        if (typeof MutationObserver !== "undefined") {
+          mutation = new MutationObserver(() => {
+            readTabs();
+            measure();
+          });
+          mutation.observe(list, {
+            childList: true,
+            subtree: true,
+            characterData: true,
+            attributes: true,
+            attributeFilter: ["disabled", "aria-disabled"]
+          });
+        }
+      },
+      destroy() {
+        resize == null ? void 0 : resize.disconnect();
+        mutation == null ? void 0 : mutation.disconnect();
+        if (list && onScroll) list.removeEventListener("scroll", onScroll);
+        host = null;
+        list = null;
+      },
+      tediShowMore() {
+        return overflowMode === "dropdown" && this.tediIsOverflowing && this.tediTabs.length > 1;
+      },
+      tediMoreItems() {
+        const active2 = this.tediActiveTab;
+        return this.tediTabs.filter((tab) => tab.id !== active2);
+      },
+      /** The trigger's child nodes, cloned for a menu item. */
+      tediOverflowContent(id) {
+        const el = trigger(id);
+        return el ? Array.from(el.childNodes).map((node) => node.cloneNode(true)) : [];
+      },
+      /**
+       * A menu item was activated (click, or Enter / Space through the
+       * dropdown's keyboard layer). `close` is the dropdown's hide.
+       */
+      tediMoreSelect(item, close2) {
+        if (item.disabled) return;
+        const el = trigger(item.id);
+        if (el) {
+          el.click();
+        } else {
+          this.tediSelect(item.id);
+        }
+        close2();
+      }
+    };
+  }
+
   // resources/js/src/sidenav.js
   var KEEP_ACTIVE_SELECTOR = 'tedi-sidenav-overlay, tedi-toast-container, [id^="tedi-toast-announcer-"]';
   var TOGGLE_SELECTOR = "button[tedi-sidenav-toggle]:not(.tedi-sidenav-toggle--hidden)";
@@ -4003,6 +5233,176 @@
           );
         }
         target.focus();
+      }
+    };
+  }
+
+  // resources/js/src/slider.js
+  function slider(config = {}) {
+    const { formats = null, disabled = false } = config;
+    return {
+      sliderValue: 0,
+      sliderMin: 0,
+      sliderMax: 100,
+      sliderStep: 1,
+      sliderHovered: false,
+      sliderFocused: false,
+      sliderDragging: false,
+      _sliderRoot: null,
+      _sliderOffMorph: null,
+      _sliderOnReset: null,
+      _sliderForm: null,
+      _sliderEndDrag: null,
+      _sliderListeners: [],
+      init() {
+        this._sliderRoot = this.$el;
+        this._sliderEndDrag = () => this.sliderEndDrag();
+        const input = this._sliderInput();
+        if (input) {
+          const on = (event, handler) => {
+            input.addEventListener(event, handler);
+            this._sliderListeners.push(() => input.removeEventListener(event, handler));
+          };
+          on("input", () => this.sliderSync());
+          on("change", () => this.sliderSync());
+          on("mouseenter", () => {
+            this.sliderHovered = true;
+          });
+          on("mouseleave", () => {
+            this.sliderHovered = false;
+          });
+          on("focus", () => {
+            this.sliderFocused = true;
+          });
+          on("blur", () => {
+            this.sliderFocused = false;
+          });
+          on("pointerdown", () => this.sliderPointerDown());
+          this._sliderWatchValue(input);
+        }
+        this.sliderSync();
+        this.$nextTick(() => this.sliderSync());
+        const livewire = window.Livewire;
+        if (livewire && typeof livewire.hook === "function") {
+          const off = livewire.hook("morph.updated", ({ el }) => {
+            if (el && this._sliderRoot.contains(el)) {
+              this.$nextTick(() => this.sliderSync());
+              setTimeout(() => this.sliderSync());
+            }
+          });
+          this._sliderOffMorph = typeof off === "function" ? off : null;
+        }
+        this._sliderForm = this._sliderRoot.closest("form");
+        if (this._sliderForm) {
+          this._sliderOnReset = () => setTimeout(() => this.sliderSync());
+          this._sliderForm.addEventListener("reset", this._sliderOnReset);
+        }
+      },
+      destroy() {
+        var _a2;
+        this.sliderEndDrag();
+        this._sliderListeners.forEach((off) => off());
+        this._sliderListeners = [];
+        (_a2 = this._sliderOffMorph) == null ? void 0 : _a2.call(this);
+        this._sliderOffMorph = null;
+        if (this._sliderForm && this._sliderOnReset) this._sliderForm.removeEventListener("reset", this._sliderOnReset);
+        this._sliderForm = null;
+        this._sliderOnReset = null;
+      },
+      /**
+       * A value written from script fires no `input` event: `x-model` and
+       * `wire:model` do exactly that when their property changes (a paired
+       * number field, a server-side update). Upstream's `value` model
+       * re-renders on such a write, so the setters are wrapped on this one
+       * input to re-sync after it. The instance properties are removed
+       * again in destroy(), which restores the prototype's.
+       */
+      _sliderWatchValue(input) {
+        ["value", "valueAsNumber"].forEach((name) => {
+          const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, name);
+          if (!native || !native.set || Object.prototype.hasOwnProperty.call(input, name)) return;
+          const self = this;
+          Object.defineProperty(input, name, {
+            configurable: true,
+            enumerable: native.enumerable,
+            get() {
+              return native.get.call(this);
+            },
+            set(next) {
+              native.set.call(this, next);
+              self.sliderSync();
+            }
+          });
+          this._sliderListeners.push(() => {
+            delete input[name];
+          });
+        });
+      },
+      _sliderInput() {
+        var _a2;
+        return ((_a2 = this._sliderRoot) == null ? void 0 : _a2.querySelector(".tedi-slider__input")) || null;
+      },
+      /**
+       * handleInput(): read the value off the input — and the range, so a
+       * morph that changes `min` / `max` / `step` is followed too.
+       */
+      sliderSync() {
+        const input = this._sliderInput();
+        if (!input) return;
+        const number = (name, fallback) => {
+          const raw = input.getAttribute(name);
+          const parsed = raw === null || raw.trim() === "" ? NaN : Number(raw);
+          return Number.isFinite(parsed) ? parsed : fallback;
+        };
+        this.sliderMin = number("min", this.sliderMin);
+        this.sliderMax = number("max", this.sliderMax);
+        this.sliderStep = number("step", this.sliderStep);
+        const next = input.valueAsNumber;
+        if (!Number.isNaN(next)) this.sliderValue = next;
+      },
+      /** clampedValue() */
+      get sliderClamped() {
+        return Math.min(this.sliderMax, Math.max(this.sliderMin, this.sliderValue));
+      },
+      /** progress() — guards max === min, as upstream does. */
+      get sliderProgress() {
+        const min = this.sliderMin;
+        const max = this.sliderMax;
+        return max === min ? 0 : (this.sliderClamped - min) / (max - min) * 100;
+      },
+      /** progressStyle(), for `x-bind:style` on the track. */
+      get sliderProgressStyle() {
+        return {
+          "--tedi-slider-progress": this.sliderProgress + "%",
+          "--tedi-slider-progress-ratio": String(this.sliderProgress / 100)
+        };
+      },
+      /** formattedValue() */
+      get sliderFormatted() {
+        const value = this.sliderClamped;
+        if (Array.isArray(formats) && this.sliderStep > 0) {
+          const text = formats[Math.round((value - this.sliderMin) / this.sliderStep)];
+          if (typeof text === "string") return text;
+        }
+        return String(value);
+      },
+      /** tooltipOpen() — canShowTooltip() is decided on the server. */
+      get sliderTooltipOpen() {
+        return !disabled && (this.sliderHovered || this.sliderFocused || this.sliderDragging);
+      },
+      /** handlePointerDown() */
+      sliderPointerDown() {
+        var _a2;
+        if (disabled || ((_a2 = this._sliderInput()) == null ? void 0 : _a2.disabled)) return;
+        this.sliderDragging = true;
+        window.addEventListener("pointerup", this._sliderEndDrag);
+        window.addEventListener("pointercancel", this._sliderEndDrag);
+      },
+      sliderEndDrag() {
+        this.sliderDragging = false;
+        if (!this._sliderEndDrag) return;
+        window.removeEventListener("pointerup", this._sliderEndDrag);
+        window.removeEventListener("pointercancel", this._sliderEndDrag);
       }
     };
   }
@@ -4661,6 +6061,68 @@
         });
       }
     });
+  }
+
+  // resources/js/src/text-editor.js
+  var stylesheets = /* @__PURE__ */ new Map();
+  function loadStylesheet(href) {
+    if (!href) return Promise.resolve();
+    if (!stylesheets.has(href)) {
+      const existing = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).find(
+        (link) => link.href === new URL(href, document.baseURI).href
+      );
+      stylesheets.set(
+        href,
+        existing ? Promise.resolve() : new Promise((resolve) => {
+          const link = document.createElement("link");
+          link.rel = "stylesheet";
+          link.href = href;
+          link.onload = () => resolve();
+          link.onerror = () => resolve();
+          document.head.insertBefore(
+            link,
+            document.head.querySelector('link[rel="stylesheet"], style')
+          );
+        })
+      );
+    }
+    return stylesheets.get(href);
+  }
+  function textEditor(config = {}) {
+    return {
+      editorValue: "",
+      // Declared so Alpine keeps them on this scope (CONVENTIONS.md §8).
+      _textEditor: null,
+      _textEditorDestroyed: false,
+      init() {
+        var _a2;
+        const root = this.$el;
+        this.editorValue = (_a2 = root.getAttribute("data-value")) != null ? _a2 : "";
+        Promise.all([import(config.module), loadStylesheet(config.style)]).then(([module]) => {
+          var _a3, _b;
+          if (this._textEditorDestroyed || !root.isConnected) return;
+          this._textEditor = module.mount(
+            root,
+            { modules: (_a3 = config.modules) != null ? _a3 : null, labels: (_b = config.labels) != null ? _b : {} },
+            {
+              get: () => this.editorValue,
+              set: (value) => {
+                this.editorValue = value;
+              },
+              watch: (callback) => this.$watch("editorValue", callback)
+            }
+          );
+        }).catch((error) => {
+          console.error("[tedi:text-editor] could not load the editor module", error);
+        });
+      },
+      destroy() {
+        var _a2;
+        this._textEditorDestroyed = true;
+        (_a2 = this._textEditor) == null ? void 0 : _a2.destroy();
+        this._textEditor = null;
+      }
+    };
   }
 
   // resources/js/src/toast-container.js
@@ -5388,7 +6850,7 @@
     el.value = value;
     return true;
   }
-  function afterShow(component, el, callback, attempts = 10) {
+  function afterShow2(component, el, callback, attempts = 10) {
     component.$nextTick(() => {
       const step = (left) => {
         const target = el();
@@ -5483,7 +6945,7 @@
         this._listenFocusOut();
         this._link();
         this._root.dispatchEvent(new CustomEvent("tedi-inline-edit:edit-start", { bubbles: true }));
-        afterShow(this, () => this._editor(), () => {
+        afterShow2(this, () => this._editor(), () => {
           var _a2;
           if (focusControl && this.editing) {
             const editor = this._editor();
@@ -5557,7 +7019,7 @@
         );
         this._leaving = false;
         if (restoreFocus) {
-          afterShow(this, () => this._trigger(), () => {
+          afterShow2(this, () => this._trigger(), () => {
             var _a2;
             return (_a2 = this._trigger()) == null ? void 0 : _a2.focus();
           });
@@ -5782,6 +7244,8 @@
   function register(Alpine) {
     Alpine.data("tediBreakpoint", breakpoint);
     Alpine.data("tediCarousel", carousel);
+    Alpine.data("tediCategorySearch", categorySearch);
+    Alpine.data("tediCategorySearchCategory", categorySearchCategory);
     Alpine.data("tediOverlay", overlay);
     Alpine.data("tediDropdown", dropdown);
     Alpine.data("tediFilter", filter);
@@ -5799,6 +7263,9 @@
     Alpine.data("tediProcessTimeline", processTimeline);
     Alpine.data("tediRating", rating);
     Alpine.data("tediDateField", dateField);
+    Alpine.data("tediTimeField", timeField);
+    Alpine.data("tediFieldOverlay", fieldOverlay);
+    Alpine.data("tediPagination", pagination);
     Alpine.data("tediToastContainer", toastContainer);
     Alpine.data("tediNumberField", numberField);
     Alpine.data("tediDockPanel", dockPanel);
@@ -5810,6 +7277,9 @@
     Alpine.data("tediFileDropzone", fileDropzone);
     Alpine.data("tediInlineEdit", inlineEdit);
     Alpine.data("tediScrollSpy", scrollSpy);
+    Alpine.data("tediTextEditor", textEditor);
+    Alpine.data("tediTabsList", tabsList);
+    Alpine.data("tediSlider", slider);
     Alpine.data("tediMapDropdown", mapDropdown);
   }
   if (window.Alpine) {

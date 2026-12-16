@@ -15,15 +15,33 @@
     the wrapper — put it on a nested <tedi:date-input> if you need the binding, or
     bind the calendar's day buttons directly.
 
-    SUBSET — the overlay:
-    * **Popover positioning is dropped** (CONVENTIONS.md §7 item 3). Angular mounts
-      the calendar through `CdkConnectedOverlay`. Here `.tedi-date-field__overlay`
-      renders under an explicit `open` prop, anchored with inline styles to its
-      first position: below the field, start-aligned for `calendar-trigger="input"`
-      and end-aligned otherwise, 4px gap (`FIELD_OVERLAY_GAP`).
-      It cannot stay in the flow: since 8.0 the root is the flex surface row, so an
-      in-flow panel would sit beside the input. CDK's fallback positions (flip
-      above, start-aligned), `hideOnScroll` and re-parenting are not ported.
+    THE OVERLAY PLACEMENT:
+    * Angular mounts the calendar through `cdkConnectedOverlay`. Here
+      `.tedi-date-field__overlay` renders under an explicit `open` prop and the
+      bundled `tediFieldOverlay` places it (resources/js/src/field-overlay.js):
+      upstream's `overlayPositions()` list — the opener's alignment below the
+      `tedi-date-input`, then above it, then the opposite alignment below and
+      above, 4px gap (`FIELD_OVERLAY_GAP`) — with CDK's choice between them
+      (the first that fits the viewport, else the one showing the most), made
+      again on scroll and resize as CDK's default `reposition` strategy does.
+      The anchor is the date input, not this root, as upstream's
+      `cdkOverlayOrigin` is: the panel starts 4px below the input's own box,
+      inside the surface's padding.
+    * The opener's alignment is upstream's `openedBy()` — `end` for the icon
+      button, `start` for a click on the input. The server does not know which
+      one opened the panel, so it reads `calendar-trigger` instead: `input`
+      aligns to the start, `button` to the end. An input-trigger field opened
+      from its icon is start-aligned here and end-aligned upstream.
+    * The panel is `fixed`, like `tediOverlay`'s; CDK re-parents its pane to
+      `<body>` (CONVENTIONS.md §11). Without the JS it stays `absolute`ly
+      anchored to this root at the first position — below, aligned to the
+      field's edge rather than the input's.
+    * `hideOnScroll` (upstream 9.x): a scroll anywhere but inside the panel
+      (which holds the month/year dropdowns here) hides it on the client and
+      dispatches a bubbling `tedi-date-field-close` (`detail.reason:
+      'scroll'`); bind it to set `open` to false (`wire:tedi-date-field-close`).
+      The modal is unaffected, as upstream. Without that binding the panel
+      stays hidden until the server re-renders it from closed to open.
     THE MODAL BRANCH (Angular's `date-field-modal/`):
     * `modal` takes `true`, `false` or a breakpoint name (`sm`|`md`|`lg`|`xl`,
       Angular's `DateFieldModalInput`): the modal below that breakpoint, the
@@ -55,9 +73,10 @@
     * `calendarFullWidth` adds `tedi-date-field-modal--full-width` to the modal
       host and `full-width` to the modal's calendar, never to the popover's —
       Angular applies it in modal mode only.
-    * `fullscreen` is declared but INERT. Upstream's fullscreen rules are
-      `.tedi-modal-dialog--fullscreen[-<bp>]`, which style the service-branch
-      pane; the standalone `.tedi-modal__dialog` has no fullscreen rule, and no
+    * `fullscreen` is declared but INERT. Upstream's fullscreen rules (still
+      so in Angular 10.1.0-rc.4) are `.tedi-modal-dialog--fullscreen[-<bp>]`,
+      which style the service-branch pane and its `cdk-dialog-container` >
+      `.tedi-modal`; the standalone `.tedi-modal__dialog` has no fullscreen rule, and no
       class this component can emit makes it fullscreen. It is declared so it
       does not leak onto the root as a stray attribute (§7 item 1's exception);
       it starts working once `tedi:modal` supports fullscreen.
@@ -105,11 +124,14 @@
       props: `display` (Angular's `displayValue()`) and `tags` (its
       `tagsForMultipleMode()`), per CONVENTIONS.md §5. Format the value however
       your application wants and pass the result.
-    * `disabledMatchers`, `minDate`, `maxDate`, `disablePast`, `disableFuture`,
-      `shouldDisableMonth`, `shouldDisableYear`, `availableDays`,
-      `unavailableDays`, `minYear` and `maxYear` are matcher machinery with no
-      server-side analogue — they collapse into the flat `disabledDays` array of
-      'Y-m-d' strings that <tedi:calendar> already takes.
+    * `disabledMatchers`, `disablePast`, `disableFuture`, `shouldDisableMonth`,
+      `shouldDisableYear`, `availableDays` and `unavailableDays` are matcher
+      machinery with no server-side analogue — they collapse into the flat
+      `disabledDays` array of 'Y-m-d' strings that <tedi:calendar> already
+      takes. `minDate` / `maxDate` (a 'Y-m-d' each; `disablePast` is
+      `min-date` = today) and `minYear` / `maxYear` are forwarded to the
+      calendar as they are, so the header's month/year dropdowns disable and
+      bound their options as upstream's do.
     * The FIELD CONTEXT (Angular 8.0's `TEDI_FIELD_CONTEXT`). Since 8.0 the
       date field paints its own field surface — `tedi-field-surface` and its
       `--invalid` / `--valid` / `--disabled` modifiers, plus
@@ -215,6 +237,14 @@
     'firstDayOfWeek' => 1,
     /** Days that cannot be selected, as 'Y-m-d' strings. */
     'disabledDays' => [],
+    /** Days before this 'Y-m-d' cannot be selected (the date itself can). */
+    'minDate' => null,
+    /** Days after this 'Y-m-d' cannot be selected (the date itself can). */
+    'maxDate' => null,
+    /** Earliest year in the calendar's year dropdown. null → the current year - 100. */
+    'minYear' => null,
+    /** Latest year in the calendar's year dropdown. null → the current year + 20. */
+    'maxYear' => null,
     /** default|small — overrides the wrapping form-field's size. Null inherits it (else `default`). */
     'size' => null,
     /** Whether the clear button shows once the field has a value. Null inherits the form-field's `clearable` (else true). */
@@ -223,6 +253,8 @@
     'invalid' => false,
     /** `name` attribute of the <input>, for native form submission. Omitted when empty. */
     'name' => null,
+    /** Close the calendar popover when the page (or a scrollable ancestor) scrolls; dispatches `tedi-date-field-close`. Not the modal. */
+    'hideOnScroll' => false,
     /** Open the calendar in a modal: true always, false never, sm|md|lg|xl → modal below that breakpoint (resolved in the browser). */
     'modal' => false,
     /** Upstream: make the modal fullscreen (true|false|breakpoint). INERT — the standalone modal has no fullscreen rule; see the header comment. */
@@ -303,6 +335,24 @@
         ? 'sm'
         : 'calc('.max(1, (int) $numberOfMonths).' * var(--tedi-containers-03) + 2 * var(--tedi-borders-01))';
 
+    // overlayPositions(): the opener's alignment below, then above, then the
+    // other alignment below and above (FIELD_OVERLAY_GAP = 4).
+    $overlayAlign = $calendarTrigger === 'input' ? 'start' : 'end';
+    $overlayOpposite = $overlayAlign === 'start' ? 'end' : 'start';
+    $overlayConfig = [
+        'anchor' => '.tedi-date-input',
+        'positions' => ['bottom-'.$overlayAlign, 'top-'.$overlayAlign, 'bottom-'.$overlayOpposite, 'top-'.$overlayOpposite],
+        'gap' => 4,
+        'hideOnScroll' => (bool) $hideOnScroll,
+        // Double quotes: an event name, not a class (IntegrityTest harvests
+        // single-quoted 'tedi-…' literals as classes).
+        'closeEvent' => "tedi-date-field-close",
+    ];
+    $overlayShow = implode(' && ', array_filter([
+        $modalBreakpoint !== null ? '! modalActive' : null,
+        $hideOnScroll ? '! fieldOverlayHidden' : null,
+    ]));
+
     $describedBy = trim(implode(' ', array_merge(
         $fieldContext['describedBy'] ?? [],
         [(string) $attributes->get('aria-describedby', '')],
@@ -347,12 +397,18 @@
     />
 
     @if ($open && $showCalendar && $modalMode !== true)
-        {{-- Angular portals this panel out of the field with CDK, anchored below
-             it: start-aligned for the input trigger, end-aligned for the button
-             (overlayPositions()), FIELD_OVERLAY_GAP = 4px.
+        {{-- Angular portals this panel out of the field with CDK; tediFieldOverlay
+             places it (see the header). The inline styles are the no-JS
+             fallback: below the field, at the first position's alignment.
              Rendered inline, it would be a flex item of the surface row, beside
-             the input; so it is taken out of the flow and anchored the same way. --}}
-        <div class="tedi-date-field__overlay" @if ($modalBreakpoint !== null) x-show="! modalActive" @endif style="position: absolute; top: calc(100% + 4px); {{ $calendarTrigger === 'input' ? 'left' : 'right' }}: 0; z-index: var(--z-index-dropdown)" role="dialog" aria-label="{{ __('tedi::tedi.date-field.calendar-dialog') }}">
+             the input; so it is taken out of the flow either way. --}}
+        <div class="tedi-date-field__overlay"
+            @if ($overlayShow !== '') x-show="{{ $overlayShow }}" @endif
+            style="position: absolute; top: calc(100% + 4px); {{ $overlayAlign === 'start' ? 'left' : 'right' }}: 0; z-index: var(--z-index-dropdown)"
+            role="dialog"
+            aria-label="{{ __('tedi::tedi.date-field.calendar-dialog') }}"
+            x-data="tediFieldOverlay(@js($overlayConfig))"
+        >
             <tedi:calendar
                 :bordered="false"
                 :value="$value"
@@ -366,6 +422,10 @@
                 :required="(bool) $required"
                 :input-disabled="$fieldDisabled"
                 :disabled-days="$disabledDays"
+                :min-date="$minDate"
+                :max-date="$maxDate"
+                :min-year="$minYear"
+                :max-year="$maxYear"
                 :first-day-of-week="$firstDayOfWeek"
             >{{-- one line: .tedi-calendar__footer relies on :empty --}}<x-slot:footer>{{ $footer ?? '' }}</x-slot:footer>
             </tedi:calendar>
@@ -406,6 +466,10 @@
                     :required="(bool) $required"
                     :input-disabled="$fieldDisabled"
                     :disabled-days="$disabledDays"
+                    :min-date="$minDate"
+                    :max-date="$maxDate"
+                    :min-year="$minYear"
+                    :max-year="$maxYear"
                     :first-day-of-week="$firstDayOfWeek"
                 />
             </tedi:modal-content>

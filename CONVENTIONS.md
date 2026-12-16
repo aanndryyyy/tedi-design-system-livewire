@@ -446,9 +446,11 @@ Use the same idiom on plain HTML tags too, so there is one way to do it.
    The single exception is a breakpoint-ish prop whose *name* does not signal
    this (`attachment`'s `verticalBelow`), which is declared and documented as
    inert precisely so it does not leak into the DOM looking like a real
-   attribute. If in doubt, omit. `date-field`'s `modal` is resolved client-side
-   instead (`tediDateField`), because it chooses between two whole branches,
-   both rendered, rather than a class.
+   attribute. If in doubt, omit. `date-field`'s and `time-field`'s `modal`
+   (`tediDateField`, `tediTimeField`) and `pagination`'s compact picker
+   below `md` (`tediPagination`) are resolved client-side instead, because
+   each chooses between two whole branches, both rendered, rather than a
+   class. Without JS the desktop branch shows.
 2. **`output()` events are not re-emitted.** Consumers bind Livewire/Alpine
    listeners directly to the rendered element.
 3. **Tooltip/dropdown/modal positioning** is ported, but by this package's own
@@ -496,8 +498,8 @@ or is shared by several components — currently `tediBreakpoint`,
 `tediFormField`, `tediFileUpload`, `tediProgressBar`, `tediMultiselect`, `tediSearch`,
 `tediModal`, `tediTableOfContents`, `tediTableOfContentsCollapsible`,
 `tediScrollVisibility`, `tediHashTrigger`, `tediSheet`, `tediProcessTimeline`,
-`tediRating`, `tediDateField`, `tediToastContainer`, `tediNumberField`,
-`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav`, `tediSkipLinks`, `tediInlineEdit`, `tediScrollSpy` and `tediMapDropdown`. The header comment
+`tediRating`, `tediDateField`, `tediTimeField`, `tediFieldOverlay`, `tediPagination`, `tediToastContainer`, `tediNumberField`,
+`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav`, `tediSkipLinks`, `tediInlineEdit`, `tediScrollSpy`, `tediCategorySearch`, `tediCategorySearchCategory`, `tediTabsList`, `tediSlider`, `tediMapDropdown` and `tediTextEditor` (a loader only — see "On-demand modules" below). The header comment
 of `resources/js/tedi.js` lists them with one line each.
 
 **The JS layout.** `resources/js/tedi.js` is the entry point and holds nothing
@@ -528,7 +530,9 @@ under `resources/js/src/`, exporting a factory of the same name:
 | `src/rating.js` | `rating` | The rating's hover preview and the live `--selected` / `--hover` classes, star glyph variant and star caption. Reads the checked radio; never writes the value (the radios are native, so `wire:model` / `x-model` own it) |
 | `src/toast-container.js` | `toastContainer`, `TediToast` | Upstream's `ToastService` + `toast-container.component.ts`. Clones a `tedi:toast` `<template>` prototype per toast, keeps the position groups, and runs the timer, pause on hover/focus, exit and close as upstream. Announces through `announcer.js`. The window `tedi-toast` listener and `window.TediToast` are registered once at module load and route to the most recent container, so several containers on a page never duplicate a toast. Slotted server toasts are adopted on init; the root is `wire:ignore`d |
 | `src/number-field.js` | `numberField` | The step buttons (±step, clamped, decimal-safe; fires `input` and `change`), the live disabled / invalid state recomputed on input, after a step and after a Livewire morph, and the polite value announcement |
-| `src/date-field.js` | `dateField` | Resolves a breakpoint-name `modal` on `tedi:date-field`: one `matchMedia` query off `breakpoint.js`'s BREAKPOINTS sets `modalActive`. The popover is `x-show`n off it and the modal's `tediModal` follows it with an `x-effect`. It holds viewport state only, never open state, so a Livewire morph cannot leave a stale flag |
+| `src/date-field.js` | `dateField`, `timeField` | Resolves a breakpoint-name `modal` on `tedi:date-field` (and, as the same factory, `tedi:time-field`): one `matchMedia` query off `breakpoint.js`'s BREAKPOINTS sets `modalActive`. The popover is `x-show`n off it and the modal's `tediModal` follows it with an `x-effect`. It holds viewport state only, never open state, so a Livewire morph cannot leave a stale flag |
+| `src/field-overlay.js` | `fieldOverlay` | Places the server-rendered picker panel of `date-field` / `time-field` (the scope sits on the panel; present = open). CDK's connected-position choice over the component's own position list (`pickConnectedPosition()` in `position.js`): first that fits the viewport, else the most visible; `fixed`, transformed-ancestor origin subtracted, re-chosen on scroll/resize/anchor or panel resize, re-applied when a Livewire morph restores the server's fallback `style`. Optional horizontal push and `hideOnScroll` (hides via `fieldOverlayHidden`, dispatches the configured close event). Private state in a closure |
+| `src/pagination.js` | `pagination` | `pagination`'s compact picker below `md` (`matchMedia`), the `picker` the two option-picker modals follow, the windowed page rows (48px rows, CDK's 240/480px buffers) with hrefs/labels filled from server templates, centring the selected row before reveal, and page-size rows written into the `<select>` |
 | `src/dock-panel.js` | `dockPanel`, `dockPanelSheet` | The community dock panel: collapse state, events, and the mobile presentation — moves the content/footer/action slot nodes between the docked panel and a `tediSheet`-based sheet (`dockPanelSheet` composes `sheet()` by property descriptors and reroutes Escape / drag-dismiss to the panel). Resizable mode: measures the panel and workspace, drives `tediResizer` with upstream's limits, clamps on workspace resize. Restores the server layout on Livewire `morph` and re-applies on `morphed`; private state lives in a closure, not on the Alpine object |
 | `src/resizer.js` | `resizer` | The community resizer: mouse drag of the wrapper's inline width/height between limits; re-applies the size after a Livewire morph. `configure()` / `size()` let `tediDockPanel` drive it |
 | `src/split-pane.js` | `splitPane` | The community split pane: mouse/touch drag and keyboard on the `role="separator"`, live `flex-grow` / `aria-valuenow`, `tedi:ratio-change` / `tedi:close`; re-applies the ratio after a Livewire morph |
@@ -537,7 +541,11 @@ under `resources/js/src/`, exporting a factory of the same name:
 | `src/file-selection.js` | — | Pure helpers shared by `file-upload.js` and `file-dropzone.js`: accept matching, the rejection summary, count-worded messages, the validator call and writing `input.files` |
 | `src/inline-edit.js` | `inlineEdit` | The inline edit's enter / commit / cancel: Enter and Escape on the root (with upstream's exceptions, and React's open-menu Escape), a document `focusout` listener while editing that treats elements named in `aria-controls` / `aria-owns` as inside, focus to the editor on entry and back to the trigger on a keyboard exit, the revert of the editor's values on cancel, and the optional client-side read-view update. The feedback link and `aria-invalid` on the editor's control are re-applied after a Livewire morph |
 | `src/map-dropdown.js` | `mapDropdown` | The community map dropdown (`tedi:map-dropdown`, and `tedi:map-button`'s `dropdown-items`). Composes `overlay` and adds floating-ui's list navigation: DOM focus roves over `role="option"` buttons (arrows wrap, hover focuses on mousemove), the active item takes focus on open, ArrowDown / ArrowUp on the trigger open it, Tab and an outside press close it, Escape does not. Events are dispatched from the root because the panel is teleported (§11). Private state in a closure |
+| `src/text-editor.js` | `textEditor` | The text editor's loader, and nothing else: on init it `import()`s `dist/tedi-text-editor.js` and inserts `dist/tedi-text-editor.css` before the page's other stylesheets (URLs rendered by the Blade component), then calls the module's `mount()`. Owns `editorValue`, which the root's `x-modelable` exposes. The initial value is read from the root's `data-value` in `init()`, never passed in the `x-data` expression (see below) |
 | `src/sidenav.js` | `sidenav` | The sidenav's collapse and mobile-drawer state (item count, drawer offset, scroll lock), formerly inline, and the open drawer's focus trap: focus in, Tab wraps, everything but the nav, the toggle and the kept regions `inert` (upstream's `hideOutside()`), Escape closes, focus returns to the toggle. Property names are unchanged because `tedi:sidenav.item` reads them through Alpine's data stack |
+| `src/tabs-list.js` | `tabsList` | The tab list's overflow: upstream's `checkOverflow()` (natural tablist width measured with the `--overflow` class off) on a `ResizeObserver`, the "More" menu's items (every trigger but the active one, built with `x-for`, each holding a clone of its trigger's content), picking one by clicking its trigger, and scroll mode's fades and scroll-into-view. A `MutationObserver` on the tablist re-reads the triggers, which also covers Livewire morphs; the client-built items sit in a `wire:ignore`d `<tedi-dropdown-content>` |
+| `src/category-search.js` | `categorySearch`, `categorySearchCategory` | The React community category search. React's callbacks become slots and DOM events: `tedi:search` / `tedi:validate-filters` carry `detail.respond(resultOrPromise, getResultCount?)`, which the listener calls synchronously, so sync results skip the loading state as upstream's do. Per-category drafts, results and validation; filter drafts are the form's fields (FormData on submit, `form.reset()` on Clear). The validation slot's rendered content is the app's message, read after Alpine's flush (React reads it in the same commit). Controlled `data-open` / `data-category-id` / `data-minimize-counter` via a MutationObserver. Places the panel like floating-ui's `bottom-start` + `shift` + `size` relative to the root, and moves the bar, panel and live region into the modal for the mobile presentation (restored around a Livewire morph). Focus checks wait for Alpine's x-show, which toggles `display` a frame after the flush. Its method names avoid every name of the dropdown, overlay, modal and form-field scopes nested inside it: a method called from inside one of them resolves `this.x` there first |
+| `src/slider.js` | `slider` | The slider's live value (progress fill, `showCurrentValue` label, thumb tooltip text), hover / focus / drag state, `tedi-slider--dragging`, and the thumb tooltip's open and `trackPosition` state, handed to the nested `tediOverlay` with an `x-effect`. A PHP `valueFormatter` arrives as a server-formatted list, one entry per step. The input's `value` / `valueAsNumber` setters are wrapped on that one input so a script write (`x-model`, `wire:model`) re-syncs, since it fires no `input` event; destroy() deletes the instance properties. State names are `slider…`-prefixed, because the nested overlay scope and a consumer's `x-model` both see them |
 
 A new behaviour is a new file in `src/` plus two lines in `tedi.js` (an import
 and an `Alpine.data()` call). Do not add a second `Alpine.data()` call site.
@@ -556,6 +564,29 @@ non-module, es2017) `dist/tedi.js`. That output is unchanged in kind from
 before the split: consumers still load one plain `<script>`, and `dist/` is
 committed so Composer consumers never run npm. npm was already required for
 the sass build, so esbuild adds a devDependency, not a new prerequisite.
+
+### On-demand modules
+
+A behaviour whose dependency is too large for every page (Quill, for
+`tedi:text-editor`) is a **second esbuild entry point**, not part of
+`tedi.js`: `resources/js/<name>.js` → `dist/tedi-<name>.js`, built as a
+minified ES module (`--format=esm --target=es2020`). The dependency is a
+devDependency in `package.json`, bundled into that file. `tedi.js` registers
+only a small loader `Alpine.data()` that `import()`s the module the first time
+a component initialises, from a URL the Blade component renders with
+`Tedi::asset('tedi-<name>.js')` (so it follows `config('tedi.asset_path')`);
+a stylesheet the dependency needs is copied to `dist/tedi-<name>.css` and
+inserted the same way. `npm run build:js` must leave `tedi.js` free of the
+dependency; a test greps for it (`TextEditorComponentsTest`). The module exports
+a `mount(root, options, model)` that returns `{ destroy }`. Two rules learnt
+from the first one:
+
+- Keep the component's `x-data` expression **identical across renders**. A
+  Livewire morph that changes it makes Alpine re-initialise the component,
+  which mounts the dependency a second time. Values that change per render go
+  in `data-*` attributes; the module observes them with a `MutationObserver`.
+- Mark the subtree the dependency builds `wire:ignore`, and carry the live
+  server state (`invalid`, `disabled`, ARIA) on an element outside it.
 
 Two consequences worth knowing. The bundle is **comment-stripped**, so the
 prose that documents each behaviour lives in `resources/js/` and not in the
@@ -734,6 +765,11 @@ item: its `a[href]` / `button` activates itself on Enter, and preventing the
 default would swallow a link's navigation, so Enter is left to the control and
 the resulting click bubbles to the item. A disabled item swallows its clicks.
 
+A `menuitemradio` / `menuitemcheckbox` item with `aria-checked="true"` counts
+as selected for `setActiveToSelectedOrFirst`, as `aria-selected` does in a
+listbox, so opening lands on the checked item (`tedi:category-search`'s menu,
+React's `defaultActiveIndex`).
+
 **Escape stays in `overlay()`.** It is already a document-level listener there
 that closes and returns focus to the trigger, so neither the trigger's nor the
 item's keydown handler re-binds it — a second handler would fire `hide` twice.
@@ -741,9 +777,14 @@ item's keydown handler re-binds it — a second handler would fire `hide` twice.
 **One structural divergence.** CDK re-parents the pane into a
 `.cdk-overlay-container` at `<body>`. The Blade panel stays where it was
 written and is positioned `fixed` in viewport coordinates. That keeps the markup
-a single tree and each component one root element (§6) — but a panel inside a
-`transform`ed ancestor is then positioned relative to that ancestor. Document it
-on the component; do not work around it by re-parenting.
+a single tree and each component one root element (§6). A `transform`ed
+ancestor becomes the containing block of a `fixed` panel, so `position()`
+measures where `left: 0; top: 0` actually lands and subtracts it: the panel
+still sits on its trigger (a dropdown in a centred `tedi:modal` relies on this).
+Only translation is compensated: under a `scale()` ancestor the panel is off.
+What stays different is that the panel cannot escape that ancestor's
+`overflow` clipping or stacking context. Document that on the component; do
+not work around it by re-parenting.
 
 ### The markup contract
 
@@ -811,6 +852,17 @@ The panel's `x-ref` still resolves, because Alpine follows a teleported element
 back to its scope; but `$dispatch` from inside it starts under `<body>`, so the
 behaviour dispatches from its root element instead. The server render still
 contains the panel with its real class list, inside the template.
+
+### Server-opened panels (`tediFieldOverlay`)
+
+`date-field` and `time-field` render their picker panel under an explicit
+`open` prop, so `tediOverlay`'s open state does not fit them. Their panel
+carries `tediFieldOverlay` instead: it only places the panel it sits on,
+against a sibling `anchor`, with the component's CDK position list (upstream
+mounts both through `cdkConnectedOverlay` rather than
+`overlay-position.util.ts`). The server writes the first position as an
+`absolute` inline-style fallback; the scope replaces it with `fixed`
+coordinates.
 
 ---
 
@@ -896,9 +948,12 @@ Angular remains the source, because that is what the two other trees were ported
 from and re-syncing against two upstreams is how a port drifts.
 
 React's own `community/` tree used to be skipped wholesale. It is now ported on
-request, component by component, under the same rules: `dock-panel` and the
-map components `resizer`, `split-pane`, `map-button`, `button-group`,
-`map-dropdown`, `map-select`, `edit-actions` and `map-info` are ported. `layout/mobile-nav` stays unported: it is deprecated upstream, and
+request, component by component, under the same rules: `dock-panel`,
+`card/card-notification` (as `tedi:community-card-notification`, §12.1's
+naming, because React's `tedi/` ships its successor under the same name),
+`vertical-progress`, `form/category-search` and the map components `resizer`,
+`split-pane`, `map-button`, `button-group`, `map-dropdown`, `map-select`,
+`edit-actions` and `map-info` are ported. `layout/mobile-nav` stays unported: it is deprecated upstream, and
 `<tedi:sidenav.toggle>` already does its job.
 
 Eight things differ, and only these eight.
@@ -1026,11 +1081,16 @@ Sometimes a React-only component is built on a React primitive whose stylesheet
 **collides** with the Angular one this package already ships under the same
 class names. `content/table-card` was the case until Angular 10.0.0 shipped its
 own table card, which this package now ports instead (§13: Angular wins where
-both exist). `tedi:map-button-group` uses it today (its React module styles the
-Angular button group's `.tedi-button-group`), with §12.1's attribute scope on a
-`display: contents` wrapper, because the module styles the root class itself
-and `meta.load-css` only nests selectors as descendants; see
-`map-button-group.composition.scss`. The table card remains the worked example. The table card's rows were React's
+both exist). The rule and the worked example below are kept from it. Three
+components use the technique today: `community-file-dropzone` (§12.1);
+`vertical-progress-item`, whose status circle is React's community `Tag` (that
+sheet collides with nothing here, but its class names are unprefixed (`.tag`),
+so loaded globally it would style any `.tag` on a consumer's page; the same
+attribute scoping keeps it inside the item); and `tedi:map-button-group` (its
+React module styles the Angular button group's `.tedi-button-group`), with
+§12.1's attribute scope on a `display: contents` wrapper, because the module
+styles the root class itself and `meta.load-css` only nests selectors as
+descendants; see `map-button-group.composition.scss`. The table card's rows were React's
 `TextGroupList`, styled by React's `text-group.module.scss`, which also styles
 `.tedi-text-group` and `.tedi-text-group--horizontal`, the classes Angular's
 `<tedi:text-group>` uses. A global `@use` would restyle every Angular text group

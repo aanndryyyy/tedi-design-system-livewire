@@ -77,15 +77,37 @@ class OverlayModalComponentsTest extends TestCase
     /**
      * Angular emits `tedi-modal--bottom`; the vendored SCSS has no rule for it,
      * so CONVENTIONS §4's stylesheet guardrail drops it. `position="bottom"`
-     * therefore emits no position class at all.
+     * emits `--center` (as `top` does, and as the service pane does) and gets
+     * ModalService's bottom placement as inline styles on the dialog.
      */
-    public function test_modal_bottom_position_emits_no_position_class(): void
+    public function test_modal_bottom_position_emits_center_and_inline_placement(): void
     {
         $html = Blade::render('<tedi:modal position="bottom">x</tedi:modal>');
 
-        foreach (['bottom', 'center', 'top', 'left', 'right'] as $position) {
+        $this->assertHasClass('tedi-modal--center', $html, on: 'tedi-modal');
+        foreach (['bottom', 'top', 'left', 'right'] as $position) {
             $this->assertMissingClass('tedi-modal--'.$position, $html, on: 'tedi-modal');
         }
+
+        $dialog = $this->dialogTag($html);
+        $this->assertStringContainsString('style="top: auto; bottom: var(--modal-top-margin); transform: translateX(-50%)"', $dialog);
+
+        // A custom width is kept alongside it.
+        $html = Blade::render('<tedi:modal position="bottom" width="360px">x</tedi:modal>');
+        $dialog = $this->dialogTag($html);
+        $this->assertStringContainsString('style="width: 360px; top: auto; bottom: var(--modal-top-margin); transform: translateX(-50%)"', $dialog);
+
+        // Other positions get no inline placement.
+        $dialog = $this->dialogTag(Blade::render('<tedi:modal>x</tedi:modal>'));
+        $this->assertStringNotContainsString('style=', $dialog);
+    }
+
+    private function dialogTag(string $html): string
+    {
+        $this->assertMatchesRegularExpression('/<div\s+class="tedi-modal__dialog"[^>]*>/s', $html);
+        preg_match('/<div\s+class="tedi-modal__dialog"[^>]*>/s', $html, $matches);
+
+        return $matches[0];
     }
 
     public function test_modal_open_emits_open_class_statically(): void

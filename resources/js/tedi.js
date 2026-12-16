@@ -33,7 +33,9 @@
  *   src/sheet.js              tediSheet — the bottom sheet: open/close, focus, drag and snap points
  *   src/process-timeline.js   tediProcessTimeline — horizontal process timeline falls back to vertical when it overflows
  *   src/rating.js             tediRating — the rating's hover preview and live selected/caption state
- *   src/date-field.js         tediDateField — resolves a breakpoint-name date-field `modal` (popover vs modal)
+ *   src/date-field.js         tediDateField, tediTimeField — resolve a breakpoint-name date-field / time-field `modal` (popover vs modal)
+ *   src/field-overlay.js      tediFieldOverlay — CDK connected-position placement (flip, fallback, hideOnScroll) for the date-field / time-field panel
+ *   src/pagination.js         tediPagination — the compact pager below md and its option-picker modals
  *   src/toast-container.js    tediToastContainer + window.TediToast — ToastService: spawn, time, pause and announce toasts
  *   src/number-field.js       tediNumberField — the step buttons, their live disabled state and the value announcement
  *   src/dock-panel.js         tediDockPanel, tediDockPanelSheet — the community dock panel: collapse, events, mobile sheet presentation, resizable mode
@@ -45,11 +47,18 @@
  *   src/file-selection.js     the pure helpers file-upload and file-dropzone share (accept matching, rejection summary, input files)
  *   src/inline-edit.js        tediInlineEdit — enter, commit and cancel an inline edit: keys, focus-out, revert, focus return
  *   src/scroll-spy.js         tediScrollSpy — which section is being read (a TOC's activeId) and scrollToSection(id)
+ *   src/text-editor.js        tediTextEditor — the text editor's LOADER only: imports dist/tedi-text-editor.js
+ *                             (Quill + the editor, built from resources/js/text-editor.js) on first use
+ *   src/category-search.js    tediCategorySearch, tediCategorySearchCategory — the community category search: categories, text and filter searches through DOM events, the panel and the mobile modal
+ *   src/tabs-list.js          tediTabsList — the tab list's "More" dropdown and scroll fades
+ *   src/slider.js             tediSlider — the slider's live value, progress fill, dragging state and thumb tooltip
  *   src/map-dropdown.js       tediMapDropdown — tediOverlay + the community map dropdown's list navigation (map-dropdown, map-button)
  */
 import { breakpoint } from './src/breakpoint.js';
 import { carousel } from './src/carousel.js';
-import { dateField } from './src/date-field.js';
+import { categorySearch, categorySearchCategory } from './src/category-search.js';
+import { dateField, timeField } from './src/date-field.js';
+import { fieldOverlay } from './src/field-overlay.js';
 import { dockPanel, dockPanelSheet } from './src/dock-panel.js';
 import { dropdown } from './src/dropdown.js';
 import { fileUpload } from './src/file-upload.js';
@@ -60,18 +69,22 @@ import { modal } from './src/modal.js';
 import { multiselect } from './src/multiselect.js';
 import { numberField } from './src/number-field.js';
 import { overlay } from './src/overlay.js';
+import { pagination } from './src/pagination.js';
 import { processTimeline } from './src/process-timeline.js';
 import { progressBar } from './src/progress-bar.js';
 import { rating } from './src/rating.js';
 import { resizer } from './src/resizer.js';
 import { scrollSpy } from './src/scroll-spy.js';
 import { scrollVisibility } from './src/scroll-visibility.js';
+import { tabsList } from './src/tabs-list.js';
 import { sheet } from './src/sheet.js';
 import { sidenav } from './src/sidenav.js';
 import { skipLinks } from './src/skip-links.js';
+import { slider } from './src/slider.js';
 import { search } from './src/search.js';
 import { splitPane } from './src/split-pane.js';
 import { tableOfContents, tableOfContentsCollapsible } from './src/table-of-contents.js';
+import { textEditor } from './src/text-editor.js';
 import { toastContainer } from './src/toast-container.js';
 import { fileDropzone } from './src/file-dropzone.js';
 import { inlineEdit } from './src/inline-edit.js';
@@ -80,6 +93,8 @@ import { mapDropdown } from './src/map-dropdown.js';
 function register(Alpine) {
     Alpine.data('tediBreakpoint', breakpoint);
     Alpine.data('tediCarousel', carousel);
+    Alpine.data('tediCategorySearch', categorySearch);
+    Alpine.data('tediCategorySearchCategory', categorySearchCategory);
     Alpine.data('tediOverlay', overlay);
     Alpine.data('tediDropdown', dropdown);
     Alpine.data('tediFilter', filter);
@@ -97,6 +112,9 @@ function register(Alpine) {
     Alpine.data('tediProcessTimeline', processTimeline);
     Alpine.data('tediRating', rating);
     Alpine.data('tediDateField', dateField);
+    Alpine.data('tediTimeField', timeField);
+    Alpine.data('tediFieldOverlay', fieldOverlay);
+    Alpine.data('tediPagination', pagination);
     Alpine.data('tediToastContainer', toastContainer);
     Alpine.data('tediNumberField', numberField);
     Alpine.data('tediDockPanel', dockPanel);
@@ -108,6 +126,9 @@ function register(Alpine) {
     Alpine.data('tediFileDropzone', fileDropzone);
     Alpine.data('tediInlineEdit', inlineEdit);
     Alpine.data('tediScrollSpy', scrollSpy);
+    Alpine.data('tediTextEditor', textEditor);
+    Alpine.data('tediTabsList', tabsList);
+    Alpine.data('tediSlider', slider);
     Alpine.data('tediMapDropdown', mapDropdown);
 }
 

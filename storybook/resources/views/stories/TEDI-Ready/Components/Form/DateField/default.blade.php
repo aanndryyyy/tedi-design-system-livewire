@@ -14,6 +14,8 @@
         'size' => '',
         'selectionLevel' => 'days',
         'monthYearSelectType' => 'dropdown',
+        'minYear' => '',
+        'maxYear' => '',
         'placeholder' => '',
         'formFieldClearable' => true,
         'clearable' => '',
@@ -31,6 +33,7 @@
         'visibleTagCount' => '',
         'firstDayOfWeek' => 1,
         'open' => false,
+        'hideOnScroll' => false,
         'modal' => false,
         'fullscreen' => false,
         'calendarFullWidth' => false,
@@ -146,13 +149,31 @@
             ],
         ],
         'monthYearSelectType' => [
-            'description' => 'How the popover header exposes month/year picking. `dropdown` shows two dropdowns; `grid` drills into a month/year grid when the header label is clicked. In this Blade port `dropdown` renders the trigger only — the listbox panel needs an overlay component this package does not ship.',
+            'description' => 'How the popover header exposes month/year picking. `dropdown` shows two dropdowns; `grid` drills into a month/year grid when the header label is clicked. In this Blade port picking a month or year dispatches `tedi-calendar-month-change` / `tedi-calendar-year-change` for the owner to re-render with.',
             'control' => ['type' => 'radio'],
             'options' => ['dropdown', 'grid'],
             'table' => [
                 'category' => 'Date Field inputs',
                 'type' => ['summary' => '"dropdown" | "grid"'],
                 'defaultValue' => ['summary' => 'dropdown'],
+            ],
+        ],
+        'minYear' => [
+            'description' => "Earliest year offered in the calendar's year grid/dropdown. Leave empty to default to 100 years before the current year.",
+            'control' => ['type' => 'number'],
+            'table' => [
+                'category' => 'Date Field inputs',
+                'type' => ['summary' => 'number | null'],
+                'defaultValue' => ['summary' => 'null'],
+            ],
+        ],
+        'maxYear' => [
+            'description' => "Latest year offered in the calendar's year grid/dropdown. Leave empty to default to 20 years after the current year.",
+            'control' => ['type' => 'number'],
+            'table' => [
+                'category' => 'Date Field inputs',
+                'type' => ['summary' => 'number | null'],
+                'defaultValue' => ['summary' => 'null'],
             ],
         ],
         'placeholder' => [
@@ -274,6 +295,15 @@
                 'defaultValue' => ['summary' => 'false'],
             ],
         ],
+        'hideOnScroll' => [
+            'description' => 'Closes the calendar popover when the page (or a scrollable ancestor) scrolls. Scrolling inside the calendar or its nested year/month dropdown keeps it open. Only affects the popover, not the modal. In this port the panel hides itself and dispatches `tedi-date-field-close` (`detail.reason: "scroll"`) for you to set `open` to false.',
+            'control' => ['type' => 'boolean'],
+            'table' => [
+                'category' => 'Date Field inputs',
+                'type' => ['summary' => 'boolean'],
+                'defaultValue' => ['summary' => 'false'],
+            ],
+        ],
         'modal' => [
             'description' => 'Opens the calendar in a modal (with explicit Cancel/Confirm) instead of the popover. `true` always uses the modal, `false` never; a breakpoint name (`sm | md | lg | xl`) uses the modal below that breakpoint and the popover from it upward.',
             'control' => ['type' => 'select'],
@@ -309,12 +339,13 @@
 {{--
     Angular's argTypes also expose `localeCode` (§0.5), `useNativePicker`
     (a breakpoint prop, CONVENTIONS.md §7 item 1),
-    `hideOnScroll` / `closeOnSelect` (runtime only), `formatDate` / `parseDate`
-    (JS callables) and the matcher machinery (`disabledMatchers`, `minDate`,
-    `maxDate`, `disablePast`, `disableFuture`, `availableDays`,
-    `unavailableDays`, `shouldDisableMonth`, `shouldDisableYear`, `minYear`,
-    `maxYear`, `initialMonth`). All are dropped rather than declared as inert
-    controls (CONTRACT.md §5).
+    `closeOnSelect` (runtime only), `formatDate` / `parseDate`
+    (JS callables) and the matcher machinery (`disabledMatchers`,
+    `disablePast`, `disableFuture`, `availableDays`, `unavailableDays`,
+    `shouldDisableMonth`, `shouldDisableYear`, `initialMonth`). All are dropped
+    rather than declared as inert controls (CONTRACT.md §5). `minDate` /
+    `maxDate` are props of <tedi:date-field>, but Angular gives them no
+    control either (`control: false`).
 
     `display`, `visibleTagCount` and `open` are added instead: they stand in for
     Angular signals a server render cannot hold (CONVENTIONS.md §5).
@@ -334,6 +365,8 @@
         :clearable="$clearable === '' ? null : (bool) $clearable"
         :selection-level="$selectionLevel"
         :month-year-select-type="$monthYearSelectType"
+        :min-year="filled($minYear) ? (int) $minYear : null"
+        :max-year="filled($maxYear) ? (int) $maxYear : null"
         :placeholder="$placeholder"
         :input-disabled="(bool) $inputDisabled"
         :read-only="(bool) $readOnly"
@@ -349,6 +382,7 @@
         :visible-tag-count="filled($visibleTagCount) ? (int) $visibleTagCount : null"
         :first-day-of-week="(int) $firstDayOfWeek"
         :open="(bool) $open"
+        :hide-on-scroll="(bool) $hideOnScroll"
         :modal="$modal"
         :fullscreen="$fullscreen"
         :calendar-full-width="(bool) $calendarFullWidth"

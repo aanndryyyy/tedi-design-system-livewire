@@ -13,6 +13,7 @@
     'args' => [
         'position' => 'top',
         'open' => false,
+        'trackPosition' => false,
     ],
     'argTypes' => [
         'position' => [
@@ -40,12 +41,21 @@
                 'defaultValue' => ['summary' => 'false'],
             ],
         ],
+        'trackPosition' => [
+            'control' => 'boolean',
+            'description' => 'While open, continuously reposition the tooltip so it follows a moving origin (e.g. a dragging slider thumb).',
+            'table' => [
+                'category' => 'tooltip',
+                'type' => ['summary' => 'boolean'],
+                'defaultValue' => ['summary' => 'false'],
+            ],
+        ],
     ],
 ])
 
 <tedi:row justify-items="center">
     <tedi:col>
-        <tedi:tooltip open-with="none" :position="$position" :open="(bool) $open">
+        <tedi:tooltip open-with="none" :position="$position" :open="(bool) $open" :track-position="(bool) $trackPosition">
             <tedi:tooltip-trigger :interactive="false">
                 <tedi:button
                     x-on:click="toggle()"

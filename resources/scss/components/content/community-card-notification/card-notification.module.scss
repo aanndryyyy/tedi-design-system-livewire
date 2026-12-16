@@ -1,0 +1,38 @@
+// Vendored verbatim from
+// react/src/community/components/card/card-notification/card-notification.module.scss.
+//
+// Token check (CONVENTIONS.md §13.1): the four `--card-content-padding-*`
+// properties are not core tokens. React's CardContent writes them inline on
+// the wrapper (`getPaddingCssVariables()`), and so does
+// `<tedi:community-card-notification>`; each also has a 1rem fallback.
+//
+// One rule in here is DEAD in this package and is kept unedited on purpose
+// (CONVENTIONS.md §13.3): `[data-name='card-header'] + &` keys on React's
+// `data-name` attribute, which `<tedi:card-header>` (Angular markup) does not
+// render. Its `margin-top: -1px` only merges the alert's top border with a
+// header's bottom border.
+//
+// Must load after `alert.component`: `.card__notification` overrides
+// `.tedi-alert`'s padding, side borders and radius at equal specificity.
+
+.card__notification-content {
+  z-index: 1;
+  padding: 0; // force the content padding to be 0 because we use the padding of the notification component
+
+  [data-name='card-header'] + & {
+    margin-top: -1px;
+  }
+
+  &:last-child {
+    margin-bottom: -1px;
+  }
+}
+
+.card__notification {
+  padding: var(--card-content-padding-top, 1rem) var(--card-content-padding-right, 1rem)
+    var(--card-content-padding-bottom, 1rem) var(--card-content-padding-left, 1rem); // inherit the padding from the card component
+
+  border-right: none;
+  border-left: none;
+  border-radius: 0;
+}

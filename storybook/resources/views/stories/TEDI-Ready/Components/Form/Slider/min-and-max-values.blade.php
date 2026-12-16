@@ -1,7 +1,7 @@
 @storybook([
     'name' => 'Min And Max Values',
     'order' => 3,
-    'status' => 'subset',
+    'status' => 'stable',
     'args' => [
         'inputId' => 'slider-min-max',
         'ariaLabel' => 'Väärtus',
