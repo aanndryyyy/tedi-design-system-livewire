@@ -435,8 +435,12 @@ export function dropdown(config) {
             var self = this;
             var items = this.items();
 
+            // `aria-checked` is a `menuitemradio`'s selection (the category
+            // search's menu, React's `defaultActiveIndex`).
             var selected = items.findIndex(function (item) {
-                return self._target(item).getAttribute('aria-selected') === 'true';
+                var target = self._target(item);
+                return target.getAttribute('aria-selected') === 'true'
+                    || target.getAttribute('aria-checked') === 'true';
             });
 
             if (selected !== -1 && !this._isDisabled(items[selected])) {

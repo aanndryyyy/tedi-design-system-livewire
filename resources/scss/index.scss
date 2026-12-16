@@ -193,3 +193,9 @@
 @use 'components/tags/status-badge/status-badge.component';
 @use 'components/tags/status-indicator/status-indicator.component';
 @use 'components/tags/tag/tag.component';
+// React community CategorySearch (CONVENTIONS.md §13). Last on purpose: it
+// restyles the input group, button, dropdown item and modal parts it is
+// composed of, and upstream's own module loads after theirs. Its three
+// `--category-search-*` properties are component-local (set inline by the
+// component and its script), so the token gate needs nothing from core.
+@use 'components/form/category-search/category-search.module';

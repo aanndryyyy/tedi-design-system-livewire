@@ -39,12 +39,32 @@
   Toggleable, backed by a Livewire component for the open and completed
   steps) and `Community/VerticalProgress/VerticalProgressItem` (all six).
 
+### New: `<tedi:category-search>` (React community `form/category-search`)
+
+- `<tedi:category-search>` and `<tedi:category-search-category>` port React
+  22.0.0-rc.1's community CategorySearch: live text search and per-category
+  filter forms in a non-modal desktop panel or a full-screen mobile modal,
+  with saved drafts and results, `validateFilters`, `searchOnOpen`, controlled
+  category / visibility and `minimizeCounter`. Behaviour is the new
+  `tediCategorySearch` Alpine data. React's callbacks become slots and DOM
+  events (`tedi:search`, `tedi:validate-filters`, `tedi:category-change`,
+  `tedi:open-change`); see the README table for the subset.
+- `max-panel-height` takes a length, percentage or math function and throws on
+  a CSS keyword such as `none`, as React 22 (#1237) narrowed `maxPanelHeight`.
+- Its stylesheet is vendored verbatim; its three `--category-search-*`
+  properties are component-local, so no token is added.
+- `<tedi:search>`'s `button` array takes an `iconSize` key (React's
+  `button.icon.size`).
+- `tediDropdown` opens on a `menuitemradio`'s `aria-checked="true"` item as it
+  does on a listbox's `aria-selected` one.
+- Storybook: `Community/Form/CategorySearch`, all nine React stories.
+
 ### Angular 10.1.0-rc.4 / React 22.0.0-rc.1 sync
 
 Syncs Angular 10.1.0-rc.1 → 10.1.0-rc.4 and React 21.0.1-rc.1 → 22.0.0-rc.1;
 core stays on 6.14.0. No breaking changes in the port. React 22's one breaking
 change (`category-search`'s `maxPanelHeight`) is in a component this package
-does not port.
+did not port at the time; it is ported below, with that change.
 
 Dependencies
 

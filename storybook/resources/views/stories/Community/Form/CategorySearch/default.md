@@ -1,0 +1,1 @@
+This example requires at least 3 characters. Type Kase to see the spinner for two seconds, then two address results; try No match for the empty state. Select an address and click the input to reopen the full saved list. Show search button tries both input variants.

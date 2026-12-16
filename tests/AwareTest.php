@@ -1146,4 +1146,37 @@ class AwareTest extends TestCase
         // The rows content, the group and the summary.
         $this->assertSame(3, substr_count($html, '--card-content-padding-top: 1rem'));
     }
+
+    // -- category-search -> category-search-category @aware(['size', 'disabled', 'labels', 'validationPosition', 'showCountInResultsPanel']) --
+
+    private function categoryPane(string $rootAttributes): string
+    {
+        $html = Blade::render(
+            '<tedi:category-search :categories="[[\'id\' => \'p\', \'label\' => \'P\', \'mode\' => \'category\']]" '.$rootAttributes.'>'
+            .'<tedi:category-search-category category="p"><x-slot:filters><input name="n"></x-slot:filters></tedi:category-search-category>'
+            .'</tedi:category-search>'
+        );
+
+        $from = strpos($html, 'data-category-search-category="p"');
+
+        return preg_replace('/\s+/', ' ', substr($html, $from, strpos($html, '</section>', $from) - $from));
+    }
+
+    public function test_category_search_category_fallbacks_match_the_root_defaults_when_omitted(): void
+    {
+        $this->assertSame(
+            $this->categoryPane('size="default" :disabled="false" :labels="[]" validation-position="before" :show-count-in-results-panel="true"'),
+            $this->categoryPane('')
+        );
+    }
+
+    public function test_category_search_category_reads_explicit_root_values(): void
+    {
+        $pane = $this->categoryPane('size="large" disabled :labels="[\'close\' => \'Sulge\']" :show-count-in-results-panel="false"');
+
+        $this->assertStringContainsString('tedi-category-search__footer--large', $pane);
+        $this->assertMatchesRegularExpression(self::DISABLED_ATTR, $pane);
+        $this->assertStringContainsString('Sulge', $pane);
+        $this->assertStringNotContainsString('resultCountLabel(count)', $pane);
+    }
 }
