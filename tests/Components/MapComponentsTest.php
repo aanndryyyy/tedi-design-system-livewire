@@ -13,8 +13,9 @@ use Tedi\Livewire\Tests\TestCase;
  * map-accordion, left-panel (tedi:map-left-panel), right-panel
  * (tedi:map-right-panel), sheet (tedi:map-sheet), legend (tedi:map-legend),
  * map-layer, base-map-selection, map-preview, carousel (tedi:map-carousel),
- * comparison (tedi:map-comparison), scale-bar (tedi:map-scale-bar) and
- * timeline (tedi:map-timeline). The split-pane and map-button cases follow the upstream specs
+ * comparison (tedi:map-comparison), scale-bar (tedi:map-scale-bar),
+ * timeline (tedi:map-timeline), color-and-icon-picker
+ * (tedi:map-color-and-icon-picker) and directions (tedi:map-directions). The split-pane and map-button cases follow the upstream specs
  * where they concern markup.
  */
 class MapComponentsTest extends TestCase
@@ -1193,5 +1194,227 @@ class MapComponentsTest extends TestCase
             $labels = require __DIR__.'/../../lang/'.$locale.'/tedi.php';
             $this->assertSame($label, $labels['baseMapSelection.transparency'] ?? null, $locale);
         }
+    }
+
+    // -- Color and icon picker ----------------------------------------------------
+
+    private function colorPicker(string $attributes = ''): string
+    {
+        return Blade::render('<tedi:map-color-and-icon-picker name="color-selector" label="Värv" :options="[[\'value\' => \'red\', \'color\' => \'#ef4444\', \'label\' => \'Red\'], [\'value\' => \'orange\', \'color\' => \'#f97316\', \'label\' => \'Orange\'], [\'value\' => \'none\', \'label\' => \'transparent\']]" '.$attributes.' />');
+    }
+
+    public function test_map_color_picker_markup_matches_upstream(): void
+    {
+        $html = $this->colorPicker('x-on:tedi:select="pick($event.detail.value)"');
+
+        $root = $this->tag($html, 'x-modelable="selected"');
+        $this->assertStringContainsString('style="display: contents"', $root);
+        $this->assertStringContainsString('x-on:tedi:select="pick($event.detail.value)"', $root);
+
+        // Label names the trigger (upstream's `for` names no element).
+        $this->assertMatchesRegularExpression('#<label class="tedi-label tedi-label--secondary" for="color-selector">\s*Värv\s*</label>#', $html);
+        $trigger = $this->tag($html, 'tedi-color-and-icon-picker\b');
+        $this->assertSame(['tedi-btn--no-style', 'tedi-color-and-icon-picker', 'no-print'], $this->classesOf($trigger));
+        $this->assertStringContainsString('id="color-selector"', $trigger);
+        $this->assertStringContainsString('type="button"', $trigger);
+        $this->assertStringContainsString('role="combobox"', $trigger);
+        $this->assertStringContainsString('aria-haspopup="listbox"', $trigger);
+        $this->assertStringContainsString('aria-expanded="false"', $trigger);
+        $this->assertStringContainsString('x-bind:aria-expanded', $trigger);
+
+        // The selected visual: the first option by default.
+        $selected = $this->tag($html, 'tedi-color-and-icon-picker__visual--selected');
+        $this->assertSame(['tedi-color-and-icon-picker__visual--selected'], $this->classesOf($selected));
+        $this->assertStringContainsString('style="background-color: #ef4444"', $selected);
+        $this->assertMatchesRegularExpression('#data-name="icon"\s*>arrow_drop_down</tedi-icon>\s*</button>#', $html);
+
+        // The list: tedi:map-dropdown's panel, row layout, with the wrapper class.
+        $panel = $this->tag($html, 'class="tedi-map-dropdown ');
+        $this->assertSame(['tedi-map-dropdown', 'tedi-map-dropdown--row', 'tedi-color-and-icon-picker__wrapper'], $this->classesOf($panel));
+        $this->assertStringContainsString('role="listbox"', $panel);
+        $this->assertSame(3, preg_match_all('#\sdata-tedi-map-dropdown-item\s#', $html));
+
+        $red = $this->tag($html, 'aria-label="Red"');
+        $this->assertSame(['tedi-map-dropdown__item', 'tedi-map-dropdown__item--active'], $this->classesOf($red));
+        $this->assertStringContainsString('role="option"', $red);
+        $this->assertStringContainsString('tabindex="-1"', $red);
+        $this->assertStringContainsString('aria-selected="true"', $red);
+        $this->assertMatchesRegularExpression('#\sdata-active\s#', $red);
+        $this->assertStringContainsString('x-on:click="choose(\'red\')"', $red);
+        $orange = $this->tag($html, 'aria-label="Orange"');
+        $this->assertSame(['tedi-map-dropdown__item'], $this->classesOf($orange));
+        $this->assertStringContainsString('aria-selected="false"', $orange);
+
+        $this->assertMatchesRegularExpression('#<div\s+class="tedi-color-and-icon-picker__dropdown-item"\s+role="option"\s+aria-selected="true"#', $html);
+        $this->assertSame(['tedi-color-and-icon-picker__visual', 'tedi-color-and-icon-picker__visual--active', 'tedi-color-and-icon-picker__visual--color'], $this->classesOf($html, 'tedi-color-and-icon-picker__visual--active'));
+        $this->assertMatchesRegularExpression('#class="tedi-color-and-icon-picker__visual tedi-color-and-icon-picker__visual--color"\s+style="background-color: \#f97316"#', $html);
+        // `none` draws the crossed swatch and no colour.
+        $this->assertSame(['tedi-color-and-icon-picker__visual', 'tedi-color-and-icon-picker__visual--none', 'tedi-color-and-icon-picker__visual--color'], $this->classesOf($html, 'tedi-color-and-icon-picker__visual--none'));
+
+        $this->assertStringContainsString('<input type="hidden" name="color-selector" value="red" x-bind:value="selected">', $html);
+    }
+
+    public function test_map_color_picker_selected_value_and_none(): void
+    {
+        $html = $this->colorPicker('selected-value="none"');
+
+        $selected = $this->tag($html, 'tedi-color-and-icon-picker__visual--selected');
+        $this->assertSame(['tedi-color-and-icon-picker__visual--selected', 'tedi-color-and-icon-picker__visual--none'], $this->classesOf($selected));
+        $this->assertStringNotContainsString('style="background-color', $selected);
+        $this->assertSame(['tedi-map-dropdown__item'], $this->classesOf($this->tag($html, 'aria-label="Red"')));
+        $this->assertSame(['tedi-map-dropdown__item', 'tedi-map-dropdown__item--active'], $this->classesOf($this->tag($html, 'aria-label="transparent"')));
+        $this->assertStringContainsString('name="color-selector" value="none"', $html);
+
+        // An unknown value keeps the value, and the first option's look.
+        $html = $this->colorPicker('selected-value="purple"');
+        $this->assertStringContainsString('style="background-color: #ef4444"', $this->tag($html, 'tedi-color-and-icon-picker__visual--selected'));
+        $this->assertStringContainsString('name="color-selector" value="purple"', $html);
+    }
+
+    public function test_map_icon_picker_with_labels(): void
+    {
+        $html = Blade::render('<tedi:map-color-and-icon-picker type="icon" name="icon-selector" label="Tüüp" required layout="column" show-labels :options="[[\'value\' => \'punkt\', \'icon\' => \'location_on\', \'label\' => \'Punkt\'], [\'value\' => \'joon\', \'icon\' => \'show_chart\', \'label\' => \'Joon\']]" />');
+
+        $this->assertSame(['tedi-label--required'], $this->classesOf($html, 'tedi-label--required'));
+        $panel = $this->tag($html, 'class="tedi-map-dropdown ');
+        $this->assertSame(['tedi-map-dropdown', 'tedi-map-dropdown--column'], $this->classesOf($panel));
+
+        // The trigger shows the selected icon, redrawn client-side.
+        $this->assertMatchesRegularExpression('#data-name="icon" x-text="selectedVisual\(\)\.icon \|\| \'\'"\s*>location_on</tedi-icon>#', $html);
+
+        // Labelled options: no swatch and no aria-label (the text names them).
+        $this->assertStringNotContainsString('tedi-color-and-icon-picker__visual ', $html);
+        $this->assertStringNotContainsString('aria-label="Punkt"', $html);
+        $this->assertMatchesRegularExpression('#<div class="tedi-color-and-icon-picker__dropdown-item">\s*<tedi-icon[^>]*class="[^"]*tedi-visual-option__icon"[^>]*>location_on</tedi-icon>\s*Punkt\s*</div>#', $html);
+    }
+
+    public function test_map_icon_picker_swatches_use_secondary_icons(): void
+    {
+        $html = Blade::render('<tedi:map-color-and-icon-picker type="icon" name="i" :options="[[\'value\' => \'home\', \'icon\' => \'home\', \'label\' => \'Home\']]" />');
+
+        $this->assertSame(['tedi-color-and-icon-picker__visual', 'tedi-color-and-icon-picker__visual--active', 'tedi-color-and-icon-picker__visual--icon'], $this->classesOf($html, 'tedi-color-and-icon-picker__visual'));
+        $this->assertMatchesRegularExpression('#class="[^"]*tedi-icon--color-secondary"[^>]*data-name="icon"\s*>home</tedi-icon>#', $html);
+    }
+
+    public function test_map_color_picker_inline(): void
+    {
+        $html = $this->colorPicker('show-inline selected-value="orange"');
+
+        $this->assertStringNotContainsString('tedi-map-dropdown', $html);
+        $this->assertMatchesRegularExpression('#<label class="tedi-label tedi-label--secondary" for="color-selector" id="color-selector-label">#', $html);
+        $list = $this->tag($html, 'tedi-color-and-icon-picker__inline');
+        $this->assertSame(['tedi-color-and-icon-picker__wrapper', 'tedi-color-and-icon-picker__inline'], $this->classesOf($list));
+        $this->assertStringContainsString('role="listbox"', $list);
+        $this->assertStringContainsString('aria-labelledby="color-selector-label"', $list);
+
+        $orange = $this->tag($html, 'aria-label="Orange"');
+        $this->assertSame(['tedi-color-and-icon-picker__visual', 'tedi-color-and-icon-picker__visual--active', 'tedi-color-and-icon-picker__visual--color'], $this->classesOf($orange));
+        $this->assertStringContainsString('style="background-color: #f97316"', $orange);
+        $this->assertStringContainsString('role="option"', $orange);
+        $this->assertStringContainsString('aria-selected="true"', $orange);
+        $this->assertStringContainsString('aria-selected="false"', $this->tag($html, 'aria-label="Red"'));
+    }
+
+    public function test_map_color_picker_styles_are_compiled(): void
+    {
+        $css = file_get_contents(__DIR__.'/../../dist/tedi.css');
+
+        $this->assertStringContainsString('.tedi-color-and-icon-picker__visual--selected{', $css);
+        $this->assertStringContainsString('--selected-option-width: 36px', $css);
+        // After the `noStyle` reset, so the trigger's padding and border win.
+        $this->assertGreaterThan(strpos($css, '.tedi-btn--no-style{'), strpos($css, '.tedi-color-and-icon-picker{'));
+    }
+
+    // -- Directions -------------------------------------------------------------------
+
+    private function directions(int $count = 2, string $attributes = ''): string
+    {
+        $items = '';
+        for ($i = 1; $i <= $count; $i++) {
+            $items .= '<tedi:map-directions-item id="'.$i.'" wire:key="stop-'.$i.'"><input placeholder="Punkt '.$i.'"></tedi:map-directions-item>';
+        }
+
+        return Blade::render('<tedi:map-directions '.$attributes.'>'.$items.'</tedi:map-directions>');
+    }
+
+    public function test_map_directions_markup_matches_upstream(): void
+    {
+        $html = $this->directions(2, 'class="mine" x-on:tedi:change="save($event.detail.ids)"');
+
+        $root = $this->tag($html, 'data-tedi-map-directions\b(?!-)');
+        $this->assertStringContainsString('style="display: contents"', $root);
+        $this->assertStringContainsString('x-data="tediMapDirections"', $root);
+        $this->assertStringContainsString('x-on:tedi:change="save($event.detail.ids)"', $root);
+        $this->assertStringContainsString('x-on:pointerdown="pointerdown($event)"', $root);
+        $this->assertStringContainsString('x-on:keydown="keydown($event)"', $root);
+        $this->assertStringNotContainsString('mine', $root);
+
+        $this->assertSame(['tedi-directions', 'mine'], $this->classesOf($html, 'tedi-directions'));
+        $this->assertStringContainsString('<div class="tedi-directions__items"><div class="tedi-directions__item-wrapper" wire:key="stop-1" data-tedi-map-directions-item="1">', $html);
+
+        // Two stops: the swap button shows, React's icon-only neutral Button.
+        $this->assertMatchesRegularExpression('#<div x-show="count === 2"\s*>\s*<button#', $html);
+        $swap = $this->tag($html, 'aria-label="Vaheta asukohad"');
+        $this->assertSame(['tedi-button', 'no-print', 'tedi-button--neutral', 'tedi-button--default', 'tedi-button--icon-only'], $this->classesOf($swap));
+        $this->assertStringContainsString('x-on:click="swap()"', $swap);
+        $this->assertMatchesRegularExpression('#style="--_tedi-icon-size: var\(--icon-03\)"[^>]*>swap_vert</tedi-icon>#', $html);
+        $this->assertStringNotContainsString('tedi-directions__swap', $html);
+
+        // dnd-kit's instructions, named by every handle, and its live region.
+        preg_match('#<div id="(tedi-map-directions-instructions-[0-9a-f]+)" style="display: none;">\s*To pick up a draggable item, press the space bar\.#', $html, $instructions);
+        $this->assertNotEmpty($instructions);
+        $this->assertSame(2, substr_count($html, 'aria-describedby="'.$instructions[1].'"'));
+        $live = $this->tag($html, 'data-tedi-map-directions-live');
+        $this->assertStringContainsString('role="status"', $live);
+        $this->assertStringContainsString('aria-live="assertive"', $live);
+        $this->assertStringContainsString('aria-atomic="true"', $live);
+        $this->assertStringContainsString('wire:ignore', $live);
+        $this->assertStringContainsString('clip-path: inset(100%)', $live);
+    }
+
+    public function test_map_directions_swap_button_only_with_two_items(): void
+    {
+        foreach ([0, 1, 3] as $count) {
+            $html = $this->directions($count);
+            $this->assertMatchesRegularExpression('#<div x-show="count === 2"\s+style="display: none"\s*>#', $html, (string) $count);
+        }
+    }
+
+    public function test_map_directions_item_markup_matches_upstream(): void
+    {
+        $html = $this->directions(1);
+
+        $this->assertSame(['tedi-directions__item-wrapper'], $this->classesOf($html, 'tedi-directions__item-wrapper'));
+        $this->assertSame(['tedi-directions__item'], $this->classesOf($html, 'tedi-directions__item'));
+        $this->assertMatchesRegularExpression('#<div class="tedi-directions__content">\s*<input placeholder="Punkt 1">\s*<div\s+class="tedi-directions__drag-icon"#', $html);
+
+        $handle = $this->tag($html, 'tedi-directions__drag-icon');
+        foreach (['role="button"', 'tabindex="0"', 'aria-disabled="false"', 'aria-roledescription="sortable"', 'data-tedi-map-directions-handle'] as $attribute) {
+            $this->assertStringContainsString($attribute, $handle);
+        }
+        $this->assertStringNotContainsString('aria-pressed', $handle);
+        $icon = $this->tag($html, '>?drag_indicator|tedi-icon--bg-brand-secondary');
+        $this->assertSame(['notranslate', 'material-symbols', 'material-symbols--outlined', 'tedi-icon', 'tedi-icon--color-primary', 'tedi-icon--bg', 'tedi-icon--bg-brand-secondary'], $this->classesOf($icon));
+        $this->assertStringContainsString('--_tedi-icon-size: var(--icon-01); --_tedi-icon-bg-padding: calc(var(--icon-01) / 2)', $icon);
+
+        $remove = $this->tag($html, 'tedi-directions__remove');
+        $this->assertSame(['no-print', 'tedi-closing-button', 'tedi-closing-button--small', 'tedi-directions__remove'], $this->classesOf($remove));
+        $this->assertStringContainsString('aria-label="Remove"', $remove);
+        $this->assertStringNotContainsString('title=', $remove);
+        $this->assertStringContainsString('data-tedi-map-directions-remove', $remove);
+        $this->assertStringContainsString('--_tedi-icon-size: var(--icon-03)', $html);
+    }
+
+    public function test_map_directions_styles_load_scoped(): void
+    {
+        $css = file_get_contents(__DIR__.'/../../dist/tedi.css');
+
+        $this->assertStringContainsString('[data-tedi-map-directions] .tedi-directions{', $css);
+        $this->assertStringContainsString('[data-tedi-map-directions]{--stepper-item-vertical-line: #d2d3d8}', $css);
+        $this->assertStringContainsString('.tedi-theme--dark [data-tedi-map-directions]{--stepper-item-vertical-line: inherit}', $css);
+        // React's `:root` stepper tokens never reach core's steppers.
+        $this->assertStringContainsString('[data-tedi-map-directions] :root{', $css);
+        $this->assertDoesNotMatchRegularExpression('/(^|[},]):root\{--stepper-step-selected-border: #004277/', $css);
+        $this->assertDoesNotMatchRegularExpression('/(^|[},])\.tedi-directions\b/', $css);
     }
 }

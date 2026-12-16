@@ -7712,6 +7712,283 @@
     };
   }
 
+  // resources/js/src/map-directions.js
+  var ANNOUNCE = {
+    start: (a) => `Picked up draggable item ${a}.`,
+    over: (a, o) => o != null ? `Draggable item ${a} was moved over droppable area ${o}.` : `Draggable item ${a} is no longer over a droppable area.`,
+    end: (a, o) => o != null ? `Draggable item ${a} was dropped over droppable area ${o}` : `Draggable item ${a} was dropped.`,
+    cancel: (a) => `Dragging was cancelled. Draggable item ${a} was dropped.`
+  };
+  function mapDirections() {
+    const s = { root: null, observer: null, drag: null, offMorph: null, refocus: null };
+    const list = () => s.root && s.root.querySelector(".tedi-directions__items");
+    const wrappers = () => {
+      const el = list();
+      return el ? Array.prototype.filter.call(el.children, (child) => child.hasAttribute("data-tedi-map-directions-item")) : [];
+    };
+    const idOf = (wrapper) => wrapper.getAttribute("data-tedi-map-directions-item");
+    const nodeOf = (wrapper) => wrapper.querySelector(".tedi-directions__item");
+    const handleOf = (wrapper) => wrapper.querySelector("[data-tedi-map-directions-handle]");
+    function announce2(text) {
+      const region2 = s.root && s.root.querySelector("[data-tedi-map-directions-live]");
+      if (region2) region2.textContent = text;
+    }
+    function emit(name, detail) {
+      if (s.root) s.root.dispatchEvent(new CustomEvent(name, { detail, bubbles: true }));
+    }
+    function emitChange() {
+      emit("tedi:change", { ids: wrappers().map(idOf) });
+    }
+    function focusHandle(id) {
+      const wrapper = wrappers().find((w) => idOf(w) === id);
+      const handle = wrapper && handleOf(wrapper);
+      if (!handle) return;
+      handle.focus();
+      s.refocus = { id, until: Date.now() + 5e3 };
+    }
+    return {
+      /** How many items the list holds; the swap button shows at exactly two. */
+      count: 0,
+      init() {
+        s.root = this.$el;
+        this.count = wrappers().length;
+        const el = list();
+        if (el && typeof MutationObserver === "function") {
+          s.observer = new MutationObserver(() => {
+            this.count = wrappers().length;
+          });
+          s.observer.observe(el, { childList: true });
+        }
+        const livewire = window.Livewire;
+        if (livewire && typeof livewire.hook === "function") {
+          const off = livewire.hook("morphed", ({ el: morphed }) => {
+            const pending2 = s.refocus;
+            if (!pending2 || !morphed || !s.root || !morphed.contains(s.root)) return;
+            s.refocus = null;
+            const lost = !document.activeElement || document.activeElement === document.body;
+            if (lost && Date.now() < pending2.until) focusHandle(pending2.id);
+            s.refocus = null;
+          });
+          s.offMorph = () => typeof off === "function" && off();
+        }
+      },
+      destroy() {
+        this._finish(false);
+        if (s.observer) s.observer.disconnect();
+        if (s.offMorph) s.offMorph();
+        s.observer = null;
+        s.offMorph = null;
+        s.root = null;
+      },
+      // -- delegated listeners (on the root) ----------------------------
+      pointerdown(event) {
+        const handle = event.target.closest && event.target.closest("[data-tedi-map-directions-handle]");
+        if (!handle || !s.root.contains(handle) || s.drag) return;
+        if (event.button !== 0 || event.isPrimary === false) return;
+        const wrapper = handle.closest("[data-tedi-map-directions-item]");
+        if (!wrapper) return;
+        this._start(wrapper, "pointer", event.clientY);
+      },
+      keydown(event) {
+        const handle = event.target.closest && event.target.closest("[data-tedi-map-directions-handle]");
+        if (!handle || !s.root.contains(handle)) return;
+        const drag = s.drag;
+        if (!drag) {
+          if (event.key !== " " && event.key !== "Enter") return;
+          event.preventDefault();
+          const wrapper = handle.closest("[data-tedi-map-directions-item]");
+          if (wrapper) this._start(wrapper, "keyboard", 0);
+          return;
+        }
+        if (drag.mode !== "keyboard") return;
+        if (event.key === " " || event.key === "Enter") {
+          event.preventDefault();
+          this._finish(true);
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          this._finish(false);
+        } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          const next = Math.max(0, Math.min(drag.rects.length - 1, drag.overIndex + (event.key === "ArrowDown" ? 1 : -1)));
+          const from = drag.rects[drag.index];
+          const to = drag.rects[next];
+          const dy = next > drag.index ? to.bottom - from.bottom : next < drag.index ? to.top - from.top : 0;
+          this._move(dy, next);
+        }
+      },
+      click(event) {
+        const button = event.target.closest && event.target.closest("[data-tedi-map-directions-remove]");
+        if (!button || !s.root.contains(button)) return;
+        const wrapper = button.closest("[data-tedi-map-directions-item]");
+        if (wrapper) this.remove(wrapper);
+      },
+      // -- actions ------------------------------------------------------
+      /** Upstream's handleDelete. */
+      remove(wrapper) {
+        const all = wrappers();
+        const index = all.indexOf(wrapper);
+        if (index === -1) return;
+        const focusTarget = all[index + 1] || all[index - 1] || null;
+        const hadFocus = wrapper.contains(document.activeElement);
+        wrapper.remove();
+        this.count = wrappers().length;
+        emitChange();
+        if (hadFocus && focusTarget) focusHandle(idOf(focusTarget));
+      },
+      /** Upstream's handleSwap: only with exactly two items. */
+      swap() {
+        const all = wrappers();
+        if (all.length !== 2) return;
+        all[0].parentNode.insertBefore(all[1], all[0]);
+        emitChange();
+      },
+      // -- drag ---------------------------------------------------------
+      _start(wrapper, mode, clientY) {
+        const all = wrappers();
+        const index = all.indexOf(wrapper);
+        if (index === -1) return;
+        const nodes = all.map(nodeOf);
+        const rects = nodes.map((node) => node.getBoundingClientRect());
+        const handle = handleOf(wrapper);
+        const drag = {
+          mode,
+          wrappers: all,
+          nodes,
+          rects,
+          index,
+          // The keyboard starts over the item itself, so the first arrow
+          // key moves from there even within the first frame.
+          overIndex: mode === "keyboard" ? index : -1,
+          startY: clientY,
+          dy: 0,
+          handle,
+          indicator: null,
+          listeners: []
+        };
+        s.drag = drag;
+        nodes[index].classList.add("tedi-directions__item--dragging");
+        if (handle) handle.setAttribute("aria-pressed", "true");
+        announce2(ANNOUNCE.start(idOf(wrapper)));
+        const on = (target, type, fn, options) => {
+          target.addEventListener(type, fn, options);
+          drag.listeners.push(() => target.removeEventListener(type, fn, options));
+        };
+        if (mode === "pointer") {
+          on(document, "pointermove", (event) => this._move(event.clientY - drag.startY, null));
+          on(document, "pointerup", () => this._finish(true));
+          on(document, "pointercancel", () => this._finish(false));
+          on(document, "keydown", (event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              this._finish(false);
+            }
+          });
+          on(document, "selectstart", (event) => event.preventDefault());
+          on(document, "dragstart", (event) => event.preventDefault());
+        } else if (handle) {
+          on(handle, "blur", () => this._finish(false));
+        }
+        if (mode === "keyboard") {
+          requestAnimationFrame(() => {
+            if (s.drag === drag && drag.overIndex === index) announce2(ANNOUNCE.over(idOf(wrapper), idOf(wrapper)));
+          });
+        } else {
+          requestAnimationFrame(() => {
+            if (s.drag === drag && drag.overIndex === -1) this._move(drag.dy, null);
+          });
+        }
+      },
+      /** Move the dragged item by `dy` px; `overIndex` given (keyboard) or found by closestCenter. */
+      _move(dy, overIndex) {
+        const drag = s.drag;
+        if (!drag) return;
+        drag.dy = dy;
+        if (overIndex === null) {
+          const from = drag.rects[drag.index];
+          const centre = from.top + from.height / 2 + dy;
+          let best = -1;
+          let bestDistance = Infinity;
+          drag.rects.forEach((rect, i) => {
+            const distance = Math.abs(rect.top + rect.height / 2 - centre);
+            if (distance < bestDistance) {
+              bestDistance = distance;
+              best = i;
+            }
+          });
+          overIndex = best;
+        }
+        drag.nodes[drag.index].style.transform = `translate3d(0px, ${dy}px, 0px) scaleX(1) scaleY(1)`;
+        if (overIndex === drag.overIndex) return;
+        drag.overIndex = overIndex;
+        this._layout();
+        announce2(ANNOUNCE.over(idOf(drag.wrappers[drag.index]), overIndex === -1 ? null : idOf(drag.wrappers[overIndex])));
+      },
+      /** The vertical list strategy's shifts and the drop indicator, for the current over index. */
+      _layout() {
+        const drag = s.drag;
+        const { index: a, overIndex: o, rects } = drag;
+        const active2 = rects[a];
+        drag.nodes.forEach((node, i) => {
+          if (i === a) return;
+          let shift = 0;
+          if (a < o && i > a && i <= o) {
+            const next = rects[a + 1];
+            shift = -(active2.height + (next ? next.top - active2.bottom : 0));
+          } else if (a > o && i >= o && i < a) {
+            const previous = rects[a - 1];
+            shift = active2.height + (previous ? active2.top - previous.bottom : 0);
+          }
+          node.style.transition = "transform 200ms";
+          node.style.transform = `translate3d(0px, ${shift}px, 0px) scaleX(1) scaleY(1)`;
+        });
+        if (drag.indicator) drag.indicator.remove();
+        drag.indicator = null;
+        if (o !== -1 && o !== a) {
+          const content = drag.nodes[o].querySelector(".tedi-directions__content");
+          if (content) {
+            const indicator = document.createElement("div");
+            indicator.className = "tedi-directions__drop-indicator";
+            if (a > o) {
+              content.insertBefore(indicator, content.firstChild);
+            } else {
+              content.appendChild(indicator);
+            }
+            drag.indicator = indicator;
+          }
+        }
+      },
+      /** Drop (`commit`) or cancel the drag in progress. */
+      _finish(commit) {
+        const drag = s.drag;
+        if (!drag) return;
+        s.drag = null;
+        drag.listeners.forEach((off) => off());
+        if (drag.indicator) drag.indicator.remove();
+        drag.nodes.forEach((node) => {
+          node.style.transform = "";
+          node.style.transition = "";
+          if (!node.getAttribute("style")) node.removeAttribute("style");
+        });
+        drag.nodes[drag.index].classList.remove("tedi-directions__item--dragging");
+        if (drag.handle) drag.handle.removeAttribute("aria-pressed");
+        const activeId = idOf(drag.wrappers[drag.index]);
+        if (!commit) {
+          announce2(ANNOUNCE.cancel(activeId));
+          return;
+        }
+        const o = drag.overIndex;
+        announce2(ANNOUNCE.end(activeId, o === -1 ? null : idOf(drag.wrappers[o])));
+        if (o === -1 || o === drag.index) return;
+        const wrapper = drag.wrappers[drag.index];
+        const anchor = drag.wrappers[o];
+        const hadFocus = wrapper.contains(document.activeElement);
+        anchor.parentNode.insertBefore(wrapper, o > drag.index ? anchor.nextSibling : anchor);
+        if (hadFocus) focusHandle(activeId);
+        emitChange();
+      }
+    };
+  }
+
   // resources/js/tedi.js
   function register(Alpine) {
     Alpine.data("tediBreakpoint", breakpoint);
@@ -7760,6 +8037,7 @@
     Alpine.data("tediBaseMapSelection", baseMapSelection);
     Alpine.data("tediMapComparison", mapComparison);
     Alpine.data("tediMapTimeline", mapTimeline);
+    Alpine.data("tediMapDirections", mapDirections);
   }
   if (window.Alpine) {
     register(window.Alpine);

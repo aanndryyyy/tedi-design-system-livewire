@@ -312,6 +312,31 @@ changes; no new tokens (`_map-component-tokens.scss` already covers them).
   `Comparison` (5), `MapPreview` (2), `ScaleBar` (1) and `Timeline` (2) —
   every React story.
 
+### React map components: color and icon picker, directions
+
+Ports the last two of React's community map components (22.0.0-rc.1): every
+React community map component is now ported. No breaking changes; no new
+tokens (`_map-component-tokens.scss` already covers them).
+
+- New: `tedi:map-color-and-icon-picker` — colour swatches or icons in a
+  `tedi:map-dropdown` (or inline), with labelled rows, the `none` swatch and a
+  hidden input; `tedi:select`, `x-model` / `wire:model` bind the value. The
+  trigger takes an `id` so the label names it, and `aria-expanded`,
+  `aria-selected` and the swatches' names are set (upstream leaves them out
+  or wrong).
+- New: `tedi:map-directions` with `tedi:map-directions-item` — the route's
+  stops with drag handles, remove buttons and the two-stop swap button;
+  reordered by pointer drag and from the keyboard (Space, arrows, Space,
+  Escape) without @dnd-kit, with dnd-kit's instructions and live-region
+  announcements; `tedi:change` (`detail.ids`) after every reorder, removal
+  and swap (`tediMapDirections`). Upstream's keyboard keys are described but
+  do nothing; here they work. React's module loads scoped under
+  `data-tedi-map-directions`, so its `:root` block never overrides core's
+  `--stepper-*` tokens.
+- Storybook: `Community/Map components/ColorAndIconPicker` (3) and
+  `Directions` (3) — every React story. The Directions stories keep their
+  stops in a Livewire component.
+
 ### Angular 10.1.0-rc.4 / React 22.0.0-rc.1 sync
 
 Syncs Angular 10.1.0-rc.1 → 10.1.0-rc.4 and React 21.0.1-rc.1 → 22.0.0-rc.1;

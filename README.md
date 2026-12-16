@@ -629,7 +629,7 @@ below), `filter`, the `tedi/directives/`, and the components that exist only in
 React. As of Angular 10.0.0-rc.21 that covers every directory under
 `src/tedi/components/<group>/` (75), plus `filter` and the four directives:
 **158 Blade components** once sub-components are counted. With 10 from
-`community/` and 55 from React, that is **223** in total.
+`community/` and 58 from React, that is **226** in total.
 
 | Angular component | Blade tag |
 |---|---|
@@ -834,7 +834,7 @@ these styles were never part of the Angular build, **every `var(--…)` they use
 has to be checked against the installed `@tedi-design-system/core`** before the
 component can be ported at all.
 
-Thirty-three React-only components are ported:
+Thirty-five React-only components are ported:
 
 | React component | Blade tag |
 |---|---|
@@ -871,6 +871,8 @@ Thirty-three React-only components are ported:
 | `community/map-components/comparison` | `<tedi:map-comparison>` ⁸ |
 | `community/map-components/scale-bar` | `<tedi:map-scale-bar>` ⁸ |
 | `community/map-components/timeline` | `<tedi:map-timeline>` ⁸ |
+| `community/map-components/color-and-icon-picker` | `<tedi:map-color-and-icon-picker>` ⁸ |
+| `community/map-components/directions` | `<tedi:map-directions>`, `<tedi:map-directions-item>` ⁸ |
 
 ⁸ Documented subsets — see the table below.
 ¹⁰ React ships no stories for it, so it has no Storybook entry — Blast derives
@@ -886,11 +888,13 @@ deprecated upstream; it reuses `tedi-sidenav--mobile` and adds only
 
 React's `community/` tree is ported on request, component by component, under
 the same token gate (CONVENTIONS.md §13). `dock-panel`, `vertical-progress`,
-`form/category-search` and twenty of the twenty-two `map-components`
-(`resizer`, `split-pane`, `map-button`, `button-group`, `map-dropdown`,
-`map-select`, `edit-actions`, `map-info`, `map-accordion`, `left-panel`,
-`right-panel`, `sheet`, `legend`, `map-layer`, `base-map-selection`,
-`map-preview`, `carousel`, `comparison`, `scale-bar`, `timeline`) are ported from it, and so is
+`form/category-search` and all twenty-two `map-components` (`resizer`,
+`split-pane`, `map-button`, `button-group`, `map-dropdown`, `map-select`,
+`edit-actions`, `map-info`, `map-accordion`, `left-panel`, `right-panel`,
+`sheet`, `legend`, `map-layer`, `base-map-selection`, `map-preview`,
+`carousel`, `comparison`, `scale-bar`, `timeline`, `color-and-icon-picker`,
+`directions`) are ported from it, so every React community map component is
+ported, and so is
 `card/card-notification`, as `<tedi:community-card-notification>`: deprecated
 upstream in favour of the TEDI-Ready `Card.Notification`, so it takes the
 `community-` prefix (CONVENTIONS.md §12.1) and leaves `card-notification` free.
@@ -907,7 +911,8 @@ and `map-preview` keep theirs, while `button-group` is `<tedi:map-button-group>`
 `<tedi:map-sheet>` and `<tedi:map-legend>`, and `carousel`, `comparison`,
 `scale-bar` and `timeline` are `<tedi:map-carousel>`, `<tedi:map-comparison>`,
 `<tedi:map-scale-bar>` and `<tedi:map-timeline>` (the TEDI-Ready carousel and
-timeline exist). `resizer` and `split-pane` predate the scheme and keep
+timeline exist), and `color-and-icon-picker` and `directions` are
+`<tedi:map-color-and-icon-picker>` and `<tedi:map-directions>`. `resizer` and `split-pane` predate the scheme and keep
 their tags. Their SCSS is vendored under `resources/scss/components/map-components/<React directory>/`.
 
 The map stylesheets read tokens core 6.14 does not ship (`--button-primary-*`,
@@ -956,6 +961,8 @@ vendored verbatim and loaded only under the item's
 | `<tedi:map-comparison>` | The two layers, `primary` outline, `width` / `height` / `position`, the divider following a press and a mouse or touch drag, the horizontal divider below `md`; `onClose` as `closable` + `tedi:close` | No keyboard handling and no ARIA role on the divider, as upstream. The layers are the `left` / `right` slots. The close button is an icon-only `tedi:button` named by `aria-label`, its icon passed at React's 18px |
 | `<tedi:map-scale-bar>` | The scale line and label from `zoom-level`, with upstream's formula, server-side | The ratio's thousands separator is a comma (upstream uses the browser's locale) |
 | `<tedi:map-timeline>` | The clock with its popover (`popover` slot), the ticks with every tenth labelled, horizontal and vertical, the needle with click-to-place and head drag | The ticks and needle are placed in percentages of the bar, server-side (upstream measures the bar and writes pixels; same result). Dates are `Carbon::parse()` strings in the app's timezone, labelled in upstream's fixed `et-EE` format. No keyboard, touch, play or step handling, and the clock never follows the needle, as upstream; a vertical click is mirrored about the bar's middle, as upstream. React's module loads scoped under `data-tedi-map-timeline` (it styles `.tedi-timeline`, which the Angular timeline owns) |
+| `<tedi:map-color-and-icon-picker>` | Colour swatches or icons, the `none` swatch, row / column layout, `show-labels` (icon and label rows), `show-inline` (a row of buttons, no dropdown), the label with its asterisk and the hidden input; the list is `<tedi:map-dropdown>`, so its keyboard and dismissal rules apply; `selectedValue` + `onSelect` as `selected-value` (initial) + `x-model` / `wire:model` on the tag + `tedi:select` | The trigger gets an `id` (the `name` by default), so the label's `for` names it; inline, the label gets `<id>-label` and the listbox's `aria-labelledby` names it (upstream's `for` and `aria-labelledby` name no element). `aria-expanded` follows the open state (upstream's trigger hard-codes `false`). The option buttons carry `aria-selected` and, as swatches, an `aria-label` (upstream's swatches have no name). Enter chooses and closes, as Space does (the map dropdown's divergence). `className` is not ported (upstream never applies it); the root is a `display: contents` div. Icons carry `data-name="icon"`, which the module's colour rules select |
+| `<tedi:map-directions>` (+ `-item`) | The route line and stop markers, each item's drag handle and remove button (shown on hover), the swap button while there are exactly two items; dnd-kit's behaviour without dnd-kit: pointer drag with the dragged item's shadow, the other items' 200ms shift and the drop indicator, Escape to cancel; dnd-kit's hidden instructions and assertive live-region announcements (English, as upstream); `onChange` as `tedi:change` (`detail.ids`, on every reorder, removal and swap) | Keyboard sorting works: Space or Enter picks the focused handle's item up, ArrowUp / ArrowDown move it, Space or Enter drops it, Escape cancels. Upstream describes these keys to screen readers but registers only the PointerSensor, so its keys do nothing. The handle and the remove button also show while they have keyboard focus (upstream's stay invisible). The list is reordered in the DOM at once: store `ids` and re-render in that order, with `wire:key` on each item; focus returns to the moved handle if a Livewire morph takes it. Removing an item moves focus to its neighbour's handle. No drop animation. The swap button's label is the `swap-label` prop (upstream hard-codes "Vaheta asukohad"). The handle icon restates React's 12px-on-24px disc inline. React's module loads scoped under `data-tedi-map-directions`, so its `:root` block, which sets core's `--stepper-*` tokens, is dead; the one differing value (`--stepper-item-vertical-line`, #d2d3d8) is restated inside the directions for the light theme |
 
 ### Not ported
 
@@ -992,8 +999,9 @@ start immediately.
 and runs `php artisan blast:launch`. Both processes are needed — Storybook Server
 renders each story by making an HTTP request back to the Laravel app.
 
-Three stories (`FileUpload`: Controlled Clearing, With Reactive Forms;
-`FileDropzone`: With Reactive Forms) mount real
+Six stories (`FileUpload`: Controlled Clearing, With Reactive Forms;
+`FileDropzone`: With Reactive Forms; `Directions`: Default, With Initial
+Items, Empty) mount real
 Livewire components from `storybook/resources/views/livewire/`. Blast registers
 its `/storybook_preview` routes outside the `web` middleware group, so
 `storybook/bootstrap/app.php` adds `web` to them; without that, a story page has
@@ -1026,7 +1034,7 @@ its story directory contains any `.md` file:
 
 Both are ported verbatim from the Angular story file — its `parameters.docs.description.component` /
 `.story` if present, otherwise the doc comment above the `export default` / `export const`.
-All 110 components have a `README.md`; 239 stories have a per-story description,
+All 112 components have a `README.md`; 239 stories have a per-story description,
 which is every upstream story that carries one.
 
 Two known gaps. `Community/Form/FormField` has no description because the Angular
@@ -1053,7 +1061,7 @@ Every Angular `TEDI-Ready` group now has a Blade counterpart, including
 `TEDI-Ready/Components/Overlay/*`. Under `Community/`, the community-only
 components that have upstream stories are present — `Form/FileDropzone`,
 `Form/TextEditor`, `Helpers/ProcessTimeline` and `Navigation/VerticalStepper` — plus `Form/FormField`, which is where Angular
-files the shared form-field stories, and React's `Card` (With Notification only), `Layout/DockPanel`, `VerticalProgress` (with `VerticalProgress/VerticalProgressItem`), `Form/CategorySearch` and `Map components/` `Resizer`, `SplitPane`, `MapButton` (its stories include the map button group's), `MapInfo`, `MapAccordion`, `LeftPanel`, `RightPanel`, `Sheet`, `Legend`, `MapLayer`, `BaseMapSelection`, `MapPreview`, `Carousel`, `Comparison`, `ScaleBar` and `Timeline`. React ships no stories for `MapDropdown`, `MapSelect` and `EditingActions`, so they have no directory. `multiselect` has none, because upstream
+files the shared form-field stories, and React's `Card` (With Notification only), `Layout/DockPanel`, `VerticalProgress` (with `VerticalProgress/VerticalProgressItem`), `Form/CategorySearch` and `Map components/` `Resizer`, `SplitPane`, `MapButton` (its stories include the map button group's), `MapInfo`, `MapAccordion`, `LeftPanel`, `RightPanel`, `Sheet`, `Legend`, `MapLayer`, `BaseMapSelection`, `MapPreview`, `Carousel`, `Comparison`, `ScaleBar`, `Timeline`, `ColorAndIconPicker` and `Directions`. React ships no stories for `MapDropdown`, `MapSelect` and `EditingActions`, so they have no directory. `multiselect` has none, because upstream
 removed its stories when it deprecated the component; `floating-button` and
 `table-of-contents` moved to `TEDI-Ready/Components/` with their promotion. `<tedi:choicegroup>` has no directory
 because Angular has no story file for it: it is a directive, exercised through
@@ -1062,7 +1070,7 @@ the community `radio` / `checkbox` stories, which belong to components the
 
 ### Angular stories with no Blade equivalent
 
-797 stories across 110 components are ported. Some Angular stories exist purely
+803 stories across 112 components are ported. Some Angular stories exist purely
 to demonstrate behaviour this package documents as not ported (see the
 divergences table above). Those are deliberately absent rather than faked:
 

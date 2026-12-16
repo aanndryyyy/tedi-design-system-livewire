@@ -1,0 +1,67 @@
+// Not vendored: glue for `<tedi:map-directions>` (React
+// community/components/map-components/directions). The vendored
+// `directions.module.scss` beside this file is byte-identical to upstream.
+//
+// Why scoped. No class collides: `.tedi-directions*` and `.tedi-route*` are
+// styled nowhere else. The obstacle is the module's top-level `:root` block,
+// which sets three tokens core owns, to fixed light values:
+//   --stepper-step-selected-border: #004277;
+//   --stepper-item-vertical-line: #d2d3d8;
+//   --stepper-step-default-bg: #fff;
+// Loaded globally it would restyle the Angular horizontal and vertical
+// steppers, the card stepper and the process timeline, which read the same
+// tokens, and pin them to light values in the dark theme. So the module loads
+// under the `data-tedi-map-directions` attribute (CONVENTIONS.md §13.7,
+// §13.8 rule 2), on a `display: contents` wrapper around the `.tedi-directions`
+// root (`meta.load-css` nests selectors as DESCENDANTS of the scope). Nested,
+// the `:root` block becomes `[data-tedi-map-directions] :root`, which matches
+// nothing: §13.7 rule 4 is satisfied by making it dead on purpose.
+//
+// What the dead block carried. In React's Storybook the module's `:root`
+// wins over core's (same specificity, later), so the directions read those
+// three values in the light theme; core's `.tedi-theme--dark` beats `:root`,
+// so in the dark theme they read core's. Two of the three equal core's light
+// values (`--tedi-primary-700` is #004277, `--general-surface-primary` is
+// #fff). The vertical line does not: core's light value is
+// `--general-border-secondary` (#9293a4), React's is #d2d3d8. That one token
+// is restated below on the scope, and handed back to the inherited (core)
+// value inside a dark theme.
+//
+// Keyboard focus. The module shows the drag handle and the remove button
+// only while the item is hovered (`opacity: 0` otherwise). Upstream's handle
+// is focusable and its remove button is in the tab order, but neither shows
+// when focused from the keyboard, and the port adds keyboard sorting (see
+// map-directions.js), so a keyboard user would be moving an invisible
+// handle. The two are shown while they have keyboard focus: the only rules
+// here that upstream has not (README divergence).
+//
+// The other §13.7 checks:
+// 1. Every token the module reads passes §13.1 (core 6.14 defines them all;
+//    no map-component token is needed). The markup cannot reuse an Angular
+//    component.
+// 2. Nothing leaks out. Every selector of the module carries the attribute
+//    prefix; against a build without this file the diff is additions only.
+// 3. What leaks in. No Angular sheet styles a `.tedi-directions*` or
+//    `.tedi-route*` class.
+// 5. Specificity. Each scoped selector gains one attribute, uniformly, so the
+//    module's internal cascade is unchanged.
+@use 'sass:meta';
+
+[data-tedi-map-directions] {
+  --stepper-item-vertical-line: #d2d3d8;
+
+  @include meta.load-css('directions.module');
+
+  .tedi-directions__drag-icon:focus-visible {
+    opacity: 1;
+  }
+
+  .tedi-directions__item .tedi-directions__remove:focus-visible {
+    pointer-events: auto;
+    opacity: 1;
+  }
+}
+
+.tedi-theme--dark [data-tedi-map-directions] {
+  --stepper-item-vertical-line: inherit;
+}

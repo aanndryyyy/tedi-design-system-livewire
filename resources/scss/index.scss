@@ -167,6 +167,13 @@
 // order has it (see the glue file).
 @use 'components/map-components/button-group/map-button-group.composition';
 @use 'components/map-components/map-dropdown/map-dropdown.module';
+// After the no-style reset and map-dropdown, as color-and-icon-picker.tsx
+// imports Button and MapDropdown before its own styles (the trigger's padding
+// and border, the list's `__wrapper` overrides).
+@use 'components/map-components/color-and-icon-picker/color-and-icon-picker.module';
+// React's directions module sets core's stepper tokens in a top-level `:root`:
+// loaded scoped, which leaves that block dead (see the glue file).
+@use 'components/map-components/directions/map-directions.composition';
 // After the no-style reset and map-dropdown, as map-accordion.tsx imports
 // Button and MapDropdown before its own styles (the expander's padding).
 @use 'components/map-components/map-accordion/map-accordion.module';
