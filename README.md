@@ -549,7 +549,7 @@ below), `filter`, the `tedi/directives/`, and the components that exist only in
 React. As of Angular 10.0.0-rc.21 that covers every directory under
 `src/tedi/components/<group>/` (75), plus `filter` and the four directives:
 **158 Blade components** once sub-components are counted. With 9 from
-`community/` and 28 from React, that is **195** in total.
+`community/` and 30 from React, that is **197** in total.
 
 | Angular component | Blade tag |
 |---|---|
@@ -750,7 +750,7 @@ these styles were never part of the Angular build, **every `var(--…)` they use
 has to be checked against the installed `@tedi-design-system/core`** before the
 component can be ported at all.
 
-Thirteen React-only components are ported:
+Fourteen React-only components are ported:
 
 | React component | Blade tag |
 |---|---|
@@ -767,6 +767,7 @@ Thirteen React-only components are ported:
 | `community/map-components/resizer` | `<tedi:resizer>` ⁸ |
 | `community/map-components/split-pane` | `<tedi:split-pane>` ⁸ |
 | `community/card/card-notification` | `<tedi:community-card-notification>` ⁸ |
+| `community/vertical-progress` | `<tedi:vertical-progress>`, `<tedi:vertical-progress-item>` ⁸ |
 
 ⁸ Documented subsets — see the table below.
 ¹⁰ React ships no stories for it, so it has no Storybook entry — Blast derives
@@ -781,8 +782,8 @@ deprecated upstream; it reuses `tedi-sidenav--mobile` and adds only
 `helpers/option-content`, which is what `<tedi:option-content>` ports.)
 
 React's `community/` tree is ported on request, component by component, under
-the same token gate (CONVENTIONS.md §13). `dock-panel`, `map-components/resizer`
-and `map-components/split-pane` are ported from it, and so is
+the same token gate (CONVENTIONS.md §13). `dock-panel`, `map-components/resizer`,
+`map-components/split-pane` and `vertical-progress` are ported from it, and so is
 `card/card-notification`, as `<tedi:community-card-notification>`: deprecated
 upstream in favour of the TEDI-Ready `Card.Notification`, so it takes the
 `community-` prefix (CONVENTIONS.md §12.1) and leaves `card-notification` free.
@@ -796,6 +797,13 @@ which core 6.14 does not ship. Until it does,
 React's values. React's own `_map-component.variables.scss` is not loaded,
 because it also redefines core's button tokens.
 
+The vertical progress draws each step's status circle with React's community
+`Tag`, which is not ported (it duplicates `<tedi:tag>`). Its stylesheet is
+vendored verbatim and loaded only under the item's
+`data-tedi-vertical-progress-item` attribute, because its class names (`.tag`,
+`.tag--color-positive`, …) are unprefixed and would otherwise style every
+`.tag` on the page.
+
 | Component | What you get | What's missing |
 |---|---|---|
 | `<tedi:affix>` | Both positions, the full offset scale, and `position: sticky` written inline | `react-sticky-box`'s container measurement, and the `relative` prop that adds the rendered header height to the offset |
@@ -807,6 +815,7 @@ because it also redefines core's button tokens.
 | `<tedi:resizer>` | Drag to resize width or height between limits, indicator and handle styles | Mouse only, as upstream; no events (upstream has no callbacks). Icons are `<span>`s with `tedi:icon`'s classes (the vendored CSS targets `> span`) |
 | `<tedi:community-card-notification>` | The block and its alert: `padding` (own, else the card's, else 1, written inline as the `--card-content-padding-*` properties the stylesheet reads), every `<tedi:alert>` prop and the `action` slot | The wrapper's community-card classes (`card__content`, the background class) and `data-name` / `data-padding`: the community card stylesheet is not ported. The vendored `[data-name='card-header'] + …` rule never matches Angular's header, which draws no bottom border anyway. The alert's inner markup is Angular's, so a close button sits by the alert's padding, not the card's. The card does not round corners around the wrapper: keep a header or content block on each side of it |
 | `<tedi:split-pane>` | Two panes, drag/touch/keyboard divider, ratio limits, highlighted side, close button; `onRatioChange` / `onClose` as `tedi:ratio-change` / `tedi:close` | The close button is an icon-only `tedi:button` named by `aria-label`; `initial-ratio` is initial-only |
+| `<tedi:vertical-progress>` | The stacked steps; every item state, the status circle, the title (string or slot), content in any state, `isToggable`, and `onItemOpen` as a bubbling `tedi:item-open` event (`detail.index`) from the edit button, or `edit-attributes` for `wire:click`. Which step is open is application state, as upstream | The `lg` padding: upstream pads the card 1.5rem and the content 2rem 2.5rem 0 from the lg breakpoint, and the port keeps the base 0.75rem and 1rem 0 0 at every width (breakpoint props, divergence 1). The card, grid and button are this package's `tedi:card`, flex utilities and an underline-free `tedi:link`, so the edit button's focus ring is the link's square one rather than React's rounded one. The event and its `x-on` listener need Alpine and an Alpine scope (a Livewire component or `x-data`) |
 
 ### Not ported
 
@@ -907,7 +916,7 @@ Every Angular `TEDI-Ready` group now has a Blade counterpart, including
 `TEDI-Ready/Components/Overlay/*`. Under `Community/`, the community-only
 components that have upstream stories are present — `Form/FileDropzone`,
 `Helpers/ProcessTimeline` and `Navigation/VerticalStepper` — plus `Form/FormField`, which is where Angular
-files the shared form-field stories, and React's `Card` (With Notification only), `Layout/DockPanel`, `Map components/Resizer` and `Map components/SplitPane`. `multiselect` has none, because upstream
+files the shared form-field stories, and React's `Card` (With Notification only), `Layout/DockPanel`, `Map components/Resizer`, `Map components/SplitPane` and `VerticalProgress` (with `VerticalProgress/VerticalProgressItem`). `multiselect` has none, because upstream
 removed its stories when it deprecated the component; `floating-button` and
 `table-of-contents` moved to `TEDI-Ready/Components/` with their promotion. `<tedi:choicegroup>` has no directory
 because Angular has no story file for it: it is a directive, exercised through

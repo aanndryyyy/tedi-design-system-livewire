@@ -1,0 +1,31 @@
+// Not vendored: glue for `<tedi:vertical-progress-item>`, ported from React's
+// community/components/vertical-progress (CONVENTIONS.md §13).
+//
+// Upstream draws each step's status circle with React's community `Tag`
+// (`iconOnly rounded`, colour and type by state). That tag's stylesheet,
+// community/components/tag/tag.module.scss, is vendored verbatim beside the
+// TEDI tag in ../../tags/community-tag/. Its classes are unprefixed (`.tag`,
+// `.tag--color-positive`, …): CSS Modules hash them in React's build, but
+// loaded globally here they would style every `.tag` on a consumer's page.
+// Nothing else in this package uses them, and the community tag itself is not
+// ported (it duplicates `tedi:tag`), so the sheet is loaded only under the
+// item's `data-tedi-vertical-progress-item` attribute, with the technique of
+// CONVENTIONS.md §13.7.
+//
+// The §13.7 checks, for this file:
+// 1. The leak is the only obstacle. Every token the sheet uses is defined by
+//    core 6.14 (§13.1). `tedi:tag` and `tedi:status-badge` cannot draw the
+//    circle: neither has a rounded icon-only form or solid state colours.
+// 2. Nothing leaks out. Compiled with and without this file, the only
+//    difference is the added rules, and every added selector starts with
+//    `[data-tedi-vertical-progress-item]`.
+// 3. Nothing leaks in. No stylesheet in this package styles `.tag*`.
+// 4. The sheet has no top-level `:root`, `html`, `:global` or `@media print`
+//    block. Its one `@media print` (core's `print-grayscale`) sits inside
+//    `.tag`, so it scopes like the rest.
+// 5. Specificity: nothing else matches these classes, so no tie to order.
+@use 'sass:meta';
+
+[data-tedi-vertical-progress-item] {
+  @include meta.load-css('../../tags/community-tag/tag.module');
+}
