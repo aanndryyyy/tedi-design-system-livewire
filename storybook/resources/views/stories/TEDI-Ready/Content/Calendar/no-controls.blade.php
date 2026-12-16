@@ -5,7 +5,5 @@
     'args' => [],
 ])
 
-<tedi:calendar
-    :current-month="date('Y-m-01')"
-    :show-navigation="false"
-/>
+{{-- The calendar's state (value, month, view, year page) lives in a Livewire owner: storybook/resources/views/livewire/calendar-state.blade.php. --}}
+<livewire:calendar-state :calendar="['currentMonth' => date('Y-m-01'), 'showNavigation' => false]" />

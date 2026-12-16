@@ -47,9 +47,21 @@
       it). `--_tedi-calendar-fit-columns` is JS-measured and dropped; the vendored
       SCSS authorises that itself — "The fallback to --_tedi-calendar-month-count
       keeps it correct before/without the measurement (e.g. SSR)".
-    * The `select` output, `ControlValueAccessor` and the breakpoint form of
-      `numberOfMonths` are not ported (CONVENTIONS.md §7 items 1, 2). Bind
-      `wire:click` on the rendered day buttons instead.
+    * `ControlValueAccessor` and the breakpoint form of `numberOfMonths` are
+      not ported (CONVENTIONS.md §7 items 1, 2). The calendar does not move
+      or select on its own: Blade renders once, and the owner re-renders.
+      Every control reports what upstream would have done as a bubbling DOM
+      event (resources/js/src/picker-events.js, reading the root's
+      `data-calendar` and each cell's `data-date`):
+        tedi-calendar-select       { date, day } — upstream's `select`: the
+                                   next value for `mode`, and the 'Y-m-d' picked
+        tedi-calendar-prev / -next { currentMonth, view, yearPageStart }
+        tedi-calendar-view-change  { view, currentMonth, yearPageStart } — a
+                                   grid-mode label, or a month / year cell
+                                   below `selectionLevel`
+      plus the header dropdowns' `tedi-calendar-month-change` /
+      `-year-change`. A Livewire owner stores them, e.g.
+      `wire:tedi-calendar-select="$set('value', $event.detail.date)"`.
     * `selectionLevel` SEEDS `view`. Angular's constructor runs
       `effect(() => this.view.set(this.selectionLevel()))`
       (calendar.component.ts:216-219), so at first paint the rendered grid is
@@ -197,6 +209,38 @@
         ];
     };
 
+    // What picker-events.js needs to turn a click into upstream's next state
+    // (applyModeSelection(), handlePrev() / handleNext(), the drill-down):
+    // read from the markup at click time, so a morph needs no re-wiring.
+    $dayKey = function ($day) {
+        if ($day instanceof \DateTimeInterface) {
+            return $day->format('Y-m-d');
+        }
+        if (! is_string($day) || $day === '') {
+            return null;
+        }
+        $ts = strtotime($day);
+
+        return $ts === false ? null : date('Y-m-d', $ts);
+    };
+    $clientValue = match ($mode) {
+        'multiple' => array_values(array_filter(array_map($dayKey, is_array($value) ? $value : []))),
+        'range' => is_array($value)
+            ? ['from' => $dayKey($value['from'] ?? null), 'to' => $dayKey($value['to'] ?? null)]
+            : null,
+        default => is_array($value) ? null : $dayKey($value),
+    };
+    $clientState = [
+        'mode' => $mode,
+        'value' => $clientValue,
+        'required' => (bool) $required,
+        'selectionLevel' => $selectionLevel,
+        'view' => $view,
+        'currentMonth' => $monthDates[0],
+        'yearPageStart' => $resolvedYearPageStart,
+        'disabled' => (bool) $inputDisabled,
+    ];
+
     // The day grid takes a flat list, so minDate / maxDate become the days
     // they disable within each grid's six-week window.
     $gridDisabledDays = function (string $monthDate) use ($availability, $disabledDays) {
@@ -217,6 +261,8 @@
     'tedi-calendar--full-width' => (bool) $fullWidth,
 ])->style([
     '--_tedi-calendar-month-count: '.$numberOfMonths,
+])->merge([
+    'data-calendar' => json_encode($clientState),
 ]) }}>
     @if ($view === 'days')
         <div class="tedi-calendar__months">

@@ -10,7 +10,8 @@
 // `open` prop (CONVENTIONS.md §5), so "open" here simply means "the panel is in
 // the DOM": the scope lives on the panel itself, positions it once Alpine
 // boots, and keeps it placed while it stays. Nothing here opens it, and it
-// only closes itself for `hideOnScroll` — see below.
+// only closes itself for `hideOnScroll`, Escape and an outside press — see
+// below.
 //
 // Placement is CDK's, not `overlay-position.util.ts`'s. Upstream mounts both
 // panels through `cdkConnectedOverlay` with an explicit position list:
@@ -45,6 +46,23 @@
 // off) and dispatches the bubbling `closeEvent` with `detail.reason: 'scroll'`
 // for the owner to set `open` to false. The dropdown panels render inside this
 // panel here, so "inside" is plain containment.
+//
+// Escape and an outside press close it the same way, as upstream's do
+// (date-field's `handleOverlayKeydown()` / `handleOverlayOutsideClick()`,
+// the time field's `tedi-popover`): hidden on the client, `closeEvent` with
+// `reason: 'escape'` / `'outside'`. "Outside" is outside the field's root
+// (`config.host`, the panel's closest match), so the field's own icon — which
+// toggles through picker-events.js — is not an outside press. While a
+// dropdown inside the panel is open (a trigger there has
+// `aria-expanded="true"`), Escape is the dropdown's. Otherwise the panel
+// takes it in the same tick and calls `preventDefault()`, so an enclosing
+// `tedi:modal` stays open.
+// Escape returns focus to `config.returnFocus` in the host, as upstream's
+// `focusIconButton()` does; and when the owner closes the panel while focus
+// is inside it (a day was picked), focus goes there too instead of to
+// `<body>`. On open, focus moves to `config.initialFocus` in the panel
+// (upstream's `focusActiveCell()`), but only when the user opened it from
+// the field — a panel that is open on page load leaves focus alone.
 
 import { coordsFor, parsePlacement, pickConnectedPosition, viewport } from './position.js';
 
@@ -55,7 +73,10 @@ import { coordsFor, parsePlacement, pickConnectedPosition, viewport } from './po
  * @param {number}   [config.gap=4]       px between the anchor and the panel
  * @param {boolean}  [config.push=false]  horizontal-only push back into the viewport
  * @param {boolean}  [config.hideOnScroll=false]
- * @param {string}   [config.closeEvent]  dispatched on a `hideOnScroll` close
+ * @param {string}   [config.closeEvent]  dispatched when the panel closes itself
+ * @param {string}   [config.host]        selector of the field root (the panel's closest match)
+ * @param {string}   [config.returnFocus] selector in the host focused after Escape or a server close
+ * @param {string}   [config.initialFocus] selector(s) in the panel focused on open, first match wins
  */
 export function fieldOverlay(config) {
     var cfg = config || {};
@@ -68,6 +89,8 @@ export function fieldOverlay(config) {
     var panel = null;
     var frame = null;
     var applied = null;
+    var host = null;
+    var hadFocus = false;
     var cleanups = [];
 
     function listen(target, event, handler, options) {
@@ -90,6 +113,50 @@ export function fieldOverlay(config) {
         init: function () {
             var self = this;
             panel = this.$el;
+            host = (cfg.host && panel.closest(cfg.host)) || panel.parentElement;
+
+            var shown = function () {
+                return !self.fieldOverlayHidden && panel.getClientRects().length > 0;
+            };
+
+            listen(document, 'keydown', function (event) {
+                if (event.key !== 'Escape' || event.defaultPrevented || !shown()) return;
+                // Focus in the field, or nowhere (a browser that does not
+                // focus a clicked button): CDK gives Escape to the topmost
+                // overlay wherever focus is.
+                if (!host.contains(event.target) && event.target !== document.body) return;
+                // A nested dropdown that is open takes this Escape itself.
+                if (panel.querySelector('[aria-expanded="true"]')) return;
+                // Handled here, so an enclosing tedi:modal does not close too.
+                event.preventDefault();
+                self.fieldOverlayHide('escape');
+                self.fieldOverlayReturnFocus();
+            });
+
+            // mousedown, as tediOverlay: a press that starts inside and ends
+            // outside does not dismiss.
+            listen(document, 'mousedown', function (event) {
+                if (shown() && !host.contains(event.target) && !panel.contains(event.target)) {
+                    self.fieldOverlayHide('outside');
+                }
+            });
+
+            listen(panel, 'focusin', function () { hadFocus = true; });
+            // A focusout to nowhere (the focused day being removed, or a press
+            // on something unfocusable) keeps the flag: destroy() checks
+            // where focus actually is.
+            listen(panel, 'focusout', function (event) {
+                if (event.relatedTarget && !panel.contains(event.relatedTarget)) hadFocus = false;
+            });
+
+            if (cfg.initialFocus && host.contains(document.activeElement) && !panel.contains(document.activeElement)) {
+                this.$nextTick(function () {
+                    var target = cfg.initialFocus.split('|').map(function (selector) {
+                        return panel.querySelector(selector);
+                    }).filter(Boolean)[0];
+                    if (target && shown()) target.focus({ preventScroll: true });
+                });
+            }
 
             var schedule = function () {
                 if (frame) cancelAnimationFrame(frame);
@@ -137,6 +204,18 @@ export function fieldOverlay(config) {
             frame = null;
             cleanups.forEach(function (off) { off(); });
             cleanups = [];
+
+            // The owner closed the panel with focus inside it (a pick):
+            // removing it would drop focus to <body>.
+            if (hadFocus && host && host.isConnected
+                && (document.activeElement === document.body || !document.activeElement)) {
+                this.fieldOverlayReturnFocus();
+            }
+        },
+
+        fieldOverlayReturnFocus: function () {
+            var target = cfg.returnFocus && host && host.querySelector(cfg.returnFocus);
+            if (target) target.focus({ preventScroll: true });
         },
 
         fieldOverlayPosition: function () {
@@ -187,6 +266,7 @@ export function fieldOverlay(config) {
 
         fieldOverlayHide: function (reason) {
             this.fieldOverlayHidden = true;
+            hadFocus = false;
 
             if (cfg.closeEvent) {
                 panel.dispatchEvent(new CustomEvent(cfg.closeEvent, {

@@ -622,14 +622,34 @@ class DateFieldComponentsTest extends TestCase
      * as a stray HTML attribute while the grid stays on `selectionLevel`. Anyone
      * reaching for `<tedi:date-field view="...">` is writing a no-op.
      */
-    public function test_date_field_has_no_view_prop_so_selection_level_always_wins(): void
+    public function test_date_field_view_defaults_to_selection_level(): void
     {
-        $html = Blade::render('<tedi:date-field :open="true" view="days" selection-level="years" />');
+        $html = Blade::render('<tedi:date-field :open="true" selection-level="years" />');
 
         $this->assertRendersClass('tedi-calendar-year-grid', $html);
         $this->assertRendersNoClass('tedi-calendar-day-grid', $html);
-        // It leaked onto the root rather than reaching the calendar.
-        $this->assertStringContainsString('view="days"', $this->element('/<div[^>]*>/', $html));
+    }
+
+    /**
+     * `view` and `year-page-start` are port-only props holding the calendar's
+     * runtime grid and year page, so an owner can follow the calendar's
+     * `tedi-calendar-view-change` / `-prev` / `-next`. Both reach the popover's
+     * and the modal's calendar, and neither leaks onto the root.
+     */
+    public function test_date_field_forwards_view_and_year_page_start(): void
+    {
+        $html = Blade::render('<tedi:date-field :open="true" view="days" selection-level="years" />');
+        $this->assertRendersClass('tedi-calendar-day-grid', $html);
+        $this->assertRendersNoClass('tedi-calendar-year-grid', $html);
+        $this->assertStringNotContainsString('view=', $this->element('/<div[^>]*>/', $html));
+
+        $html = Blade::render('<tedi:date-field :open="true" view="years" :year-page-start="2001" />');
+        $this->assertStringContainsString('data-date="2001-01-01"', $html);
+        $this->assertStringContainsString('data-date="2012-01-01"', $html);
+        $this->assertStringNotContainsString('data-date="2013-01-01"', $html);
+
+        $html = Blade::render('<tedi:date-field :open="true" :modal="true" view="months" current-month="2030-05-01" />');
+        $this->assertRendersClass('tedi-calendar-month-grid', $this->element('/<tedi-modal\b.*<\/tedi-modal>/s', $html));
     }
 
     /** showOutsideDays / showWeekNumbers / inputDisabled / disabledDays forwarding. */
@@ -819,7 +839,7 @@ class DateFieldComponentsTest extends TestCase
                 $this->element('/<div[^>]*>/', $html),
             );
             $overlay = $this->element('/<div class="tedi-date-field__overlay"[^>]*>/', $html);
-            $this->assertStringContainsString('x-show="! modalActive"', $overlay);
+            $this->assertStringContainsString('x-show="! modalActive &amp;&amp; ! fieldOverlayHidden"', $overlay);
 
             $modal = $this->element('/<tedi-modal\b[^>]*>/', $html);
             $this->assertSame(
@@ -927,10 +947,14 @@ class DateFieldComponentsTest extends TestCase
             'gap' => 4,
             'hideOnScroll' => false,
             'closeEvent' => 'tedi-date-field-close',
+            'host' => '.tedi-date-field',
+            'returnFocus' => '.tedi-date-input__icon',
+            'initialFocus' => '[role="grid"] [tabindex="0"]|[role="grid"] button:not([disabled]):not([aria-disabled="true"])',
         ], $this->overlayConfig($overlay));
         // The no-JS fallback: absolute, below the field, end-aligned.
         $this->assertStringContainsString('style="position: absolute; top: calc(100% + 4px); right: 0; z-index: var(--z-index-dropdown)"', $overlay);
-        $this->assertStringNotContainsString('x-show', $overlay);
+        // Escape and an outside press hide it on the client, as hideOnScroll does.
+        $this->assertStringContainsString('x-show="! fieldOverlayHidden"', $overlay);
 
         $overlay = $this->element('/<div class="tedi-date-field__overlay"[^>]*>/s', Blade::render('<tedi:date-field :open="true" calendar-trigger="input" />'));
         $this->assertSame(['bottom-start', 'top-start', 'bottom-end', 'top-end'], $this->overlayConfig($overlay)['positions']);

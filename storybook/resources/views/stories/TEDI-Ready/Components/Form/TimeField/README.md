@@ -1,2 +1,4 @@
 <a href="https://www.figma.com/design/jWiRIXhHRxwVdMSimKX2FF/TEDI-READY-2.103.102?node-id=8769-68905&m=dev" target="_blank">Figma ↗</a><br />
 <a href="https://www.tedi.ee/1ee8444b7/p/73629d-time-field" target="_blank">Zeroheight ↗</a>
+
+> **Port notes.** The field is controlled: the clock icon (or the input, with `pickerTrigger: input`) dispatches `tedi-time-field-open` / `-close`, the picker `tedi-time-picker-select`, the clear button `tedi-time-field-clear`, and Escape or a click outside hides the popover and dispatches `tedi-time-field-close`. These stories hand them to a small Livewire component (`storybook/resources/views/livewire/time-field-state.blade.php`) that holds the open state, the value and the modal draft. Selecting by scrolling the wheel or with the keyboard is not ported; click an hour and a minute.

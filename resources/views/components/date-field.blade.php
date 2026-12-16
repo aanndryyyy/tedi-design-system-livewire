@@ -159,10 +159,10 @@
       paints itself.
     * `selectionLevel` is forwarded to <tedi:calendar>, which seeds its opening
       grid from it when `view` is omitted (Angular's constructor effect:
-      `this.view.set(this.selectionLevel())`). This component has no `view` prop
-      of its own — Angular's `tedi-date-field` doesn't either — so a stray
-      `view="…"` attribute on the field lands on the root <div> and never reaches
-      the calendar.
+      `this.view.set(this.selectionLevel())`). `view` and `year-page-start`
+      are port-only props forwarded to the calendar: they hold the calendar's
+      runtime grid and year page, which upstream keeps inside the calendar, so
+      an owner can follow `tedi-calendar-view-change` / `-prev` / `-next`.
     * `readOnly` (Angular 9.0, #726) only locks the text input. While the
       calendar is available (`enableCalendar`) the value stays editable, so the
       clear button and the tag close buttons still show (`valueEditable()`).
@@ -180,8 +180,24 @@
       button in Angular and none here. That is the PHP-natural reading of a
       degenerate case, but it is a real difference.
     * `currentMonth`, `open` and `draft` are explicit props standing in for Angular's
-      runtime signals (CONVENTIONS.md §5); `closeOnSelect` and the `openChange`
-      output are runtime-only and not ported (§7 item 2).
+      runtime signals (CONVENTIONS.md §5); `closeOnSelect` is the owner's
+      decision on `tedi-calendar-select`.
+    * THE EVENTS. Upstream's handlers become bubbling DOM events
+      (resources/js/src/picker-events.js), dispatched from the control and
+      caught on this root, where `$attributes` live:
+        tedi-date-field-open        { trigger } — the icon, or the input
+                                    with `calendar-trigger="input"`, closed
+        tedi-date-field-close       { reason } — the same while open
+                                    ('button' / 'input'), Escape ('escape',
+                                    focus returns to the icon), an outside
+                                    press ('outside'), `hideOnScroll` ('scroll')
+        tedi-date-field-clear       the clear button (`reset()`)
+        tedi-date-field-tag-remove  { id } — a tag's close button
+        tedi-date-field-input       { value } — the typed text, on `change`
+      and the calendar's `tedi-calendar-*` (calendar.blade.php). Escape and
+      an outside press also hide the panel on the client at once. A day
+      picked with focus in the panel returns focus to the icon when the owner
+      closes it; opening moves focus to the calendar's active day.
 --}}
 @props([
     /** Id for the <input>, also used for the label's `for`. Auto-generated (Tedi::id()) when omitted. */
@@ -263,6 +279,10 @@
     'calendarFullWidth' => false,
     /** The modal's uncommitted selection, same shape as `value`. Null → the modal's calendar shows `value`. */
     'draft' => null,
+    /** days|months|years — the calendar's grid. Null → `selectionLevel`. Port-only, stands in for the calendar's runtime `view`. */
+    'view' => null,
+    /** First year of the calendar's year page. Null → year(currentMonth) - 5. Port-only, as `view`. */
+    'yearPageStart' => null,
 ])
 
 @php
@@ -347,10 +367,15 @@
         // Double quotes: an event name, not a class (IntegrityTest harvests
         // single-quoted 'tedi-…' literals as classes).
         'closeEvent' => "tedi-date-field-close",
+        // Escape / outside press / a pick: focusIconButton(); on open,
+        // focusActiveCell().
+        'host' => ".tedi-date-field",
+        'returnFocus' => ".tedi-date-input__icon",
+        'initialFocus' => '[role="grid"] [tabindex="0"]|[role="grid"] button:not([disabled]):not([aria-disabled="true"])',
     ];
     $overlayShow = implode(' && ', array_filter([
         $modalBreakpoint !== null ? '! modalActive' : null,
-        $hideOnScroll ? '! fieldOverlayHidden' : null,
+        '! fieldOverlayHidden',
     ]));
 
     $describedBy = trim(implode(' ', array_merge(
@@ -361,6 +386,8 @@
 
 <div {{ $attributes->except(['aria-describedby'])->merge($modalBreakpoint !== null ? [
     'x-data' => "tediDateField({ modal: '".$modalBreakpoint."' })",
+] : [])->merge($inputIsTrigger ? [
+    'data-calendar-trigger' => 'input',
 ] : [])->class([
     'tedi-date-field',
     'tedi-field-surface' => $paintsSurface,
@@ -413,6 +440,8 @@
                 :bordered="false"
                 :value="$value"
                 :current-month="$currentMonth"
+                :view="$view"
+                :year-page-start="$yearPageStart"
                 :mode="$mode"
                 :selection-level="$selectionLevel"
                 :show-outside-days="(bool) $showOutsideDays"
@@ -456,6 +485,8 @@
                     :bordered="false"
                     :value="$modalValue"
                     :current-month="$currentMonth"
+                    :view="$view"
+                    :year-page-start="$yearPageStart"
                     :mode="$mode"
                     :selection-level="$selectionLevel"
                     :show-outside-days="(bool) $showOutsideDays"

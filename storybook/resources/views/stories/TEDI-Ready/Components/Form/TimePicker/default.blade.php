@@ -99,15 +99,16 @@
     TEDI ships no rule for any of the three, so they are dropped per
     CONVENTIONS.md §4. `variant` still selects the markup branch.
 --}}
+{{-- The value lives in a Livewire owner: storybook/resources/views/livewire/time-picker-state.blade.php. --}}
 <div style="width: 178px;">
-    <tedi:time-picker
-        :value="$value ?: null"
-        :variant="$variant"
-        :time-slots="$timeSlots"
-        :columns="(int) $columns"
-        :show-slot-indicator="(bool) $showSlotIndicator"
-        :minute-step="(int) $minuteStep"
-        :disabled="(bool) $disabled"
-        :border="(bool) $border"
-    />
+    <livewire:time-picker-state :picker="[
+        'value' => $value ?: null,
+        'variant' => $variant,
+        'timeSlots' => $timeSlots,
+        'columns' => (int) $columns,
+        'showSlotIndicator' => (bool) $showSlotIndicator,
+        'minuteStep' => (int) $minuteStep,
+        'disabled' => (bool) $disabled,
+        'border' => (bool) $border,
+    ]" />
 </div>

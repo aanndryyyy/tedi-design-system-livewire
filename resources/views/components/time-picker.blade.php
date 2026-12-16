@@ -32,9 +32,13 @@
     Divergences beyond the dropped classes:
     - `trapFocus` is dropped: pure JS focus behaviour with no markup effect
       (CONVENTIONS.md §7 item 2 / §8 — no Alpine is added for this batch).
-    - `output()`s (`valueChange`, `closeRequested`) are not re-emitted;
-      consumers bind `wire:click` / `x-on:click` through `$attributes`
-      (CONVENTIONS.md §7 item 2). Scroll-wheel snapping, keyboard roving and
+    - `output()`s (`valueChange`, `closeRequested`) are not re-emitted as
+      such (CONVENTIONS.md §7 item 2). A click on an hour, a minute or a list
+      item, and a slot's `change`, dispatch a bubbling `tedi-time-picker-select`
+      (`detail: { value: 'HH:mm', committed }`) built the way upstream's
+      selectHour() / selectMinute() / selectSlot() build it, from the root's
+      `data-value` (resources/js/src/picker-events.js); the owner stores it
+      and re-renders. Scroll-wheel snapping, keyboard roving and
       the ResizeObserver item-height measurement are likewise not ported — the
       rendered markup, ids and ARIA wiring are. That includes 9.0's item-height
       re-sync and the gesture / scroll-settle guards (`syncItemHeight`,
@@ -122,6 +126,9 @@
     'tedi-time-picker',
     'tedi-time-picker--disabled' => (bool) $disabled,
     'tedi-time-picker--bordered' => (bool) $border,
+])->merge([
+    // The selection picker-events.js builds the next value from.
+    'data-value' => $safe ?? '',
 ]) }}>
     @if ($variant === 'scroll')
         <div class="tedi-time-picker__columns" role="group">
@@ -134,6 +141,7 @@
                 role="listbox"
                 tabindex="{{ $disabled ? '-1' : '0' }}"
                 aria-label="{{ __('tedi::tedi.time-picker.hours') }}"
+                data-unit="hour"
                 aria-activedescendant="{{ $uid }}hour-{{ $hiHour }}"
                 aria-disabled="{{ $disabled ? 'true' : 'false' }}"
             >
@@ -162,6 +170,7 @@
                 role="listbox"
                 tabindex="{{ $disabled ? '-1' : '0' }}"
                 aria-label="{{ __('tedi::tedi.time-picker.minutes') }}"
+                data-unit="minute"
                 aria-activedescendant="{{ $uid }}minute-{{ $hiMinute }}"
                 aria-disabled="{{ $disabled ? 'true' : 'false' }}"
             >

@@ -6,19 +6,17 @@
     'argTypes' => [],
 ])
 
-<tedi:form-field>
-    <x-slot:label>
-        <tedi:form.label for="date-year-grid">Aasta</tedi:form.label>
-    </x-slot:label>
-    <tedi:date-field
-        input-id="date-year-grid"
-        month-year-select-type="grid"
-        selection-level="years"
-        placeholder="aaaa"
-        :display="date('Y')"
-        :open="true"
-    />
-    <x-slot:feedback>
-        <tedi:feedback-text text="Vali aasta — väli näitab ainult aastanumbrit." />
-    </x-slot:feedback>
-</tedi:form-field>
+{{-- The picker state lives in a Livewire owner: storybook/resources/views/livewire/date-field-state.blade.php. --}}
+{{-- Angular's custom formatDate shows the year alone: `display-format` is that pattern. --}}
+<livewire:date-field-state
+    label="Aasta"
+    display-format="Y"
+    :feedback="['text' => 'Vali aasta — väli näitab ainult aastanumbrit.']"
+    :field="[
+        'inputId' => 'date-year-grid',
+        'monthYearSelectType' => 'grid',
+        'selectionLevel' => 'years',
+        'placeholder' => 'aaaa',
+        'open' => true,
+    ]"
+/>

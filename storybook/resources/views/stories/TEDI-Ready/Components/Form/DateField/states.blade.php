@@ -16,6 +16,7 @@
     derives Success / Error from the feedback text, which in Blade is the
     form-field's explicit `valid` / `invalid`.
 --}}
+{{-- The picker state lives in a Livewire owner: storybook/resources/views/livewire/date-field-state.blade.php. --}}
 @php
     $states = ['Default', 'Hover', 'Focus', 'Active'];
 @endphp
@@ -27,12 +28,7 @@
                 <tedi:text as="p" modifiers="bold">{{ $state }}</tedi:text>
             </tedi:col>
             <tedi:col :width="5">
-                <tedi:form-field>
-                    <x-slot:label>
-                        <tedi:form.label :for="$state">Kuupäev</tedi:form.label>
-                    </x-slot:label>
-                    <tedi:date-field :input-id="$state" />
-                </tedi:form-field>
+                <livewire:date-field-state :key="'state-'.$state" label="Kuupäev" :field="['inputId' => $state]" />
             </tedi:col>
         </tedi:row>
     @endforeach
@@ -42,12 +38,7 @@
             <tedi:text as="p" modifiers="bold">Disabled</tedi:text>
         </tedi:col>
         <tedi:col :width="5">
-            <tedi:form-field>
-                <x-slot:label>
-                    <tedi:form.label for="date-state-disabled">Kuupäev</tedi:form.label>
-                </x-slot:label>
-                <tedi:date-field input-id="date-state-disabled" value="2026-06-18" display="18.06.2026" :input-disabled="true" />
-            </tedi:form-field>
+            <livewire:date-field-state label="Kuupäev" :field="['inputId' => 'date-state-disabled', 'value' => '2026-06-18', 'inputDisabled' => true]" />
         </tedi:col>
     </tedi:row>
 
@@ -56,15 +47,7 @@
             <tedi:text as="p" modifiers="bold">Success</tedi:text>
         </tedi:col>
         <tedi:col :width="5">
-            <tedi:form-field :valid="true">
-                <x-slot:label>
-                    <tedi:form.label for="date-state-valid">Kuupäev</tedi:form.label>
-                </x-slot:label>
-                <tedi:date-field input-id="date-state-valid" />
-                <x-slot:feedback>
-                    <tedi:feedback-text text="Tagasiside tekst" type="valid" />
-                </x-slot:feedback>
-            </tedi:form-field>
+            <livewire:date-field-state :form-field="['valid' => true]" label="Kuupäev" :feedback="['text' => 'Tagasiside tekst', 'type' => 'valid']" :field="['inputId' => 'date-state-valid']" />
         </tedi:col>
     </tedi:row>
 
@@ -73,15 +56,7 @@
             <tedi:text as="p" modifiers="bold">Error</tedi:text>
         </tedi:col>
         <tedi:col :width="5">
-            <tedi:form-field :invalid="true">
-                <x-slot:label>
-                    <tedi:form.label for="date-state-error">Kuupäev</tedi:form.label>
-                </x-slot:label>
-                <tedi:date-field input-id="date-state-error" />
-                <x-slot:feedback>
-                    <tedi:feedback-text text="Tagasiside tekst" type="error" />
-                </x-slot:feedback>
-            </tedi:form-field>
+            <livewire:date-field-state :form-field="['invalid' => true]" label="Kuupäev" :feedback="['text' => 'Tagasiside tekst', 'type' => 'error']" :field="['inputId' => 'date-state-error']" />
         </tedi:col>
     </tedi:row>
 </tedi:row>

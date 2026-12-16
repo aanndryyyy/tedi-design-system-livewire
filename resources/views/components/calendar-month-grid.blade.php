@@ -80,6 +80,7 @@
                             $disabled ? 'tedi-calendar-month-grid__month--disabled' : null,
                         ])) }}"
                         aria-label="{{ $longName }}"
+                        data-date="{{ sprintf('%04d-%02d-01', $year, $index + 1) }}"
                         @if ($selected) aria-selected="true" @endif
                         @if ($disabled) aria-disabled="true" @endif
                     >{{ $monthNameFormat === 'short' ? __('tedi::tedi.date-picker.'.$monthKeys[$index].'-short') : $longName }}</button>

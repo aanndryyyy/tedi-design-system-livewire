@@ -62,6 +62,7 @@
                         ])) }}"
                         @if ($selected) aria-selected="true" @endif
                         @if ($disabled) aria-disabled="true" @endif
+                        data-date="{{ sprintf('%04d-01-01', $year) }}"
                     >{{ $year }}</button>
                 </div>
             @endforeach

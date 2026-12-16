@@ -6,12 +6,9 @@
     'argTypes' => [],
 ])
 
-<tedi:form-field>
-    <x-slot:label>
-        <tedi:form.label for="date-week-count">Kuupäev</tedi:form.label>
-    </x-slot:label>
-    <tedi:date-field input-id="date-week-count" :show-week-numbers="true" :open="true" />
-    <x-slot:feedback>
-        <tedi:feedback-text text="ISO nädalanumbrid kuvatakse vasakul." />
-    </x-slot:feedback>
-</tedi:form-field>
+{{-- The picker state lives in a Livewire owner: storybook/resources/views/livewire/date-field-state.blade.php. --}}
+<livewire:date-field-state
+    label="Kuupäev"
+    :feedback="['text' => 'ISO nädalanumbrid kuvatakse vasakul.']"
+    :field="['inputId' => 'date-week-count', 'showWeekNumbers' => true, 'open' => true]"
+/>

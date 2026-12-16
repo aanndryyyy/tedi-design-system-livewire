@@ -64,8 +64,16 @@
     - `closeOnSelect` is dropped: runtime behaviour with no markup effect.
     - Angular 10's `name` and `required` inputs (#801) need no props here: both
       are plain attributes, and `$attributes` already lands on the <input>.
-    - `output()`s are not re-emitted; blur-time normalisation of typed input
-      (`9:5` → `09:05`) is JS and is not ported (§7 item 2, §8).
+    - `output()`s are not re-emitted as such; blur-time normalisation of typed
+      input (`9:5` → `09:05`) is JS and is not ported (§7 item 2, §8). The
+      clock icon (and the input with `picker-trigger="input"`) dispatch a
+      bubbling `tedi-time-field-open` (`detail.trigger`) while closed and
+      `tedi-time-field-close` (`detail.reason`) while open; Escape and an
+      outside press hide the popover and dispatch `tedi-time-field-close`
+      (`'escape'` / `'outside'`), Escape returning focus to the input; the
+      clear button dispatches `tedi-time-field-clear`, and the picker its
+      `tedi-time-picker-select` (resources/js/src/picker-events.js). The
+      owner sets `open` / `value` from them.
     - `open` is an explicit prop standing in for Angular's `popover().isOpen()`
       runtime signal (CONVENTIONS.md §5).
     - `value` is emitted as a `value` attribute only when non-empty — an
@@ -176,12 +184,21 @@
     // preferred alignment and with the other one.
     $popoverAlign = $inputIsTrigger ? 'start' : 'end';
     $popoverOpposite = $popoverAlign === 'start' ? 'end' : 'start';
-    $popoverId = \Tedi\Livewire\Tedi::id('tedi-time-field-popover');
+    // Derived from the input's id, not random per render: a Livewire morph
+    // matches elements by id, and a new one would replace the field (and drop
+    // the focus on its icon) on every round trip.
+    $popoverId = 'tedi-time-field-popover-'.substr(md5($inputId), 0, 8);
     $overlayConfig = [
         'anchor' => '.tedi-time-field__field',
         'positions' => ['bottom-'.$popoverAlign, 'bottom-'.$popoverOpposite, 'top-'.$popoverAlign, 'top-'.$popoverOpposite],
         'gap' => 8,
         'push' => true,
+        // Escape / outside press: closePopover() lands focus on the input; on
+        // open, the picker's focusActiveItem().
+        'closeEvent' => "tedi-time-field-close",
+        'host' => ".tedi-time-field",
+        'returnFocus' => ".tedi-time-field__input",
+        'initialFocus' => '[data-unit="hour"]|.tedi-time-picker input:checked|.tedi-time-picker input:not([disabled])|.tedi-time-picker [role="option"][tabindex="0"]',
     ];
     $modalTitleId = $modalMode !== false ? \Tedi\Livewire\Tedi::id('tedi-time-field-modal-title') : null;
 
@@ -208,7 +225,7 @@
     'tedi-time-field',
     'tedi-time-field--small' => $resolvedSize === 'small',
     'tedi-time-field--large' => $resolvedSize === 'large',
-]) @if ($modalBreakpoint !== null) x-data="tediTimeField({ modal: '{{ $modalBreakpoint }}' })" @endif>
+]) @if ($modalBreakpoint !== null) x-data="tediTimeField({ modal: '{{ $modalBreakpoint }}' })" @endif @if ($inputIsTrigger) data-picker-trigger="input" @endif>
     {{-- The popover wrapper only exists in the popover branch; Angular renders a
          bare field div otherwise, and `.tedi-time-field__popover` is a flex box
          that would change the layout if emitted unconditionally. --}}
@@ -297,7 +314,7 @@
                 style="position: absolute; top: calc(100% + 8px); {{ $popoverAlign === 'start' ? 'left' : 'right' }}: 0"
                 x-data="tediFieldOverlay(@js($overlayConfig))"
                 x-bind:data-placement="fieldOverlaySide"
-                @if ($modalBreakpoint !== null) x-show="! modalActive" @endif
+                x-show="{{ $modalBreakpoint !== null ? '! modalActive && ' : '' }}! fieldOverlayHidden"
             >
                 <tedi:popover-content class="tedi-time-field__popover-content" max-width="none">
                     <tedi:time-picker

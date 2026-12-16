@@ -6,23 +6,14 @@
     'argTypes' => [],
 ])
 
+{{-- The picker state lives in a Livewire owner: storybook/resources/views/livewire/date-field-state.blade.php. --}}
 <tedi:row :gap="3" :cols="2">
     <tedi:col>
         <tedi:text as="p">Calendar button is clickable</tedi:text>
-        <tedi:form-field>
-            <x-slot:label>
-                <tedi:form.label for="date-trigger-button">Kuupäev</tedi:form.label>
-            </x-slot:label>
-            <tedi:date-field input-id="date-trigger-button" calendar-trigger="button" />
-        </tedi:form-field>
+        <livewire:date-field-state label="Kuupäev" :field="['inputId' => 'date-trigger-button', 'calendarTrigger' => 'button']" />
     </tedi:col>
     <tedi:col>
         <tedi:text as="p">Input is clickable</tedi:text>
-        <tedi:form-field>
-            <x-slot:label>
-                <tedi:form.label for="date-trigger-input">Kuupäev</tedi:form.label>
-            </x-slot:label>
-            <tedi:date-field input-id="date-trigger-input" calendar-trigger="input" />
-        </tedi:form-field>
+        <livewire:date-field-state label="Kuupäev" :field="['inputId' => 'date-trigger-input', 'calendarTrigger' => 'input']" />
     </tedi:col>
 </tedi:row>

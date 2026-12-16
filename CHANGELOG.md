@@ -2,6 +2,65 @@
 
 ## Unreleased
 
+### Date and time pickers: working Storybook stories and DOM events
+
+- Fix: in Storybook, the DateField, TimeField, TimePicker and Calendar
+  stories were static. These components are controlled (the server renders
+  `open`, the value and the month), and a story had no owner to change them,
+  so the calendar icon, the days, the chevrons and the time picker did
+  nothing. Each story now mounts a small Livewire owner
+  (`storybook/resources/views/livewire/{date-field,time-field,time-picker,calendar}-state.blade.php`)
+  that holds that state, and the pickers open, pick, navigate and close as
+  upstream's do.
+- New: every picker control reports what upstream would do as a bubbling DOM
+  event, so a Livewire or Alpine owner only stores it (bundled in
+  `dist/tedi.js`, `resources/js/src/picker-events.js`; no Alpine scope
+  needed):
+  - `tedi:calendar`: `tedi-calendar-select` (`detail.date`: the next value for
+    `mode` — upstream's `applyModeSelection()`; `detail.day`: the day picked),
+    `tedi-calendar-prev` / `-next` and `tedi-calendar-view-change` (`detail`
+    `currentMonth`, `view`, `yearPageStart`: the chevrons, the `grid` labels,
+    and the month / year cells below `selection-level`).
+  - `tedi:date-field`: `tedi-date-field-open` / `-close` (the icon, or the
+    input with `calendar-trigger="input"`), `-clear`, `-tag-remove`
+    (`detail.id`) and `-input` (`detail.value`, the typed text on `change`).
+  - `tedi:time-picker`: `tedi-time-picker-select` (`detail.value`,
+    `detail.committed`). `tedi:time-field`: `tedi-time-field-open` /
+    `-close` / `-clear`.
+- New: `tedi:date-field` takes `view` and `year-page-start` and forwards them
+  to its calendar, so an owner can follow the calendar's grid and year page.
+- New: Escape and an outside press close the date-field and time-field
+  popover, as upstream: the panel hides at once and dispatches
+  `tedi-date-field-close` / `tedi-time-field-close` with `detail.reason`
+  `escape` / `outside` (as `hideOnScroll` already did with `scroll`). Escape
+  returns focus to the calendar icon (date) or the input (time); opening
+  moves focus to the calendar's active day or the time picker; a pick that
+  closes the panel returns focus to the icon; a header month / year pick
+  returns it to its trigger after the re-render.
+- Fix: a date or time field's input follows its `value` attribute after a
+  re-render even once the user has typed into it (inputs bound with
+  `wire:model` are left to Livewire).
+- Fix: `tedi:time-field`'s popover id is derived from the input id instead of
+  being random per render, so with an `input-id` a Livewire round trip no
+  longer replaces the field (and drops the focus on its icon). Without one
+  the input id itself is still generated per render.
+- Markup: the calendar root carries `data-calendar` (its state as JSON), each
+  day / month / year cell `data-date`, the chevrons `data-calendar-nav` and
+  the grid labels `data-calendar-view`; date-input tag close buttons
+  `data-tag-id`; the time picker `data-value` and its columns `data-unit`;
+  `tedi:date-field` / `tedi:time-field` with an input trigger
+  `data-calendar-trigger` / `data-picker-trigger="input"`. The popover panels
+  always carry `x-show="! fieldOverlayHidden"`.
+- Storybook: the DateField Default and TimeField Default stories' `clearable`
+  control no longer forces the clear button off when left empty (Laravel turns
+  the empty arg into `null`, which the stories cast to `false`). The Mobile
+  Modal stories lose their `centeredOpen` / `fullscreenOpen` controls: the
+  icon opens the modal now. The disabled-day lists of DateField Disabled
+  Weekends / Available Days and Calendar Disabled Matchers cover a year
+  either side of today, so the months the chevrons reach are disabled too.
+- Still static in Storybook: `DateTimeField` (its icon, clear, step links and
+  time pickers are not wired to events yet) and the deprecated `DatePicker`.
+
 ### Community CardNotification
 
 - New: `tedi:community-card-notification`, ported from React's `community/`
