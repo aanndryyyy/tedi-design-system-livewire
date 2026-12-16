@@ -24,7 +24,8 @@
  *
  * Escape is handled by the topmost open modal only, so a confirmation modal
  * opened over a guarded one closes itself rather than re-triggering the guard
- * underneath it.
+ * underneath it — and not at all when an overlay inside the modal (a dropdown,
+ * a popover) has already handled it (`defaultPrevented`).
  */
 var openStack = [];
 var titleCounter = 0;
@@ -87,6 +88,11 @@ export function modal(config) {
         onKeydown: function (event) {
             if (event.key !== 'Escape' || !this.open) return;
             if (openStack[openStack.length - 1] !== this.$root) return;
+            // An overlay inside the modal (a dropdown, a popover) already took
+            // this Escape: tediOverlay closes on the document listener, which
+            // runs before this window one, and marks the event handled. CDK
+            // gives Escape to the topmost overlay only, so the modal stays.
+            if (event.defaultPrevented) return;
 
             this.requestClose('escape');
         },

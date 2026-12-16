@@ -14,8 +14,9 @@
     Blade has no template projection, so `<tedi:tooltip-content>` owns the
     `.tedi-tooltip__container` / `.tedi-tooltip__arrow` markup itself and stays
     where it was written, positioned `fixed` in viewport coordinates
-    (CONVENTIONS.md §11, "one structural divergence"): a tooltip inside a
-    `transform`ed ancestor is positioned relative to that ancestor.
+    (CONVENTIONS.md §11, "one structural divergence"): inside an ancestor
+    that clips (`overflow`) or forms a stacking context it is clipped /
+    stacked with it; a `transform`ed ancestor is compensated for.
     `tedi-tooltip { display: contents }` keeps the extra element out of layout.
 
     `trackPosition` (upstream added it for the slider thumb tooltip): while

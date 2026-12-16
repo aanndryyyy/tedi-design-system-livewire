@@ -1,0 +1,202 @@
+.tedi-category-search {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+
+  &__mobile-body {
+    display: grid;
+    gap: var(--layout-grid-gutters-16);
+
+    .tedi-category-search__actions {
+      background-color: transparent;
+      border: 0;
+      border-radius: 0;
+
+      > button:last-child {
+        margin-inline-start: auto;
+      }
+    }
+  }
+
+  &__mobile-controls {
+    display: grid;
+    gap: var(--layout-grid-gutters-08);
+    padding-block-end: var(--layout-grid-gutters-16);
+    padding-inline: var(--modal-body-padding);
+    margin-inline: calc(-1 * var(--modal-body-padding));
+    border-block-end: 1px solid var(--general-border-primary);
+
+    > button {
+      --button-radius-default: var(--form-field-radius);
+    }
+  }
+
+  &__bar {
+    position: relative;
+  }
+
+  &__main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    height: 100%;
+    min-height: var(--form-field-height);
+    padding-inline: var(--form-field-padding-x-md-default);
+    color: var(--general-text-primary);
+    background-color: var(--form-input-background-default);
+    border: 1px solid var(--form-input-border-default);
+    border-radius: var(--form-field-radius) 0 0 var(--form-field-radius);
+  }
+
+  &__suffix {
+    > button {
+      display: flex;
+      gap: var(--tedi-dimensions-01);
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      height: 100%;
+      white-space: nowrap;
+    }
+  }
+
+  &__category-label {
+    display: grid;
+    align-items: center;
+    min-width: 0;
+
+    > span {
+      grid-area: 1 / 1;
+    }
+
+    &--hidden {
+      visibility: hidden;
+    }
+  }
+
+  & &__suffix > button {
+    padding: calc(var(--form-field-padding-y-md-default) - 2px) var(--form-field-padding-x-md-default);
+    font-size: var(--body-regular-size);
+  }
+
+  &--small &__actions {
+    min-height: var(--form-field-height-sm);
+  }
+
+  &--small &__suffix > button {
+    padding-block: calc(var(--form-field-padding-y-sm) - 2px);
+    font-size: var(--body-link-size-responsive);
+  }
+
+  &--large &__actions {
+    min-height: var(--form-field-height-lg);
+    padding-inline: var(--form-field-padding-x-lg);
+  }
+
+  &--large &__suffix > button {
+    height: var(--form-field-height-lg);
+    padding: calc(var(--form-field-padding-y-lg) - 2px) var(--form-field-padding-x-lg);
+  }
+
+  &--large &__mobile-controls > button {
+    height: var(--form-field-height-lg);
+  }
+
+  &--large &__actions > button {
+    height: var(--form-field-height-lg);
+  }
+
+  &__menu {
+    max-width: 100vw;
+  }
+
+  &__menu &__menu-item {
+    --dropdown-item-padding-y: var(--form-field-padding-y-md-default);
+
+    min-height: var(--form-field-height);
+    font-size: var(--body-regular-size);
+    line-height: var(--body-regular-line-height);
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  &__menu--small &__menu-item {
+    --dropdown-item-padding-y: var(--form-field-padding-y-sm);
+
+    min-height: var(--form-field-height-sm);
+    font-size: var(--body-link-size-responsive);
+  }
+
+  &__menu--large &__menu-item {
+    --dropdown-item-padding-y: var(--form-field-padding-y-lg);
+
+    min-height: var(--form-field-height-lg);
+  }
+
+  &__panel {
+    position: absolute;
+    z-index: var(--z-index-dropdown);
+    box-sizing: border-box;
+
+    // Replaced inline once the panel is positioned.
+    --category-search-panel-available-height: 100dvh;
+
+    width: var(--category-search-text-results-panel-width);
+    max-height: min(var(--category-search-panel-max-height), max(var(--category-search-panel-available-height), 12rem));
+    padding: var(--layout-grid-gutters-08);
+    margin-block-start: var(--tedi-dimensions-01);
+    overflow: auto;
+    overscroll-behavior: contain;
+    color: var(--general-text-primary);
+    background-color: var(--general-surface-primary);
+    border: 1px solid var(--general-border-primary);
+    border-radius: var(--form-field-radius);
+  }
+
+  &__fields {
+    display: grid;
+    gap: var(--form-field-outer-spacing);
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    border: 0;
+  }
+
+  &__loading {
+    margin-inline: auto;
+  }
+
+  &__footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--layout-grid-gutters-08);
+    align-items: center;
+    justify-content: flex-end;
+    padding-block-start: var(--layout-grid-gutters-08);
+    margin-block-start: var(--tedi-dimensions-05);
+    border-block-start: 1px solid var(--general-border-primary);
+
+    &--large > button {
+      height: var(--form-field-height-lg);
+    }
+  }
+
+  &__sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    white-space: nowrap;
+    border: 0;
+    clip-path: inset(50%);
+  }
+}

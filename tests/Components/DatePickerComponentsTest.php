@@ -135,12 +135,11 @@ class DatePickerComponentsTest extends TestCase
         $this->assertSame([], $this->classesOf($html, 'tedi-date-picker__grid'));
     }
 
-    public function test_date_picker_does_not_render_the_unported_popover_or_dropdown_panel(): void
+    public function test_date_picker_does_not_render_the_unported_popover(): void
     {
         $html = Blade::render('<tedi:date-picker :open="true" />');
 
         $this->assertStringNotContainsString('tedi-popover', $html);
-        $this->assertSame([], $this->classesOf($html, 'tedi-date-picker__dropdown-content'));
     }
 
     // -- date-picker-header ---------------------------------------------------
@@ -155,7 +154,7 @@ class DatePickerComponentsTest extends TestCase
 
     public function test_date_picker_header_selector_modes(): void
     {
-        // dropdown and grid emit the identical trigger; the panel is unported.
+        // dropdown and grid both render the trigger-styled button.
         foreach (['dropdown', 'grid'] as $mode) {
             $html = Blade::render('<tedi:date-picker-header month-mode="'.$mode.'" year-mode="none" />');
             $this->assertHasClass('tedi-date-picker__dropdown-trigger', $html, on: 'tedi-date-picker__dropdown-trigger');
@@ -227,6 +226,61 @@ class DatePickerComponentsTest extends TestCase
         $this->assertStringContainsString('aria-label="Next years"', $html);
         $this->assertStringContainsString('>2024</div>', $html);
         $this->assertSame(1, substr_count($html, 'disabled'));
+    }
+
+    public function test_date_picker_header_dropdowns_are_listboxes(): void
+    {
+        $html = Blade::render('<tedi:date-picker-header month="2030-05-10" :years="[2029, 2030, 2031]" />');
+
+        $this->assertSame(2, substr_count($html, '<tedi-dropdown'.PHP_EOL));
+        $this->assertSame(2, substr_count($html, 'role="listbox"'));
+        $this->assertHasClass('tedi-date-picker__dropdown-content--month', $html, on: 'tedi-date-picker__dropdown-content--month');
+        $this->assertHasClass('tedi-date-picker__dropdown-content--year', $html, on: 'tedi-date-picker__dropdown-content--year');
+        $this->assertSame(12 + 3, substr_count($html, 'role="option"'));
+        // The shown month and year are the selected options.
+        $this->assertSame(2, substr_count($html, 'aria-selected="true"'));
+        $this->assertMatchesRegularExpression('/aria-selected="true"[^>]*tedi-date-picker-month-select`, \{ value: \x274\x27 \}/', $html);
+        $this->assertMatchesRegularExpression('/aria-selected="true"[^>]*tedi-date-picker-year-select`, \{ value: \x272030\x27 \}/', $html);
+        // Year dropdown opens end-aligned, as upstream's position="bottom-end".
+        $this->assertStringContainsString("placement: 'bottom-end'", $html);
+    }
+
+    public function test_date_picker_header_grid_mode_is_not_a_popup(): void
+    {
+        $html = Blade::render('<tedi:date-picker-header month-mode="grid" year-mode="grid" />');
+
+        $this->assertStringNotContainsString('aria-haspopup', $html);
+        $this->assertStringNotContainsString('<tedi-dropdown', $html);
+        $this->assertSame(2, substr_count($html, 'class="tedi-date-picker__dropdown-trigger"'));
+    }
+
+    public function test_date_picker_header_disabled_months_and_years(): void
+    {
+        $html = Blade::render('<tedi:date-picker-header month="2030-05-10" :years="[2029, 2030]" :disabled-months="[0, 11]" :disabled-years="[2029]" />');
+
+        $this->assertSame(3, substr_count($html, 'aria-disabled="true"'));
+    }
+
+    public function test_date_picker_header_years_default_to_angulars_fallback_range(): void
+    {
+        $html = Blade::render('<tedi:date-picker-header year-mode="dropdown" month-mode="none" />');
+        $year = (int) date('Y');
+
+        $this->assertSame(121, substr_count($html, 'role="option"'));
+        $this->assertStringContainsString("value: '".($year - 100)."'", $html);
+        $this->assertStringContainsString("value: '".($year + 20)."'", $html);
+    }
+
+    public function test_date_picker_feeds_the_header_from_disabled_days_and_year_range(): void
+    {
+        $january = array_map(fn ($d) => sprintf('2030-01-%02d', $d), range(1, 31));
+        $html = Blade::render('<tedi:date-picker :open="true" month="2030-02-10" :start-year="2030" :end-year="2031" :disabled-days="$days" />', ['days' => $january]);
+
+        // January is fully disabled, and it is the only month before February in range.
+        $this->assertSame(1, preg_match_all('/role="option"[^>]*aria-disabled="true"/', $html));
+        $this->assertSame(12 + 2, substr_count($html, 'role="option"'));
+        $this->assertMatchesRegularExpression('/<button\s+type="button"\s+disabled\s+class="[^"]*"\s+aria-label="Previous month"/', $html);
+        $this->assertDoesNotMatchRegularExpression('/<button\s+type="button"\s+disabled\s+class="[^"]*"\s+aria-label="Next month"/', $html);
     }
 
     public function test_date_picker_header_uses_translated_month_names(): void

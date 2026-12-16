@@ -22,8 +22,9 @@
     20px the popover had before `offset` existed. Unlike dropdown
     and tooltip, `preventOverflow` defaults to FALSE here, matching Angular.
     The panel stays where it is written rather than being re-parented into a
-    `.cdk-overlay-container`, so a popover inside a `transform`ed ancestor is
-    positioned relative to that ancestor — see CONVENTIONS.md §11.
+    `.cdk-overlay-container`, so inside an ancestor that clips (`overflow`)
+    or forms a stacking context it is clipped / stacked with it; a
+    `transform`ed ancestor is compensated for — see CONVENTIONS.md §11.
 
     The panel and arrow are `<span>`s, not `<div>`s, and carry no whitespace
     between their tags. A `<div>` is not phrasing content, so a popover placed

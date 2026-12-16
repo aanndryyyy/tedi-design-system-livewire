@@ -129,7 +129,10 @@
     /** Icon shown inside the input; ignored when `button` is set. Name, or a form-field icon array. */
     'searchIcon' => 'search',
     'disabled' => false,
-    /** Trailing search button: ['text' => ..., 'icon' => 'search', 'variant' => 'primary', 'ariaLabel' => ...]. */
+    /**
+     * Trailing search button: ['text' => ..., 'icon' => 'search', 'variant' => 'primary', 'ariaLabel' => ..., 'iconSize' => ...].
+     * `iconSize` overrides the icon-only button's icon size (React's `button.icon.size`, used by tedi:category-search).
+     */
     'button' => null,
     /** Feedback text below the field: ['text' => ..., 'type' => 'hint', 'position' => 'left']. */
     'feedbackText' => null,
@@ -187,7 +190,7 @@
 
     // Angular: buttonSize() / buttonIconSize().
     $buttonSize = $size === 'small' ? 'small' : 'default';
-    $buttonIconSize = $size === 'large' ? 24 : 18;
+    $buttonIconSize = $button['iconSize'] ?? ($size === 'large' ? 24 : 18);
 
     $buttonText = $button['text'] ?? null;
     $buttonIcon = $button['icon'] ?? 'search';

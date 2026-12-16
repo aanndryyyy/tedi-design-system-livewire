@@ -44,9 +44,10 @@
     <p>Port of <code>navigation/tabs</code> (<code>tedi-tabs</code>,
         <code>tedi-tabs-list</code>, <code>tedi-tabs-trigger</code>, <code>tedi-tabs-content</code>).
         Tab switching runs on minimal inline Alpine (<code>x-data</code>/<code>x-on</code>)
-        layered on top of markup/classes that match Angular exactly — the overflow
+        layered on top of markup/classes that match Angular exactly. The overflow
         "More" dropdown and horizontal-scroll fade (both runtime DOM measurement) are
-        not ported, see the Blade comment in <code>tabs/list.blade.php</code>.</p>
+        the bundled <code>tediTabsList</code> behaviour, see the Blade comment in
+        <code>tabs/list.blade.php</code>.</p>
 
     <div class="gx-case">
         <div class="gx-case__label">uncontrolled, default-value="overview"</div>

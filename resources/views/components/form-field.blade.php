@@ -141,7 +141,10 @@
 
     $isDisabled = (bool) $disabled || ! empty($control['disabled']);
 
-    $characterCount = $characterCount ?? mb_strlen(is_array($controlValue) ? '' : (string) $controlValue);
+    // control.characterCount ?? the value's length
+    $characterCount = $characterCount
+        ?? ($value === null ? ($control['characterCount'] ?? null) : null)
+        ?? mb_strlen(is_array($controlValue) ? '' : (string) $controlValue);
     $characterCountExceeded = $characterLimit !== null && $characterCount > $characterLimit;
 
     // validationState()
