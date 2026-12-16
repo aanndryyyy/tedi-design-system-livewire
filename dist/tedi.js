@@ -1475,24 +1475,31 @@
     state.yearPageStart = state.yearPageStart == null ? month.y - 5 : +state.yearPageStart;
     return state;
   }
-  function refocusHeaderTrigger(root, option) {
-    var header = option.closest(".tedi-calendar-header");
-    var headers = Array.prototype.slice.call(root.querySelectorAll(".tedi-calendar-header"));
-    var headerIndex = headers.indexOf(header);
-    var dropdowns = Array.prototype.slice.call(header.querySelectorAll(".tedi-calendar-header__select"));
-    var triggerIndex = dropdowns.indexOf(option.closest("tedi-dropdown, .tedi-dropdown") ? option.closest("tedi-dropdown, .tedi-dropdown").querySelector(".tedi-calendar-header__select") : null);
-    if (headerIndex < 0 || triggerIndex < 0) return;
+  function refocusAfterRender(container, find) {
     var started = Date.now();
     var tick = function() {
       var active2 = document.activeElement;
-      if (active2 && active2 !== document.body && !root.contains(active2)) return;
-      var target = root.isConnected && root.querySelectorAll(".tedi-calendar-header")[headerIndex] && root.querySelectorAll(".tedi-calendar-header")[headerIndex].querySelectorAll(".tedi-calendar-header__select")[triggerIndex];
-      if (target && target !== active2 && (!active2 || active2 === document.body)) {
-        target.focus({ preventScroll: true });
-      }
+      var lost = !active2 || active2 === document.body;
+      if (!lost && !container.contains(active2)) return;
+      var target = container.isConnected ? find() : null;
+      if (lost && target) target.focus({ preventScroll: true });
       if (Date.now() - started < 2e3) setTimeout(tick, 50);
     };
     setTimeout(tick, 50);
+  }
+  function refocusHeaderTrigger(root, option) {
+    var nth = function(list, el) {
+      return Array.prototype.indexOf.call(list, el);
+    };
+    var header = option.closest(".tedi-calendar-header");
+    var dropdown2 = option.closest("tedi-dropdown, .tedi-dropdown");
+    var headerIndex = nth(root.querySelectorAll(".tedi-calendar-header"), header);
+    var triggerIndex = dropdown2 ? nth(header.querySelectorAll(".tedi-calendar-header__select"), dropdown2.querySelector(".tedi-calendar-header__select")) : -1;
+    if (headerIndex < 0 || triggerIndex < 0) return;
+    refocusAfterRender(root, function() {
+      var h = root.querySelectorAll(".tedi-calendar-header")[headerIndex];
+      return h ? h.querySelectorAll(".tedi-calendar-header__select")[triggerIndex] : null;
+    });
   }
   function onCalendarClick(event) {
     var root = event.target.closest(CALENDAR + "[data-calendar]");
@@ -1594,6 +1601,9 @@
     var text = item.textContent.trim();
     if (item.classList.contains("tedi-time-picker__dropdown-item")) {
       dispatch(item, "tedi-time-picker-select", { value: text, committed: true });
+      refocusAfterRender(root, function() {
+        return root.querySelector('.tedi-time-picker__dropdown-item[aria-selected="true"]');
+      });
       return;
     }
     var column = item.closest("[data-unit]");
@@ -1603,18 +1613,26 @@
     if (index >= 0 && column.scrollTo) {
       column.scrollTo({ top: index * item.offsetHeight, behavior: "smooth" });
     }
+    var minutes = root.querySelector('[data-unit="minute"]');
     if (column.getAttribute("data-unit") === "hour") {
       dispatch(item, "tedi-time-picker-select", { value: text + ":" + (current2 ? current2[2] : "00"), committed: false });
     } else {
       dispatch(item, "tedi-time-picker-select", { value: (current2 ? current2[1] : "12") + ":" + text, committed: true });
     }
+    if (minutes) minutes.focus({ preventScroll: true });
   }
   function onTimePickerChange(event) {
     var radio = event.target;
     if (!radio.matches || !radio.matches('input[type="radio"]')) return;
     var root = radio.closest(".tedi-time-picker");
     if (!root || root.classList.contains("tedi-time-picker--disabled")) return;
-    dispatch(radio, "tedi-time-picker-select", { value: radio.value, committed: true });
+    var value = radio.value;
+    dispatch(radio, "tedi-time-picker-select", { value, committed: true });
+    refocusAfterRender(root, function() {
+      return Array.prototype.filter.call(root.querySelectorAll('input[type="radio"]'), function(r) {
+        return r.value === value;
+      })[0];
+    });
   }
   function onTimeFieldClick(event) {
     var root = event.target.closest(".tedi-time-field");

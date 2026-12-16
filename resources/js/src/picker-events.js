@@ -136,32 +136,39 @@ function calendarState(root) {
     return state;
 }
 
-// The header's month / year dropdowns get a fresh generated id on every
-// render, so the re-render a pick causes replaces their trigger, and focus —
-// which upstream returns to the trigger — would fall to <body>. Put it back
-// on the same trigger once the owner has re-rendered (or give up after 2s).
-function refocusHeaderTrigger(root, option) {
-    var header = option.closest('.tedi-calendar-header');
-    var headers = Array.prototype.slice.call(root.querySelectorAll('.tedi-calendar-header'));
-    var headerIndex = headers.indexOf(header);
-    var dropdowns = Array.prototype.slice.call(header.querySelectorAll('.tedi-calendar-header__select'));
-    var triggerIndex = dropdowns.indexOf(option.closest('tedi-dropdown, .tedi-dropdown')
-        ? option.closest('tedi-dropdown, .tedi-dropdown').querySelector('.tedi-calendar-header__select') : null);
-    if (headerIndex < 0 || triggerIndex < 0) return;
-
+// Ids the server generates afresh on every render (the header dropdowns'
+// container ids, the time picker's option ids) make the re-render a pick
+// causes replace those elements, and focus — which upstream keeps on the
+// control — falls to <body>. Put it on `find()`'s element once the owner has
+// re-rendered, unless the user has moved on; give up after 2s.
+function refocusAfterRender(container, find) {
     var started = Date.now();
     var tick = function () {
         var active = document.activeElement;
-        if (active && active !== document.body && !root.contains(active)) return;
-        var target = root.isConnected
-            && root.querySelectorAll('.tedi-calendar-header')[headerIndex]
-            && root.querySelectorAll('.tedi-calendar-header')[headerIndex].querySelectorAll('.tedi-calendar-header__select')[triggerIndex];
-        if (target && target !== active && (!active || active === document.body)) {
-            target.focus({ preventScroll: true });
-        }
+        var lost = !active || active === document.body;
+        if (!lost && !container.contains(active)) return;
+        var target = container.isConnected ? find() : null;
+        if (lost && target) target.focus({ preventScroll: true });
         if (Date.now() - started < 2000) setTimeout(tick, 50);
     };
     setTimeout(tick, 50);
+}
+
+function refocusHeaderTrigger(root, option) {
+    var nth = function (list, el) { return Array.prototype.indexOf.call(list, el); };
+    var header = option.closest('.tedi-calendar-header');
+    var dropdown = option.closest('tedi-dropdown, .tedi-dropdown');
+    var headerIndex = nth(root.querySelectorAll('.tedi-calendar-header'), header);
+    var triggerIndex = dropdown
+        ? nth(header.querySelectorAll('.tedi-calendar-header__select'), dropdown.querySelector('.tedi-calendar-header__select'))
+        : -1;
+    if (headerIndex < 0 || triggerIndex < 0) return;
+
+    refocusAfterRender(root, function () {
+        var h = root.querySelectorAll('.tedi-calendar-header')[headerIndex];
+
+        return h ? h.querySelectorAll('.tedi-calendar-header__select')[triggerIndex] : null;
+    });
 }
 
 function onCalendarClick(event) {
@@ -300,6 +307,9 @@ function onTimePickerClick(event) {
 
     if (item.classList.contains('tedi-time-picker__dropdown-item')) {
         dispatch(item, 'tedi-time-picker-select', { value: text, committed: true });
+        refocusAfterRender(root, function () {
+            return root.querySelector('.tedi-time-picker__dropdown-item[aria-selected="true"]');
+        });
         return;
     }
 
@@ -315,6 +325,11 @@ function onTimePickerClick(event) {
         column.scrollTo({ top: index * item.offsetHeight, behavior: 'smooth' });
     }
 
+    // Focus goes to a column, never to the row (whose id the re-render
+    // replaces): the minute column after either pick, as upstream's
+    // focusOtherColumn() / onMinuteClick() do.
+    var minutes = root.querySelector('[data-unit="minute"]');
+
     if (column.getAttribute('data-unit') === 'hour') {
         // selectHour(): keep the minute, else :00.
         dispatch(item, 'tedi-time-picker-select', { value: text + ':' + (current ? current[2] : '00'), committed: false });
@@ -322,6 +337,8 @@ function onTimePickerClick(event) {
         // selectMinute(): with no value, the hour the wheel is parked on (12).
         dispatch(item, 'tedi-time-picker-select', { value: (current ? current[1] : '12') + ':' + text, committed: true });
     }
+
+    if (minutes) minutes.focus({ preventScroll: true });
 }
 
 function onTimePickerChange(event) {
@@ -332,7 +349,13 @@ function onTimePickerChange(event) {
     if (!root || root.classList.contains('tedi-time-picker--disabled')) return;
 
     // selectSlot()
-    dispatch(radio, 'tedi-time-picker-select', { value: radio.value, committed: true });
+    var value = radio.value;
+    dispatch(radio, 'tedi-time-picker-select', { value: value, committed: true });
+    refocusAfterRender(root, function () {
+        return Array.prototype.filter.call(root.querySelectorAll('input[type="radio"]'), function (r) {
+            return r.value === value;
+        })[0];
+    });
 }
 
 // ---- Time field -------------------------------------------------------------
