@@ -253,6 +253,35 @@ groundwork for the remaining fourteen. No breaking changes.
   ones included) and `…/MapInfo` (3). React ships no stories for the map
   dropdown, select and edit actions.
 
+### React map components: panels, accordion, sheet, legend and layers
+
+Ports six more of React's community map components (22.0.0-rc.1). No breaking
+changes; no new tokens (`_map-component-tokens.scss` already covers them).
+
+- New: `tedi:map-accordion` with `tedi:map-accordion-item`,
+  `tedi:map-accordion-item-header` and `tedi:map-accordion-item-content` —
+  primary / secondary headers, disabled items, the animated content, the
+  "Show more" map dropdown, `actions` / `close` slots, expander mode, hash
+  matching; `tedi:toggle-item` events; `x-model` binds the open list
+  (`tediMapAccordion`, `tediMapAccordionContent`).
+- New: `tedi:map-left-panel` — the full-height side panel with `icon`,
+  `header`, default and `footer` slots, drag-resizable (`tedi:resizer`) or
+  fixed width, and a reopen tab; `tedi:open-change`; `x-model` binds `open`.
+  React's white `ClosingButton` rule is restated for it.
+- New: `tedi:map-right-panel` — the closable, collapsible stack of tool
+  windows built on the map accordion; `tedi:close-item`.
+- New: `tedi:map-sheet` (deprecated upstream; use `tedi:sheet`) — the mobile
+  bottom / top sheet with peek mode and drag-to-open (`tediMapSheet`). React's
+  module loads scoped under `data-tedi-map-sheet`, so it never reaches the
+  Angular sheet.
+- New: `tedi:map-legend` and `tedi:map-layer` (the layer tree with "select all";
+  `tedi:layers-change`, `tediMapLayer`).
+- Labels: React's `leftPanel`, `leftPanelOpen` and `leftPanelClose` keys in all
+  three languages.
+- Storybook: `Community/Map components/MapAccordion` (3), `LeftPanel` (6),
+  `RightPanel` (2), `Sheet` (4), `Legend` (3) and `MapLayer` (1) — every React
+  story.
+
 ### Angular 10.1.0-rc.4 / React 22.0.0-rc.1 sync
 
 Syncs Angular 10.1.0-rc.1 → 10.1.0-rc.4 and React 21.0.1-rc.1 → 22.0.0-rc.1;

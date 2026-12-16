@@ -3857,9 +3857,11 @@
       init() {
         if (!id) return;
         this.onHashChange = () => this.handle();
-        this.handle();
-        this.isInitial = false;
-        window.addEventListener("hashchange", this.onHashChange);
+        this.$nextTick(() => {
+          this.handle();
+          this.isInitial = false;
+          window.addEventListener("hashchange", this.onHashChange);
+        });
       },
       destroy() {
         if (this.onHashChange) {
@@ -7096,6 +7098,74 @@
     };
   }
 
+  // resources/js/src/map-accordion.js
+  function mapAccordion(config) {
+    const cfg = Object.assign({ open: [] }, config || {});
+    const s = {};
+    return {
+      init() {
+        s.root = this.$el;
+      },
+      openItems: Array.isArray(cfg.open) ? cfg.open.slice() : [],
+      collapsed: false,
+      isOpen(id) {
+        return (this.openItems || []).includes(id);
+      },
+      toggle(id) {
+        const open = this.openItems || [];
+        this.openItems = open.includes(id) ? open.filter((item) => item !== id) : open.concat([id]);
+        s.root.dispatchEvent(new CustomEvent("tedi:toggle-item", { detail: { id }, bubbles: true }));
+      },
+      toggleCollapsed() {
+        this.collapsed = !this.collapsed;
+      },
+      itemCount() {
+        return s.root.querySelectorAll(':scope > [data-name="map-accordion-item"]').length;
+      }
+    };
+  }
+  function mapAccordionContent(id) {
+    const s = {};
+    const DURATION = 300;
+    return {
+      init() {
+        s.wrapper = this.$el;
+        s.inner = this.$el.firstElementChild;
+        this.$watch(() => this.isOpen(id), (open) => this._animate(open));
+      },
+      destroy() {
+        clearTimeout(s.timer);
+      },
+      _animate(open) {
+        const wrapper = s.wrapper;
+        const inner = s.inner;
+        if (!wrapper || !inner) return;
+        clearTimeout(s.timer);
+        wrapper.setAttribute("aria-hidden", open ? "false" : "true");
+        const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const from = wrapper.getBoundingClientRect().height;
+        if (open) inner.style.display = "";
+        const to = open ? inner.scrollHeight : 0;
+        const finish = () => {
+          wrapper.style.transition = "";
+          wrapper.style.height = open ? "auto" : "0px";
+          wrapper.style.overflow = open ? "visible" : "hidden";
+          if (!open) inner.style.display = "none";
+        };
+        if (reduced) {
+          finish();
+          return;
+        }
+        wrapper.style.overflow = "hidden";
+        wrapper.style.height = from + "px";
+        void wrapper.offsetHeight;
+        wrapper.style.transition = "height " + DURATION + "ms ease";
+        wrapper.style.height = to + "px";
+        s.timer = setTimeout(finish, DURATION);
+      }
+    };
+  }
+
   // resources/js/src/map-dropdown.js
   function mapDropdown(config) {
     var cfg = config || {};
@@ -7240,6 +7310,165 @@
     }));
   }
 
+  // resources/js/src/map-layer.js
+  function mapLayer(config) {
+    const cfg = Object.assign({ tree: [], checks: {}, selects: {} }, config || {});
+    const s = {};
+    const find = (nodes, id) => {
+      for (const node of nodes) {
+        if (node.id === id) return node;
+        const hit = find(node.children || [], id);
+        if (hit) return hit;
+      }
+      return null;
+    };
+    return {
+      checked: Object.assign({}, cfg.checks),
+      selects: Object.assign({}, cfg.selects),
+      init() {
+        s.root = this.$el;
+      },
+      allChecked() {
+        return Object.values(this.checked).every(Boolean);
+      },
+      someChecked() {
+        const values = Object.values(this.checked);
+        const count = values.filter(Boolean).length;
+        return count > 0 && count < values.length;
+      },
+      check(id, value) {
+        this.checked[id] = value;
+        if (!value) {
+          const node = find(cfg.tree, id);
+          if (node) this._clear(node.children || []);
+        }
+        this._changed();
+      },
+      selectAll(value) {
+        Object.keys(this.checked).forEach((id) => {
+          this.checked[id] = value;
+        });
+        if (!value) {
+          Object.keys(this.selects).forEach((id) => {
+            this.selects[id] = "";
+          });
+        }
+        this._changed();
+      },
+      select(id, value) {
+        this.selects[id] = value;
+        this._changed();
+      },
+      /** Upstream's findAndClear reaches the direct children only. */
+      _clear(nodes) {
+        nodes.forEach((node) => {
+          if (node.type === "select") this.selects[node.id] = "";
+          if (node.type === "checkbox") this.checked[node.id] = false;
+        });
+      },
+      _changed() {
+        s.root.dispatchEvent(new CustomEvent("tedi:layers-change", {
+          detail: { checked: Object.assign({}, this.checked), selects: Object.assign({}, this.selects) },
+          bubbles: true
+        }));
+      }
+    };
+  }
+
+  // resources/js/src/map-sheet.js
+  function mapSheet(config) {
+    const cfg = Object.assign({ open: false, side: "bottom", peek: false, activeActions: false }, config || {});
+    const s = {};
+    const clientY = (event) => event.touches && event.touches.length ? event.touches[0].clientY : event.clientY;
+    return {
+      open: !!cfg.open,
+      isSheetOpen: false,
+      shouldRender: false,
+      isDragging: false,
+      activeActions: !!cfg.activeActions,
+      init() {
+        s.root = this.$el;
+        s.onMove = (event) => this._dragMove(event);
+        s.onEnd = () => this._dragEnd();
+        if (cfg.peek) {
+          window.addEventListener("mousemove", s.onMove);
+          window.addEventListener("mouseup", s.onEnd);
+          window.addEventListener("touchmove", s.onMove);
+          window.addEventListener("touchend", s.onEnd);
+        }
+        this.$watch("open", (open) => this._sync(open));
+        this._sync(this.open);
+      },
+      destroy() {
+        clearTimeout(s.timer);
+        window.removeEventListener("mousemove", s.onMove);
+        window.removeEventListener("mouseup", s.onEnd);
+        window.removeEventListener("touchmove", s.onMove);
+        window.removeEventListener("touchend", s.onEnd);
+        document.body.style.userSelect = "";
+      },
+      /** Peek mode while closed: upstream's `isVisible && !open`. */
+      get peeking() {
+        return cfg.peek && !this.open;
+      },
+      close() {
+        this.open = false;
+        s.root.dispatchEvent(new CustomEvent("tedi:close", { bubbles: true }));
+      },
+      overlayClick() {
+        if (this.open) this.close();
+      },
+      headerClick() {
+        if (!this.open && cfg.peek && !this.isDragging) {
+          this.isSheetOpen = !this.isSheetOpen;
+        }
+      },
+      dragStart(event) {
+        if (!cfg.peek || this.open) return;
+        this.isDragging = true;
+        s.startY = clientY(event);
+        s.panel = event.currentTarget.closest(".tedi-sheet");
+        s.startHeight = s.panel ? s.panel.offsetHeight : 0;
+        document.body.style.userSelect = "none";
+      },
+      _dragMove(event) {
+        if (!this.isDragging || !s.panel || this.open) return;
+        const deltaY = s.startY - clientY(event);
+        const newHeight = Math.min(
+          window.innerHeight * 0.9,
+          Math.max(100, s.startHeight + (cfg.side === "bottom" ? deltaY : -deltaY))
+        );
+        s.panel.style.height = newHeight + "px";
+        if (newHeight > window.innerHeight * 0.3) {
+          this.isSheetOpen = true;
+          s.panel.style.height = "";
+          this.isDragging = false;
+          document.body.style.userSelect = "";
+        }
+      },
+      _dragEnd() {
+        if (!this.isDragging) return;
+        this.isDragging = false;
+        document.body.style.userSelect = "";
+        if (!this.isSheetOpen && s.panel) s.panel.style.height = "";
+      },
+      _sync(open) {
+        clearTimeout(s.timer);
+        if (open) {
+          this.shouldRender = true;
+          s.timer = setTimeout(() => {
+            this.isSheetOpen = true;
+          }, 10);
+        } else {
+          this.isSheetOpen = false;
+          s.timer = setTimeout(() => {
+            this.shouldRender = false;
+          }, 300);
+        }
+      }
+    };
+  }
+
   // resources/js/tedi.js
   function register(Alpine) {
     Alpine.data("tediBreakpoint", breakpoint);
@@ -7281,6 +7510,10 @@
     Alpine.data("tediTabsList", tabsList);
     Alpine.data("tediSlider", slider);
     Alpine.data("tediMapDropdown", mapDropdown);
+    Alpine.data("tediMapAccordion", mapAccordion);
+    Alpine.data("tediMapAccordionContent", mapAccordionContent);
+    Alpine.data("tediMapLayer", mapLayer);
+    Alpine.data("tediMapSheet", mapSheet);
   }
   if (window.Alpine) {
     register(window.Alpine);

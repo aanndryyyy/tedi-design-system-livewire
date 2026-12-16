@@ -1,0 +1,39 @@
+// Not vendored: glue for `<tedi:map-sheet>` (React
+// community/components/map-components/sheet). The vendored `sheet.module.scss`
+// beside this file is byte-identical to upstream.
+//
+// Why scoped. React's map Sheet and the Angular TEDI-Ready sheet
+// (`<tedi:sheet>`) both style `.tedi-sheet` and `.tedi-sheet__handle`.
+// Loaded globally, React's `.tedi-sheet { position: relative; display: flex;
+// transform: translateY(100%) … }` would break every Angular sheet (whose
+// `.tedi-sheet` is a `display: contents` host). So the module loads under the
+// `data-tedi-map-sheet` attribute (CONVENTIONS.md §13.7, §13.8 rule 2), which
+// sits on a `display: contents` wrapper around the overlay: `meta.load-css`
+// nests the module's selectors as DESCENDANTS of the scope.
+//
+// The §13.7 checks:
+// 1. The collision is the only obstacle. Every token passes §13.1 with
+//    `_map-component-tokens.scss` (`--tedi-alpha-50` is undefined upstream
+//    too); the markup (overlay > panel > header/content/footer, no CDK pane)
+//    cannot reuse the Angular sheet's.
+// 2. Nothing leaks out. Every selector of the module carries the attribute
+//    prefix; against a build without this file the diff is additions only.
+// 3. What leaks in. Angular's `.tedi-sheet { display: contents }` matches the
+//    map sheet's panel; the scoped `display: flex` (one attribute more) wins.
+//    Angular's `.tedi-sheet__handle` sets width, height, background and
+//    radius; the scoped `.tedi-sheet__header .tedi-sheet__handle` sets all
+//    four. Angular's `.tedi-sheet__panel:has(…) .tedi-sheet__handle` needs a
+//    `.tedi-sheet__panel` ancestor, which the map sheet has not. No other
+//    class is shared (Angular's are `tedi-sheet__overlay`, `-header`, `-body`,
+//    `-footer`; React's `tedi-sheet-overlay`, `__header`, `__content`,
+//    `__footer`).
+// 4. The module has no top-level `:root`, `html`, `:global` or `@media print`
+//    block.
+// 5. Specificity. Each scoped selector gains one attribute, uniformly, so the
+//    module's internal cascade is unchanged, and no other map module styles
+//    these classes.
+@use 'sass:meta';
+
+[data-tedi-map-sheet] {
+  @include meta.load-css('sheet.module');
+}

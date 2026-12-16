@@ -499,7 +499,7 @@ or is shared by several components — currently `tediBreakpoint`,
 `tediModal`, `tediTableOfContents`, `tediTableOfContentsCollapsible`,
 `tediScrollVisibility`, `tediHashTrigger`, `tediSheet`, `tediProcessTimeline`,
 `tediRating`, `tediDateField`, `tediTimeField`, `tediFieldOverlay`, `tediPagination`, `tediToastContainer`, `tediNumberField`,
-`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav`, `tediSkipLinks`, `tediInlineEdit`, `tediScrollSpy`, `tediCategorySearch`, `tediCategorySearchCategory`, `tediTabsList`, `tediSlider`, `tediMapDropdown` and `tediTextEditor` (a loader only — see "On-demand modules" below). The header comment
+`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav`, `tediSkipLinks`, `tediInlineEdit`, `tediScrollSpy`, `tediCategorySearch`, `tediCategorySearchCategory`, `tediTabsList`, `tediSlider`, `tediMapDropdown`, `tediMapAccordion`, `tediMapAccordionContent`, `tediMapLayer`, `tediMapSheet` and `tediTextEditor` (a loader only — see "On-demand modules" below). The header comment
 of `resources/js/tedi.js` lists them with one line each.
 
 **The JS layout.** `resources/js/tedi.js` is the entry point and holds nothing
@@ -541,6 +541,9 @@ under `resources/js/src/`, exporting a factory of the same name:
 | `src/file-selection.js` | — | Pure helpers shared by `file-upload.js` and `file-dropzone.js`: accept matching, the rejection summary, count-worded messages, the validator call and writing `input.files` |
 | `src/inline-edit.js` | `inlineEdit` | The inline edit's enter / commit / cancel: Enter and Escape on the root (with upstream's exceptions, and React's open-menu Escape), a document `focusout` listener while editing that treats elements named in `aria-controls` / `aria-owns` as inside, focus to the editor on entry and back to the trigger on a keyboard exit, the revert of the editor's values on cancel, and the optional client-side read-view update. The feedback link and `aria-invalid` on the editor's control are re-applied after a Livewire morph |
 | `src/map-dropdown.js` | `mapDropdown` | The community map dropdown (`tedi:map-dropdown`, and `tedi:map-button`'s `dropdown-items`). Composes `overlay` and adds floating-ui's list navigation: DOM focus roves over `role="option"` buttons (arrows wrap, hover focuses on mousemove), the active item takes focus on open, ArrowDown / ArrowUp on the trigger open it, Tab and an outside press close it, Escape does not. Events are dispatched from the root because the panel is teleported (§11). Private state in a closure |
+| `src/map-accordion.js` | `mapAccordion`, `mapAccordionContent` | The community map accordion: the open-item list (`x-modelable`), toggle events, expander-mode collapse and item count; and react-animate-height's 300ms height animation on each item's content wrapper, which watches the accordion scope's `isOpen(id)` |
+| `src/map-layer.js` | `mapLayer` | The community map layer tree: checkbox and select state seeded from the items, "select all" with its indeterminate state, clearing a node's direct children on uncheck, as upstream |
+| `src/map-sheet.js` | `mapSheet` | The deprecated community map sheet: the 10ms / 300ms slide-in and unmount timers, overlay and close button dismissal (`x-modelable="open"`), peek mode's header click and window-level mouse / touch drag-to-open |
 | `src/text-editor.js` | `textEditor` | The text editor's loader, and nothing else: on init it `import()`s `dist/tedi-text-editor.js` and inserts `dist/tedi-text-editor.css` before the page's other stylesheets (URLs rendered by the Blade component), then calls the module's `mount()`. Owns `editorValue`, which the root's `x-modelable` exposes. The initial value is read from the root's `data-value` in `init()`, never passed in the `x-data` expression (see below) |
 | `src/sidenav.js` | `sidenav` | The sidenav's collapse and mobile-drawer state (item count, drawer offset, scroll lock), formerly inline, and the open drawer's focus trap: focus in, Tab wraps, everything but the nav, the toggle and the kept regions `inert` (upstream's `hideOutside()`), Escape closes, focus returns to the toggle. Property names are unchanged because `tedi:sidenav.item` reads them through Alpine's data stack |
 | `src/tabs-list.js` | `tabsList` | The tab list's overflow: upstream's `checkOverflow()` (natural tablist width measured with the `--overflow` class off) on a `ResizeObserver`, the "More" menu's items (every trigger but the active one, built with `x-for`, each holding a clone of its trigger's content), picking one by clicking its trigger, and scroll mode's fades and scroll-into-view. A `MutationObserver` on the tablist re-reads the triggers, which also covers Livewire morphs; the client-built items sit in a `wire:ignore`d `<tedi-dropdown-content>` |
@@ -953,7 +956,8 @@ request, component by component, under the same rules: `dock-panel`,
 naming, because React's `tedi/` ships its successor under the same name),
 `vertical-progress`, `form/category-search` and the map components `resizer`,
 `split-pane`, `map-button`, `button-group`, `map-dropdown`, `map-select`,
-`edit-actions` and `map-info` are ported. `layout/mobile-nav` stays unported: it is deprecated upstream, and
+`edit-actions`, `map-info`, `map-accordion`, `left-panel`, `right-panel`,
+`sheet`, `legend` and `map-layer` are ported. `layout/mobile-nav` stays unported: it is deprecated upstream, and
 `<tedi:sidenav.toggle>` already does its job.
 
 Eight things differ, and only these eight.

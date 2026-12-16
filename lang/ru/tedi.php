@@ -258,4 +258,7 @@ return [
     "stepper.steps" => "Шаги",
     "stepper.status" => "Шаг :current из :total",
     "splitPaneResize" => "Изменить размер панелей",
+    "leftPanel" => "Боковая панель",
+    "leftPanelOpen" => "Открыть панель",
+    "leftPanelClose" => "Закрыть панель",
 ];

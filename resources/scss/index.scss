@@ -151,6 +151,7 @@
 // does not define yet: map-component-tokens is the stand-in (see the file).
 @use 'map-component-tokens';
 @use 'components/map-components/edit-actions/editing-actions.module';
+@use 'components/map-components/legend/legend.module';
 // React's Button `noStyle` reset, which map-button relies on (see the file).
 @use 'components/map-components/map-button/no-style.composition';
 @use 'components/map-components/map-button/map-button.module';
@@ -159,9 +160,24 @@
 // order has it (see the glue file).
 @use 'components/map-components/button-group/map-button-group.composition';
 @use 'components/map-components/map-dropdown/map-dropdown.module';
+// After the no-style reset and map-dropdown, as map-accordion.tsx imports
+// Button and MapDropdown before its own styles (the expander's padding).
+@use 'components/map-components/map-accordion/map-accordion.module';
 @use 'components/map-components/map-info/map-info.module';
+@use 'components/map-components/map-layer/map-layer.module';
 @use 'components/map-components/map-select/map-select.module';
 @use 'components/map-components/resizer/resizer.module';
+// After the resizer, as left-panel.tsx imports it before its own styles: the
+// panel's `height: 100dvh` must beat `.tedi-resize__content > * { height: 100% }`.
+// React's ClosingButton `color="white"`, which the left panel uses (see the file).
+@use 'components/map-components/left-panel/closing-button-white.composition';
+@use 'components/map-components/left-panel/left-panel.module';
+// map-accordion above: the right panel's header overrides follow it, as upstream
+// imports MapAccordion's styles first.
+@use 'components/map-components/right-panel/right-panel.module';
+// React's map sheet styles `.tedi-sheet` / `.tedi-sheet__handle`, which the
+// Angular sheet owns: loaded scoped (see the glue file).
+@use 'components/map-components/sheet/map-sheet.composition';
 @use 'components/map-components/split-pane/split-pane.module';
 @use 'components/loader/progress-bar/progress-bar.component';
 @use 'components/loader/skeleton/skeleton-block/skeleton-block.component';

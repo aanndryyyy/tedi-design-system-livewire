@@ -1,0 +1,37 @@
+// Not vendored: the one rule of React's ClosingButton module that the map
+// left panel relies on, restated under React's own class name
+// (CONVENTIONS.md §13.7's last paragraph; map-button's no-style.composition
+// is the same case).
+//
+// Upstream's LeftPanel renders its close button as `<ClosingButton
+// color="white">`, which adds `tedi-closing-button--color-white`, styled in
+// react/src/tedi/components/buttons/closing-button/closing-button.module.scss
+// (white icon on the brand header, inverted hover/active/focus). This package
+// ships Angular's closing button, which has no colour variants, and React's
+// module (which also styles `.tedi-closing-button` itself) is not loaded. So
+// the `&--color-white` block is copied here verbatim.
+//
+// Only `tedi:map-left-panel` emits the class. It loads after the Angular
+// closing-button sheet (index.scss), so its colours win their ties with
+// Angular's `.tedi-closing-button` / `:hover` / `:active` rules. Angular's
+// `border: 1px solid var(--button-close-background-default)` (alpha-01)
+// survives, where React's base rule has `border: 0`: a 1px, nearly
+// transparent edge.
+.tedi-closing-button--color-white {
+  color: var(--button-main-neutral-inverted-text-default);
+  background-color: var(--button-main-neutral-inverted-icon-only-background-default);
+
+  &:hover {
+    color: var(--button-main-neutral-inverted-text-hover);
+    background-color: var(--button-main-neutral-inverted-icon-only-background-hover);
+  }
+
+  &:active {
+    color: var(--button-main-neutral-inverted-text-active);
+    background-color: var(--button-main-neutral-inverted-icon-only-background-active);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--button-main-neutral-inverted-text-focus);
+  }
+}

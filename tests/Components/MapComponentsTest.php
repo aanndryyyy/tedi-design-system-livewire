@@ -9,8 +9,10 @@ use Tedi\Livewire\Tests\TestCase;
  * Class and attribute parity for React's community map components
  * (CONVENTIONS.md §13): react/src/community/components/map-components/
  * resizer, split-pane, map-button, button-group (tedi:map-button-group),
- * map-dropdown, map-select, edit-actions (tedi:map-edit-actions) and
- * map-info. The split-pane and map-button cases follow the upstream specs
+ * map-dropdown, map-select, edit-actions (tedi:map-edit-actions), map-info,
+ * map-accordion, left-panel (tedi:map-left-panel), right-panel
+ * (tedi:map-right-panel), sheet (tedi:map-sheet), legend (tedi:map-legend)
+ * and map-layer. The split-pane and map-button cases follow the upstream specs
  * where they concern markup.
  */
 class MapComponentsTest extends TestCase
@@ -511,5 +513,367 @@ class MapComponentsTest extends TestCase
         $this->assertSame(['tedi-popover-content', 'tedi-popover-content--medium'], $this->classesOf($html, 'tedi-popover-content'));
         $this->assertMatchesRegularExpression('#<h4[^>]*>Autoriõigused</h4>#', $html);
         $this->assertStringContainsString('<a href="#">Tekst</a>', $html);
+    }
+
+    // -- Map legend ---------------------------------------------------------------
+
+    public function test_map_legend_markup_matches_upstream(): void
+    {
+        $html = Blade::render('<tedi:map-legend label="Pärnu" description="Lorem ipsum" class="mine" />');
+
+        $this->assertSame(['tedi-legend', 'mine'], $this->classesOf($html, 'tedi-legend'));
+        $this->assertStringStartsWith('<dl', trim($html));
+        $this->assertMatchesRegularExpression('#<dt class="tedi-legend__label">Pärnu</dt>#', $html);
+        $this->assertMatchesRegularExpression('#<dd>\s*<p class="tedi-text--primary text-small">Lorem ipsum</p>\s*</dd>#', $html);
+        $this->assertStringNotContainsString('--label-width', $html);
+    }
+
+    public function test_map_legend_label_width_and_slots(): void
+    {
+        $numeric = Blade::render('<tedi:map-legend label="A" description="B" :label-width="20" />');
+        $this->assertStringContainsString('style="--label-width: 20%"', $numeric);
+
+        $string = Blade::render('<tedi:map-legend description="B" label-width="100px"><x-slot:label><img src="logo.svg" alt="logo"></x-slot:label></tedi:map-legend>');
+        $this->assertStringContainsString('style="--label-width: 100px"', $string);
+        $this->assertMatchesRegularExpression('#<dt class="tedi-legend__label"><img src="logo.svg" alt="logo"></dt>#', $string);
+
+        $slot = Blade::render('<tedi:map-legend label="A">Kirjeldus</tedi:map-legend>');
+        $this->assertMatchesRegularExpression('#<p[^>]*>Kirjeldus</p>#', $slot);
+    }
+
+    // -- Map accordion ------------------------------------------------------------
+
+    private function mapAccordion(string $attributes = ':default-open-item="[\'second\']"', string $headerAttributes = ''): string
+    {
+        return Blade::render('<tedi:map-accordion '.$attributes.'>'
+            .'<tedi:map-accordion-item id="first"><tedi:map-accordion-item-header title="First" '.$headerAttributes.' /><tedi:map-accordion-item-content padding="1">Esimene</tedi:map-accordion-item-content></tedi:map-accordion-item>'
+            .'<tedi:map-accordion-item id="second"><tedi:map-accordion-item-header title="Second" '.$headerAttributes.' /><tedi:map-accordion-item-content>Teine</tedi:map-accordion-item-content></tedi:map-accordion-item>'
+            .'<tedi:map-accordion-item id="off" disabled><tedi:map-accordion-item-header title="Off" /><tedi:map-accordion-item-content>Kolmas</tedi:map-accordion-item-content></tedi:map-accordion-item>'
+            .'</tedi:map-accordion>');
+    }
+
+    public function test_map_accordion_root_and_items(): void
+    {
+        $html = $this->mapAccordion();
+
+        // Upstream's root class has no rule, so CSS Modules drop it.
+        $root = $this->tag($html, 'tediMapAccordion');
+        $this->assertStringStartsWith('<div', $root);
+        $this->assertStringNotContainsString('class=', $root);
+        $this->assertStringContainsString('x-modelable="openItems"', $root);
+        $this->assertMatchesRegularExpression('/\\\\u0022open\\\\u0022:\[\\\\u0022second\\\\u0022\]/', $root);
+
+        $this->assertSame(['tedi-map-accordion__item'], $this->classesOf($this->tag($html, 'id="first"'), 'tedi-map-accordion__item'));
+        $this->assertSame(['tedi-map-accordion__item', 'tedi-map-accordion__item--open'], $this->classesOf($this->tag($html, 'id="second"'), 'tedi-map-accordion__item'));
+        $this->assertSame(['tedi-map-accordion__item', 'tedi-map-accordion__item--disabled'], $this->classesOf($this->tag($html, 'id="off"'), 'tedi-map-accordion__item'));
+
+        $item = $this->tag($html, 'id="first"');
+        $this->assertStringContainsString('data-name="map-accordion-item"', $item);
+        $this->assertStringContainsString('x-data="tediHashTrigger(', $item);
+        $this->assertStringContainsString('x-on:tedi:hash-match.self="toggle(', $item);
+        $this->assertStringNotContainsString('x-on:tedi:hash-match', $this->tag($html, 'id="off"'));
+
+        // No expander without expander mode.
+        $this->assertStringNotContainsString('tedi-map-accordion__expander-button', $html);
+    }
+
+    public function test_map_accordion_header_aria_and_toggle(): void
+    {
+        $html = $this->mapAccordion();
+
+        $first = $this->tag($html, 'aria-controls="first-content"');
+        $this->assertSame(['tedi-map-accordion__item-header', 'tedi-map-accordion__item-header-primary'], $this->classesOf($first, 'tedi-map-accordion__item-header'));
+        foreach (['data-name="map-accordion-item-header"', 'role="button"', 'tabindex="0"', 'aria-disabled="false"', 'aria-expanded="false"'] as $attribute) {
+            $this->assertStringContainsString($attribute, $first);
+        }
+        $this->assertStringContainsString('aria-expanded="true"', $this->tag($html, 'aria-controls="second-content"'));
+        $off = $this->tag($html, 'aria-controls="off-content"');
+        $this->assertStringContainsString('tabindex="-1"', $off);
+        $this->assertStringContainsString('aria-disabled="true"', $off);
+
+        $this->assertMatchesRegularExpression('#<div class="tedi-map-accordion__item-header-title">First</div>#', $html);
+
+        // The toggle: small neutral-inverted icon-only button, chevron/expand icon, Open/Close label.
+        $toggle = $this->tag($html, 'tedi-map-accordion__item-toggler');
+        $this->assertSame(['tedi-button', 'no-print', 'tedi-button--neutral-inverted', 'tedi-button--small', 'tedi-button--icon-only', 'tedi-map-accordion__item-toggler'], $this->classesOf($toggle, 'tedi-map-accordion__item-toggler'));
+        $this->assertStringContainsString('aria-label="'.__('tedi::tedi.open').'"', $toggle);
+        $this->assertStringContainsString('x-on:click="toggle(', $toggle);
+        $this->assertMatchesRegularExpression('#>chevron_right</tedi-icon>#', $html);
+        $this->assertMatchesRegularExpression('#>expand_more</tedi-icon>#', $html);
+        // A disabled item's toggle does nothing.
+        preg_match_all('/<button[^>]*tedi-map-accordion__item-toggler[^>]*>/', $html, $toggles);
+        $this->assertStringContainsString('x-on:click="void 0"', $toggles[0][2]);
+
+        $secondary = $this->mapAccordion('', 'background-color="secondary" has-separator');
+        $this->assertSame(['tedi-map-accordion__item-header', 'tedi-map-accordion__item-header-secondary', 'tedi-map-accordion__item-header-separator'], $this->classesOf($secondary, 'tedi-map-accordion__item-header'));
+
+        $noToggle = $this->mapAccordion('', ':render-toggle-button="false"');
+        // Only the third item (written without the option) keeps its toggle.
+        $this->assertSame(1, substr_count($noToggle, 'tedi-map-accordion__item-toggler'));
+    }
+
+    public function test_map_accordion_content_wrapper_and_card(): void
+    {
+        $html = $this->mapAccordion();
+
+        $closed = $this->tag($html, 'id="first-content"');
+        foreach (['role="region"', 'aria-labelledby="first"', 'aria-hidden="true"', 'style="height: 0px; overflow: hidden;"', 'x-data="tediMapAccordionContent('] as $attribute) {
+            $this->assertStringContainsString($attribute, $closed);
+        }
+        $this->assertMatchesRegularExpression('#id="first-content"[^>]*><div\s+style="display: none;"\s*>#', $html);
+
+        $open = $this->tag($html, 'id="second-content"');
+        $this->assertStringContainsString('aria-hidden="false"', $open);
+        $this->assertStringContainsString('style="height: auto; overflow: visible;"', $open);
+
+        // A borderless square card; the content's padding is always 0 (upstream overrides `padding`).
+        $this->assertSame(['tedi-card', 'tedi-card--borderless', 'tedi-card--no-radius-tl', 'tedi-card--no-radius-tr', 'tedi-card--no-radius-br', 'tedi-card--no-radius-bl'], $this->classesOf($html, 'tedi-card'));
+        $content = $this->tag($html, 'tedi-map-accordion__item-content');
+        $this->assertSame(['tedi-card-content', 'tedi-card-content--background--primary', 'tedi-map-accordion__item-content'], $this->classesOf($content, 'tedi-map-accordion__item-content'));
+        $this->assertStringContainsString('data-name="map-accordion-item-content"', $content);
+        $this->assertStringContainsString('--card-content-padding-top: 0rem', $content);
+        $this->assertStringNotContainsString('padding="1"', $html);
+    }
+
+    public function test_map_accordion_expander_mode_and_slots(): void
+    {
+        $html = Blade::render('<tedi:map-accordion expander-mode expander-title="Aknad">'
+            .'<tedi:map-accordion-item id="a"><tedi:map-accordion-item-header title="A" :dropdown-content="[[\'children\' => \'Ava\']]">'
+            .'<x-slot:actions><span data-test="actions"></span></x-slot:actions>'
+            .'<x-slot:close><button data-test="close"></button></x-slot:close>'
+            .'</tedi:map-accordion-item-header><tedi:map-accordion-item-content>A</tedi:map-accordion-item-content></tedi:map-accordion-item>'
+            .'</tedi:map-accordion>');
+
+        $expander = $this->tag($html, 'tedi-map-accordion__expander-button');
+        $this->assertSame(['tedi-btn--no-style', 'tedi-map-accordion__expander-button', 'no-print'], $this->classesOf($expander, 'tedi-map-accordion__expander-button'));
+        $this->assertStringContainsString('x-on:click="toggleCollapsed()"', $expander);
+        $this->assertMatchesRegularExpression('#tedi-icon--color-brand[^>]*>keyboard_double_arrow_up</tedi-icon>#', $html);
+        $this->assertMatchesRegularExpression('#<template x-if="collapsed">\s*<div class="tedi-map-accordion__collapsed">\s*<div class="tedi-map-accordion__collapsed-header" x-text="[^"]*Aknad#', str_replace('&#039;', "'", $html));
+
+        // Order inside the actions: actions slot, the "Show more" dropdown, the close slot, the toggle.
+        $actions = substr($html, strpos($html, 'tedi-map-accordion__item-header-actions'));
+        $positions = array_map(fn ($needle) => strpos($actions, $needle), ['data-test="actions"', 'tediMapDropdown', 'data-test="close"', 'x-bind:aria-label="isOpen(']);
+        $sorted = $positions;
+        sort($sorted);
+        $this->assertSame($sorted, $positions);
+        $this->assertNotContains(false, $positions);
+        $this->assertStringContainsString('aria-label="Show more"', $html);
+        $this->assertMatchesRegularExpression('#>more_vert</tedi-icon>#', $html);
+    }
+
+    // -- Map right panel ----------------------------------------------------------
+
+    public function test_map_right_panel_markup(): void
+    {
+        $items = "[['id' => 'first', 'title' => 'Infopäring', 'content' => 'Sisu'], ['id' => 'second', 'title' => 'Mõõtmine', 'content' => new \\Illuminate\\Support\\HtmlString('<b>Teine</b>')]]";
+        $html = Blade::render('<tedi:map-right-panel :items="'.$items.'" :default-open-item="[\'first\']" />');
+
+        $this->assertSame(['tedi-right-panel'], $this->classesOf($html, 'tedi-right-panel'));
+        $this->assertStringContainsString("x-bind:class=\"{ 'tedi-right-panel--single': itemsLeft === 1 }\"", $html);
+        $this->assertSame(['tedi-map-accordion__item-header', 'tedi-map-accordion__item-header-primary', 'tedi-right-panel__accordion-header'], $this->classesOf($html, 'tedi-right-panel__accordion-header'));
+
+        $closer = $this->tag($html, 'tedi-right-panel__closer');
+        $this->assertSame(['no-print', 'tedi-closing-button', 'tedi-closing-button--small', 'tedi-right-panel__closer'], $this->classesOf($closer, 'tedi-right-panel__closer'));
+        $this->assertStringContainsString('title="Sulge aken"', $closer);
+        $this->assertStringContainsString('tedi:close-item', $closer);
+
+        $this->assertStringContainsString('<b>Teine</b>', $html);
+        $this->assertStringContainsString('tedi-map-accordion__expander-button', $html);
+        $this->assertStringContainsString('Toimingu aknad', $html);
+
+        $single = Blade::render('<tedi:map-right-panel :items="[[\'id\' => \'only\', \'title\' => \'Üks\', \'content\' => \'Sisu\']]" :render-toggle-button="false" />');
+        $this->assertSame(['tedi-right-panel', 'tedi-right-panel--single'], $this->classesOf($single, 'tedi-right-panel'));
+        $this->assertSame(['no-print', 'tedi-closing-button', 'tedi-right-panel__closer'], $this->classesOf($single, 'tedi-right-panel__closer'));
+        $this->assertStringNotContainsString('tedi-map-accordion__item-toggler', $single);
+
+        $noClose = Blade::render('<tedi:map-right-panel :items="[[\'id\' => \'only\', \'title\' => \'Üks\', \'content\' => \'Sisu\']]" :show-close-button="false" />');
+        $this->assertStringNotContainsString('tedi-right-panel__closer', $noClose);
+    }
+
+    // -- Map left panel -----------------------------------------------------------
+
+    public function test_map_left_panel_markup_matches_upstream(): void
+    {
+        $html = Blade::render('<tedi:map-left-panel class="mine"><x-slot:icon><img src="/logo.svg" alt="Logo"></x-slot:icon><x-slot:header class="extra">Logi sisse</x-slot:header> Sisu <x-slot:footer>Jalus</x-slot:footer></tedi:map-left-panel>');
+
+        $root = $this->tag($html, 'x-modelable="isOpen"');
+        $this->assertStringContainsString('style="display: contents"', $root);
+
+        // Resizable by default: the resizer wraps the panel.
+        $this->assertSame(['tedi-resize__wrapper'], $this->classesOf($html, 'tedi-resize__wrapper'));
+        $this->assertStringContainsString('x-show="isOpen"', $this->tag($html, 'tedi-resize__wrapper'));
+        $this->assertStringContainsString('\u0022minWidth\u0022:350', $html);
+
+        $aside = $this->tag($html, 'tedi-left-panel');
+        $this->assertStringStartsWith('<aside', $aside);
+        $this->assertSame(['tedi-left-panel', 'mine'], $this->classesOf($aside, 'tedi-left-panel'));
+        $this->assertStringContainsString('aria-label="'.__('tedi::tedi.leftPanel').'"', $aside);
+        preg_match('/<aside id="([^"]+)"/', $html, $id);
+
+        $this->assertMatchesRegularExpression('#<div class="tedi-left-panel__actions">\s*<div class="tedi-left-panel__header">\s*<img src="/logo.svg" alt="Logo">#', $html);
+        $close = $this->tag($html, 'tedi-left-panel__close');
+        $this->assertSame(['no-print', 'tedi-closing-button', 'tedi-closing-button--color-white', 'tedi-left-panel__close'], $this->classesOf($close, 'tedi-left-panel__close'));
+        foreach (['title="'.__('tedi::tedi.leftPanelClose').'"', 'aria-controls="'.$id[1].'"', 'aria-expanded="true"', 'x-on:click="setOpen(false)"'] as $attribute) {
+            $this->assertStringContainsString($attribute, $close);
+        }
+
+        $this->assertMatchesRegularExpression('#<div class="tedi-left-panel__header-controls extra">Logi sisse</div>\s*<div class="tedi-left-panel__content-wrapper">Sisu</div>\s*</div>\s*<div class="tedi-left-panel__footer">Jalus</div>\s*</aside>#', $html);
+
+        $expander = $this->tag($html, 'tedi-left-panel__expander-button');
+        $this->assertSame(['tedi-btn--no-style', 'tedi-left-panel__expander-button', 'no-print'], $this->classesOf($expander, 'tedi-left-panel__expander-button'));
+        foreach (['aria-label="'.__('tedi::tedi.leftPanelOpen').'"', 'aria-controls="'.$id[1].'"', 'aria-expanded="false"', 'x-show="! isOpen"', 'style="display: none"'] as $attribute) {
+            $this->assertStringContainsString($attribute, $expander);
+        }
+        $this->assertMatchesRegularExpression('#tedi-icon--color-brand"\s*>keyboard_double_arrow_right</tedi-icon>#', $html);
+    }
+
+    public function test_map_left_panel_options(): void
+    {
+        $fixed = Blade::render('<tedi:map-left-panel :resizable="false" :width="400" :open="false">Sisu</tedi:map-left-panel>');
+        $this->assertStringNotContainsString('tedi-resize__wrapper', $fixed);
+        $aside = $this->tag($fixed, 'tedi-left-panel');
+        $this->assertStringContainsString('style="width: 400px; display: none"', $aside);
+        $this->assertStringContainsString('x-show="isOpen"', $aside);
+        $this->assertStringNotContainsString('style="display: none"', $this->tag($fixed, 'tedi-left-panel__expander-button'));
+        // No header / footer slot: no wrappers.
+        $this->assertStringNotContainsString('tedi-left-panel__header-controls', $fixed);
+        $this->assertStringNotContainsString('tedi-left-panel__footer', $fixed);
+
+        $bare = Blade::render('<tedi:map-left-panel hide-close-button hide-open-button>Sisu</tedi:map-left-panel>');
+        $this->assertStringNotContainsString('tedi-left-panel__close', $bare);
+        $this->assertStringNotContainsString('tedi-left-panel__expander-button', $bare);
+    }
+
+    // -- Map sheet ----------------------------------------------------------------
+
+    public function test_map_sheet_renders_in_a_template_until_opened(): void
+    {
+        $html = Blade::render('<tedi:map-sheet title="Leht">Sisu</tedi:map-sheet>');
+
+        $root = $this->tag($html, 'data-tedi-map-sheet');
+        $this->assertStringContainsString('style="display: contents"', $root);
+        $this->assertStringContainsString('x-data="tediMapSheet(', $root);
+        $this->assertStringContainsString('x-modelable="open"', $root);
+        $this->assertMatchesRegularExpression('#<template x-if="shouldRender">\s*<div\s+class="tedi-sheet-overlay"#', $html);
+
+        $this->assertSame(['tedi-sheet', 'tedi-sheet--bottom'], $this->classesOf($html, 'tedi-sheet'));
+        $this->assertStringContainsString('style="position: absolute; bottom: 0px; left: 0px;"', $this->tag($html, 'tedi-sheet--bottom'));
+        $this->assertSame(['tedi-sheet__header'], $this->classesOf($html, 'tedi-sheet__header'));
+        $this->assertStringNotContainsString('tedi-sheet__handle', $html);
+        $this->assertSame(['tedi-sheet__heading', 'tedi-text--primary'], $this->classesOf($html, 'tedi-sheet__heading'));
+        $this->assertMatchesRegularExpression('#<h6[^>]*>Leht </h6>#', $html);
+        $this->assertSame(['no-print', 'tedi-closing-button'], $this->classesOf($html, 'tedi-closing-button'));
+        $this->assertMatchesRegularExpression('#<div class="tedi-sheet__content">Sisu</div>#', $html);
+        $this->assertStringNotContainsString('tedi-sheet__footer', $html);
+
+        $top = Blade::render('<tedi:map-sheet side="top">Sisu</tedi:map-sheet>');
+        $this->assertSame(['tedi-sheet', 'tedi-sheet--top'], $this->classesOf($top, 'tedi-sheet'));
+        $this->assertStringContainsString('top: 0px', $top);
+        // No title and no actions: no header.
+        $this->assertStringNotContainsString('tedi-sheet__header', $top);
+    }
+
+    public function test_map_sheet_peek_mode_and_active_actions(): void
+    {
+        $html = Blade::render('<tedi:map-sheet title="Piilu" peek has-active-actions>Sisu <x-slot:actions><b>A</b></x-slot:actions> <x-slot:footer>Jalus</x-slot:footer></tedi:map-sheet>');
+
+        $this->assertStringNotContainsString('<template x-if="shouldRender">', $html);
+        $this->assertSame(['tedi-sheet-overlay', 'tedi-sheet-overlay--peek'], $this->classesOf($html, 'tedi-sheet-overlay'));
+        $this->assertSame(['tedi-sheet', 'tedi-sheet--bottom', 'tedi-sheet--peek'], $this->classesOf($html, 'tedi-sheet'));
+        $header = $this->tag($html, 'tedi-sheet__header');
+        $this->assertSame(['tedi-sheet__header', 'tedi-sheet__header--active'], $this->classesOf($header, 'tedi-sheet__header'));
+        $this->assertStringContainsString('x-on:mousedown="dragStart($event)"', $header);
+        $this->assertStringContainsString('x-on:touchstart="dragStart($event)"', $header);
+        $this->assertSame(['tedi-sheet__handle'], $this->classesOf($html, 'tedi-sheet__handle'));
+        $this->assertSame(['tedi-sheet__heading', 'tedi-text--white'], $this->classesOf($html, 'tedi-sheet__heading'));
+        $this->assertMatchesRegularExpression('#Piilu <tedi-icon[^>]*tedi-icon--color-white[^>]*>expand_more</tedi-icon>#s', $html);
+        $this->assertMatchesRegularExpression('#<div class="tedi-sheet__header-actions">\s*<b>A</b>#', $html);
+        $this->assertSame(['no-print', 'tedi-closing-button', 'tedi-sheet__closer--active'], $this->classesOf($html, 'tedi-closing-button'));
+        $this->assertMatchesRegularExpression('#<div class="tedi-sheet__footer">Jalus</div>#', $html);
+    }
+
+    // -- Map layer ----------------------------------------------------------------
+
+    private function mapLayer(): string
+    {
+        return Blade::render('<tedi:map-layer :items="$items" />', ['items' => [
+            ['id' => 'boundary', 'label' => 'KÜ piiripunktid', 'type' => 'checkbox', 'defaultChecked' => true],
+            ['id' => 'show', 'label' => 'Kuva kaardil', 'type' => 'checkbox', 'children' => [
+                ['id' => 'tunnus', 'label' => '', 'type' => 'select', 'placeholder' => 'Tunnus', 'defaultValue' => ['label' => 'Tunnus', 'value' => 'tunnus'],
+                    'options' => [['label' => 'Tunnus', 'value' => 'tunnus'], ['label' => 'Piir', 'value' => 'piir']]],
+            ]],
+            ['id' => 'group', 'label' => 'Grupp', 'type' => 'label', 'children' => [
+                ['id' => 'inner', 'label' => 'Sisemine', 'type' => 'checkbox'],
+            ]],
+        ]]);
+    }
+
+    public function test_map_layer_markup_matches_upstream(): void
+    {
+        $html = $this->mapLayer();
+
+        $this->assertSame(['tedi-map-layer'], $this->classesOf($html, 'tedi-map-layer'));
+        $this->assertStringContainsString('x-data="tediMapLayer(', $this->tag($html, 'tedi-map-layer'));
+        $this->assertMatchesRegularExpression('#<div class="tedi-map-layer__select-all">\s*<label class="tedi-label tedi-label--primary flex align-items-center gap-2">\s*<input#', $html);
+
+        $selectAll = $this->tag($html, 'id="select-all"');
+        foreach (['name="select-all"', 'value="all"', 'x-effect="$el.indeterminate = someChecked()"', 'x-on:change="selectAll($event.target.checked)"'] as $attribute) {
+            $this->assertStringContainsString($attribute, $selectAll);
+        }
+        $this->assertStringNotContainsString(' checked ', $selectAll);
+
+        $boundary = $this->tag($html, 'id="boundary"');
+        $this->assertStringContainsString('name="boundary"', $boundary);
+        $this->assertStringContainsString('value=""', $boundary);
+        $this->assertMatchesRegularExpression('/\schecked\s/', $boundary);
+
+        // Each checkbox row has the four hover actions; the select row has none.
+        $this->assertSame(3, substr_count($html, 'class="tedi-map-layer__actions"'));
+        $this->assertSame(3, substr_count($html, 'aria-label="Show more actions"'));
+        $this->assertSame(['tedi-link', 'tedi-link--no-underline'], $this->classesOf($html, 'tedi-link'));
+
+        // The nested select: tedi:map-select seeded with its default.
+        $select = $this->tag($html, 'id="tunnus"');
+        $this->assertStringStartsWith('<select', $select);
+        $this->assertSame(['tedi-select__trigger', 'tedi-input', 'tedi-map-select__control-wrapper'], $this->classesOf($select, 'tedi-map-select__control-wrapper'));
+        $this->assertMatchesRegularExpression('#<option\s+value="tunnus"\s+selected#', $html);
+
+        // A label item: its label, then its children once.
+        $this->assertMatchesRegularExpression('#<div class="tedi-map-layer__label">Grupp</div>#', $html);
+        $this->assertSame(1, substr_count($html, 'id="inner"'));
+    }
+
+    public function test_map_layer_without_checkboxes(): void
+    {
+        $html = Blade::render('<tedi:map-layer select-all-label="Kihid" :items="[[\'id\' => \'a\', \'label\' => \'A\', \'type\' => \'label\']]" />');
+
+        $this->assertStringNotContainsString('id="select-all"', $html);
+        $this->assertMatchesRegularExpression('#<span class="tedi-text--primary text-bold">Kihid</span>#', $html);
+        $this->assertSame(['tedi-map-layer', 'tedi-map-layer--no-checkboxes'], $this->classesOf($html, 'tedi-map-layer--no-checkboxes'));
+    }
+
+    // -- Labels and scoped styles -------------------------------------------------
+
+    public function test_left_panel_labels_exist_in_every_language(): void
+    {
+        foreach (['en', 'et', 'ru'] as $locale) {
+            $labels = require __DIR__.'/../../lang/'.$locale.'/tedi.php';
+            foreach (['leftPanel', 'leftPanelOpen', 'leftPanelClose'] as $key) {
+                $this->assertArrayHasKey($key, $labels, "$locale is missing $key");
+            }
+        }
+        $et = require __DIR__.'/../../lang/et/tedi.php';
+        $this->assertSame(['Külgpaneel', 'Ava paneel', 'Sulge paneel'], [$et['leftPanel'], $et['leftPanelOpen'], $et['leftPanelClose']]);
+    }
+
+    public function test_map_sheet_styles_load_scoped(): void
+    {
+        $css = file_get_contents(__DIR__.'/../../dist/tedi.css');
+
+        $this->assertStringContainsString('[data-tedi-map-sheet] .tedi-sheet-overlay{', $css);
+        $this->assertStringContainsString('[data-tedi-map-sheet] .tedi-sheet--bottom{', $css);
+        // React's map sheet never styles the Angular sheet's `.tedi-sheet` unscoped.
+        $this->assertDoesNotMatchRegularExpression('/(^|[},])\.tedi-sheet--(bottom|top|peek)\b/', $css);
+        $this->assertDoesNotMatchRegularExpression('/(^|[},])\.tedi-sheet-overlay\b/', $css);
     }
 }

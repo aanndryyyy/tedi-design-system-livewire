@@ -53,6 +53,9 @@
  *   src/tabs-list.js          tediTabsList — the tab list's "More" dropdown and scroll fades
  *   src/slider.js             tediSlider — the slider's live value, progress fill, dragging state and thumb tooltip
  *   src/map-dropdown.js       tediMapDropdown — tediOverlay + the community map dropdown's list navigation (map-dropdown, map-button)
+ *   src/map-accordion.js      tediMapAccordion, tediMapAccordionContent — the community map accordion's open list, expander and height animation
+ *   src/map-layer.js          tediMapLayer — the community map layer tree's checkbox / select state
+ *   src/map-sheet.js          tediMapSheet — the deprecated community map sheet: slide timers, dismissal, peek-mode drag
  */
 import { breakpoint } from './src/breakpoint.js';
 import { carousel } from './src/carousel.js';
@@ -88,7 +91,10 @@ import { textEditor } from './src/text-editor.js';
 import { toastContainer } from './src/toast-container.js';
 import { fileDropzone } from './src/file-dropzone.js';
 import { inlineEdit } from './src/inline-edit.js';
+import { mapAccordion, mapAccordionContent } from './src/map-accordion.js';
 import { mapDropdown } from './src/map-dropdown.js';
+import { mapLayer } from './src/map-layer.js';
+import { mapSheet } from './src/map-sheet.js';
 
 function register(Alpine) {
     Alpine.data('tediBreakpoint', breakpoint);
@@ -130,6 +136,10 @@ function register(Alpine) {
     Alpine.data('tediTabsList', tabsList);
     Alpine.data('tediSlider', slider);
     Alpine.data('tediMapDropdown', mapDropdown);
+    Alpine.data('tediMapAccordion', mapAccordion);
+    Alpine.data('tediMapAccordionContent', mapAccordionContent);
+    Alpine.data('tediMapLayer', mapLayer);
+    Alpine.data('tediMapSheet', mapSheet);
 }
 
 if (window.Alpine) {
