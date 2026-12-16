@@ -177,6 +177,42 @@ class AwareTest extends TestCase
         $this->assertHasClass('tedi-card-icon--background--secondary', $icon, 'tedi-card-icon');
     }
 
+    // -- community-card-notification @aware(['padding']) ----------------------
+
+    public function test_community_card_notification_reads_explicit_card_padding(): void
+    {
+        $html = Blade::render(
+            '<tedi:card :padding="0.75">'
+            .'<tedi:community-card-notification>x</tedi:community-card-notification>'
+            .'</tedi:card>'
+        );
+
+        $this->assertStringContainsString('--card-content-padding-top: 0.75rem', $html);
+    }
+
+    public function test_community_card_notification_fallback_matches_card_default_when_omitted(): void
+    {
+        // Card's padding default is null, matching the @aware fallback, so the
+        // notification lands on its own default (1rem) inside a card or not.
+        $inCard = Blade::render('<tedi:card><tedi:community-card-notification>x</tedi:community-card-notification></tedi:card>');
+        $standalone = Blade::render('<tedi:community-card-notification>x</tedi:community-card-notification>');
+
+        $this->assertStringContainsString('--card-content-padding-top: 1rem', $inCard);
+        $this->assertStringContainsString('--card-content-padding-top: 1rem', $standalone);
+    }
+
+    public function test_community_card_notification_own_padding_beats_the_card(): void
+    {
+        $html = Blade::render(
+            '<tedi:card :padding="2">'
+            .'<tedi:community-card-notification :padding="0.5">x</tedi:community-card-notification>'
+            .'</tedi:card>'
+        );
+
+        $this->assertStringContainsString('--card-content-padding-left: 0.5rem', $html);
+        $this->assertStringNotContainsString('--card-content-padding-left: 2rem', $html);
+    }
+
     // -- accordion-item @aware(['defaultExpanded']) --------------------------
 
     public function test_accordion_item_reads_explicit_group_default_expanded(): void
@@ -1109,5 +1145,38 @@ class AwareTest extends TestCase
 
         // The rows content, the group and the summary.
         $this->assertSame(3, substr_count($html, '--card-content-padding-top: 1rem'));
+    }
+
+    // -- category-search -> category-search-category @aware(['size', 'disabled', 'labels', 'validationPosition', 'showCountInResultsPanel']) --
+
+    private function categoryPane(string $rootAttributes): string
+    {
+        $html = Blade::render(
+            '<tedi:category-search :categories="[[\'id\' => \'p\', \'label\' => \'P\', \'mode\' => \'category\']]" '.$rootAttributes.'>'
+            .'<tedi:category-search-category category="p"><x-slot:filters><input name="n"></x-slot:filters></tedi:category-search-category>'
+            .'</tedi:category-search>'
+        );
+
+        $from = strpos($html, 'data-category-search-category="p"');
+
+        return preg_replace('/\s+/', ' ', substr($html, $from, strpos($html, '</section>', $from) - $from));
+    }
+
+    public function test_category_search_category_fallbacks_match_the_root_defaults_when_omitted(): void
+    {
+        $this->assertSame(
+            $this->categoryPane('size="default" :disabled="false" :labels="[]" validation-position="before" :show-count-in-results-panel="true"'),
+            $this->categoryPane('')
+        );
+    }
+
+    public function test_category_search_category_reads_explicit_root_values(): void
+    {
+        $pane = $this->categoryPane('size="large" disabled :labels="[\'close\' => \'Sulge\']" :show-count-in-results-panel="false"');
+
+        $this->assertStringContainsString('tedi-category-search__footer--large', $pane);
+        $this->assertMatchesRegularExpression(self::DISABLED_ATTR, $pane);
+        $this->assertStringContainsString('Sulge', $pane);
+        $this->assertStringNotContainsString('resultCountLabel(count)', $pane);
     }
 }

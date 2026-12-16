@@ -83,6 +83,7 @@ class IntegrityTest extends TestCase
             'button-group-button' => 'label="Kuu"',
             'table-header-button' => 'icon="sort"',
             'rating' => 'label="Hinnang"',
+            'text-editor' => 'input-id="kirjeldus"',
             'header.mobile-button' => 'icon="menu"',
             'header.language' => ':languages="[\'et\' => \'Eesti\']"',
             'header.role' => ':representatives="[[\'id\' => 1, \'name\' => \'Firma\']]"'
@@ -91,6 +92,7 @@ class IntegrityTest extends TestCase
             'hash-trigger' => 'id="ptk-1"',
             'dock-panel' => 'title="Detailid" :labels="[\'collapse\' => \'Minimeeri\', \'expand\' => \'Taasta\', \'close\' => \'Sulge\']"',
             'split-pane' => 'direction="horizontal"',
+            'vertical-progress-item' => ':index="0" title="Samm"',
         ];
 
         $failures = [];
