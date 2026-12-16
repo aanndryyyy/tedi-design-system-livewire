@@ -150,11 +150,18 @@
 // components/map-components/<React directory>. The tokens they read that core
 // does not define yet: map-component-tokens is the stand-in (see the file).
 @use 'map-component-tokens';
+@use 'components/map-components/comparison/comparison.module';
+// `as`: the Angular carousel's sheet already takes the `carousel` namespace.
+@use 'components/map-components/carousel/carousel.module' as map-carousel;
 @use 'components/map-components/edit-actions/editing-actions.module';
 @use 'components/map-components/legend/legend.module';
 // React's Button `noStyle` reset, which map-button relies on (see the file).
 @use 'components/map-components/map-button/no-style.composition';
 @use 'components/map-components/map-button/map-button.module';
+// After map-button, as base-map-selection.tsx and map-preview.tsx import
+// MapButton before their own styles.
+@use 'components/map-components/base-map-selection/base-map-selection.module';
+@use 'components/map-components/map-preview/map-preview.module';
 // React's button-group module styles `.tedi-button-group`, which the Angular
 // button group owns: loaded scoped, and after map-button as upstream's import
 // order has it (see the glue file).
@@ -178,7 +185,11 @@
 // React's map sheet styles `.tedi-sheet` / `.tedi-sheet__handle`, which the
 // Angular sheet owns: loaded scoped (see the glue file).
 @use 'components/map-components/sheet/map-sheet.composition';
+@use 'components/map-components/scale-bar/scale-bar.module';
 @use 'components/map-components/split-pane/split-pane.module';
+// React's map timeline styles `.tedi-timeline`, which the Angular timeline
+// owns: loaded scoped (see the glue file).
+@use 'components/map-components/timeline/map-timeline.composition';
 @use 'components/loader/progress-bar/progress-bar.component';
 @use 'components/loader/skeleton/skeleton-block/skeleton-block.component';
 @use 'components/loader/skeleton/skeleton.component';

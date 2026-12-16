@@ -282,6 +282,36 @@ changes; no new tokens (`_map-component-tokens.scss` already covers them).
   `RightPanel` (2), `Sheet` (4), `Legend` (3) and `MapLayer` (1) — every React
   story.
 
+### React map components: base maps, previews, comparison, scale bar and timeline
+
+Ports six more of React's community map components (22.0.0-rc.1). No breaking
+changes; no new tokens (`_map-component-tokens.scss` already covers them).
+
+- New: `tedi:base-map-selection` with `tedi:base-map-selection-option` — the
+  base map picker: the thumbnail trigger (a map button below `md`), a
+  `top-start` popover of options in the `selection`, `button` and
+  `historical` looks with the info / error tooltip, and the transparency
+  slider and number field; `tedi:transparency-change`, `x-model` binds the
+  transparency (`tediBaseMapSelection`).
+- New: `tedi:map-preview` — the collapsible mini-map card; `tedi:toggle`,
+  `x-model` binds the open state; `closed` / `controls` slots for upstream's
+  render props.
+- New: `tedi:map-carousel` with `tedi:map-carousel-item` (deprecated
+  upstream; use `tedi:carousel`) — the bounded arrow-scrolled row.
+- New: `tedi:map-comparison` — two layers split by a draggable divider
+  (horizontal below `md`); `closable` + `tedi:close` (`tediMapComparison`).
+- New: `tedi:map-scale-bar` — the zoom-level scale line, computed server-side.
+- New: `tedi:map-timeline` — the clock popover, weekly / daily / yearly ticks,
+  horizontal or vertical, and the needle with click and drag
+  (`tediMapTimeline`). React's module loads scoped under
+  `data-tedi-map-timeline`, so it never reaches the Angular timeline.
+- Fix: an overlay trigger that holds several buttons hands focus back to the
+  one that is shown (`tediOverlay`), not the first in the markup.
+- Labels: React's `baseMapSelection.transparency` in all three languages.
+- Storybook: `Community/Map components/BaseMapSelection` (11), `Carousel` (1),
+  `Comparison` (5), `MapPreview` (2), `ScaleBar` (1) and `Timeline` (2) —
+  every React story.
+
 ### Angular 10.1.0-rc.4 / React 22.0.0-rc.1 sync
 
 Syncs Angular 10.1.0-rc.1 → 10.1.0-rc.4 and React 21.0.1-rc.1 → 22.0.0-rc.1;

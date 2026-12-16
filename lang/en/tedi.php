@@ -261,4 +261,5 @@ return [
     "leftPanel" => "Side panel",
     "leftPanelOpen" => "Open panel",
     "leftPanelClose" => "Close panel",
+    "baseMapSelection.transparency" => "Visibility",
 ];

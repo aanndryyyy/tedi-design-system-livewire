@@ -1,0 +1,47 @@
+// Not vendored: glue for `<tedi:map-timeline>` (React
+// community/components/map-components/timeline). The vendored
+// `timeline.module.scss` beside this file is byte-identical to upstream.
+//
+// Why scoped. React's map Timeline and the Angular TEDI-Ready timeline
+// (`<tedi:timeline>`) both style `.tedi-timeline`. Loaded globally, React's
+// `.tedi-timeline { display: flex; height: 34px; … }` would break every
+// Angular timeline (a grid). So the module loads under the
+// `data-tedi-map-timeline` attribute (CONVENTIONS.md §13.7, §13.8 rule 2),
+// which sits on a `display: contents` wrapper around the timeline root:
+// `meta.load-css` nests the module's selectors as DESCENDANTS of the scope,
+// and the module styles the root class itself.
+//
+// The §13.7 checks:
+// 1. The collision is the only obstacle. Every token passes §13.1 with
+//    `_map-component-tokens.scss`; the markup (clock, tick track, needle)
+//    cannot reuse the Angular timeline's.
+// 2. Nothing leaks out. Every selector of the module carries the attribute
+//    prefix; against a build without this file the diff is additions only
+//    (plus the one restatement below, which carries it too).
+// 3. What leaks in. The Angular sheet's `.tedi-timeline` sets `display: grid`
+//    (the scoped `display: flex` wins by one attribute), the `grid-*`
+//    properties (inert on a flex box), `row-gap: 0` from `lg` (inert: the
+//    horizontal timeline is one row, the vertical one is a column whose
+//    `row-gap` it would only zero) and `column-gap:
+//    var(--layout-grid-gutters-12)`, which a flex row DOES apply: it would
+//    open a 12px gap between the clock and the track that upstream has not.
+//    React sets no `column-gap`, so it is put back to the initial value below,
+//    the one declaration this file adds. Angular's `.tedi-timeline__time`
+//    does not match: upstream's `<time>` names `tedi-timeline__time`, but the
+//    module has no rule for it, so CSS Modules drop the class and so does
+//    the port. No other class is shared (Angular's are `--card`, `-item`,
+//    `__content`, `__info`, `__item--has-bottom`, `__marker`, `__timings`).
+// 4. The module has no top-level `:root`, `html`, `:global` or `@media print`
+//    block.
+// 5. Specificity. Each scoped selector gains one attribute, uniformly, so the
+//    module's internal cascade is unchanged, and no other map module styles
+//    these classes.
+@use 'sass:meta';
+
+[data-tedi-map-timeline] {
+  @include meta.load-css('timeline.module');
+
+  > .tedi-timeline {
+    column-gap: normal;
+  }
+}

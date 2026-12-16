@@ -11,8 +11,10 @@ use Tedi\Livewire\Tests\TestCase;
  * resizer, split-pane, map-button, button-group (tedi:map-button-group),
  * map-dropdown, map-select, edit-actions (tedi:map-edit-actions), map-info,
  * map-accordion, left-panel (tedi:map-left-panel), right-panel
- * (tedi:map-right-panel), sheet (tedi:map-sheet), legend (tedi:map-legend)
- * and map-layer. The split-pane and map-button cases follow the upstream specs
+ * (tedi:map-right-panel), sheet (tedi:map-sheet), legend (tedi:map-legend),
+ * map-layer, base-map-selection, map-preview, carousel (tedi:map-carousel),
+ * comparison (tedi:map-comparison), scale-bar (tedi:map-scale-bar) and
+ * timeline (tedi:map-timeline). The split-pane and map-button cases follow the upstream specs
  * where they concern markup.
  */
 class MapComponentsTest extends TestCase
@@ -875,5 +877,321 @@ class MapComponentsTest extends TestCase
         // React's map sheet never styles the Angular sheet's `.tedi-sheet` unscoped.
         $this->assertDoesNotMatchRegularExpression('/(^|[},])\.tedi-sheet--(bottom|top|peek)\b/', $css);
         $this->assertDoesNotMatchRegularExpression('/(^|[},])\.tedi-sheet-overlay\b/', $css);
+    }
+    // -- Scale bar ------------------------------------------------------------------
+
+    public function test_map_scale_bar_markup_and_upstream_maths(): void
+    {
+        $html = Blade::render('<tedi:map-scale-bar :zoom-level="0" class="mine" />');
+
+        $this->assertSame(['tedi-scale-bar__wrapper', 'mine'], $this->classesOf($html, 'tedi-scale-bar__wrapper'));
+        $this->assertStringContainsString('<div class="tedi-scale-bar__indicator" style="width: 50px"></div>', $html);
+        // The label's `tedi-scale-bar__data` has no rule, so CSS Modules drop it.
+        $this->assertStringContainsString('<div>7827.2 km 1:0</div>', $html);
+        $this->assertStringNotContainsString('tedi-scale-bar__data', $html);
+
+        // Upstream's line doubles per zoom step while the metres per pixel
+        // halve, so the distance never changes; only the ratio does.
+        $one = Blade::render('<tedi:map-scale-bar :zoom-level="1" />');
+        $this->assertStringContainsString('style="width: 100px"', $one);
+        $this->assertStringContainsString('<div>7827.2 km 1:0</div>', $one);
+        $this->assertStringContainsString('<div>7827.2 km 1:670</div>', Blade::render('<tedi:map-scale-bar :zoom-level="20" />'));
+        // toLocaleString() as React's Storybook (en-US) shows it.
+        $this->assertStringContainsString('<div>7827.2 km 1:685,908</div>', Blade::render('<tedi:map-scale-bar :zoom-level="30" />'));
+    }
+
+    // -- Map preview ----------------------------------------------------------------
+
+    public function test_map_preview_open_markup_matches_upstream(): void
+    {
+        $html = Blade::render('<tedi:map-preview class="mine"><img src="kaart.png" alt="mini map"></tedi:map-preview>');
+
+        $this->assertSame(['tedi-map-preview__container', 'tedi-map-preview__container--opened', 'mine'], $this->classesOf($html, 'tedi-map-preview__container'));
+        $root = $this->tag($html, 'tedi-map-preview__container');
+        $this->assertStringContainsString('x-modelable="previewOpen"', $root);
+        $this->assertMatchesRegularExpression('#<div class="tedi-map-preview__content" data-state="opened"><img src="kaart.png" alt="mini map"></div>#', $html);
+
+        $button = $this->tag($html, 'tedi-map-preview__button');
+        $this->assertSame(['tedi-btn--no-style', 'tedi-map-button', 'tedi-map-button--small', 'no-print', 'tedi-map-preview__button'], $this->classesOf($button));
+        $this->assertStringContainsString('x-on:click="togglePreview()"', $button);
+        $this->assertMatchesRegularExpression('#class="[^"]*tedi-map-button__icon[^"]*"[^>]*>south_east</tedi-icon>#', $html);
+        $this->assertMatchesRegularExpression('#<span class="sr-only"><span x-text="[^"]*">Close</span></span>#', $html);
+    }
+
+    public function test_map_preview_closed_and_render_slots(): void
+    {
+        $html = Blade::render('<tedi:map-preview :open="false"><img src="kaart.png" alt=""></tedi:map-preview>');
+
+        $this->assertSame(['tedi-map-preview__container', 'tedi-map-preview__container--closed'], $this->classesOf($html, 'tedi-map-preview__container'));
+        $this->assertMatchesRegularExpression('#<div class="tedi-map-preview__content-wrapper"\s+style="display: none"\s+x-show="previewOpen">#', $html);
+        $this->assertMatchesRegularExpression('#>north_west</tedi-icon>#', $html);
+        $this->assertStringContainsString('>Open</span>', $html);
+
+        $slots = Blade::render('<tedi:map-preview><img src="kaart.png" alt=""><x-slot:closed><button type="button">Näita</button></x-slot:closed><x-slot:controls><button type="button">Peida</button></x-slot:controls></tedi:map-preview>');
+        $this->assertStringNotContainsString('tedi-map-preview__button', $slots);
+        $this->assertMatchesRegularExpression('#<div class="tedi-map-preview__content-wrapper"\s+style="display: none"\s+x-show="! previewOpen"><button type="button">Näita</button></div>#', $slots);
+        $this->assertStringContainsString('<button type="button">Peida</button>', $slots);
+    }
+
+    // -- Carousel -------------------------------------------------------------------
+
+    public function test_map_carousel_markup_matches_upstream(): void
+    {
+        $html = Blade::render('<tedi:map-carousel :item-count-shown="3" class="mine">'
+            .'<tedi:map-carousel-item>A</tedi:map-carousel-item><tedi:map-carousel-item>B</tedi:map-carousel-item>'
+            .'<tedi:map-carousel-item>C</tedi:map-carousel-item><tedi:map-carousel-item>D</tedi:map-carousel-item>'
+            .'</tedi:map-carousel>');
+
+        $this->assertSame(['tedi-carousel__wrapper', 'mine'], $this->classesOf($html, 'tedi-carousel__wrapper'));
+        $this->assertStringContainsString('total: 4,', $this->tag($html, 'tedi-carousel__wrapper'));
+
+        $prev = $this->tag($html, 'tedi-carousel__prev');
+        $this->assertContains('tedi-carousel__navigation-button', $this->classesOf($prev));
+        $this->assertContains('tedi-floating-button--secondary', $this->classesOf($prev));
+        $this->assertContains('tedi-floating-button--icon-only', $this->classesOf($prev));
+        $this->assertStringContainsString('aria-label="Prev"', $prev);
+        $this->assertMatchesRegularExpression('/\sdisabled[\s>]/', $prev);
+
+        $next = $this->tag($html, 'tedi-carousel__next');
+        $this->assertStringContainsString('aria-label="Next"', $next);
+        $this->assertDoesNotMatchRegularExpression('/\sdisabled[\s>]/', $next);
+
+        $this->assertStringContainsString('<div class="tedi-carousel__viewport">', $html);
+        $this->assertStringContainsString('class="tedi-carousel__carousel-track" style="transform: translateX(-0%)"', $html);
+        $this->assertSame(4, substr_count($html, '<div style="flex: 0 0 33.3333%" class="tedi-carousel__item" data-tedi-map-carousel-item>'));
+    }
+
+    public function test_map_carousel_next_is_disabled_when_everything_fits(): void
+    {
+        $html = Blade::render('<tedi:map-carousel :item-count-shown="6"><tedi:map-carousel-item>A</tedi:map-carousel-item></tedi:map-carousel>');
+
+        $this->assertMatchesRegularExpression('/\sdisabled[\s>]/', $this->tag($html, 'tedi-carousel__next'));
+        $this->assertStringContainsString('style="flex: 0 0 16.6667%"', $html);
+    }
+
+    // -- Comparison -----------------------------------------------------------------
+
+    public function test_map_comparison_markup_matches_upstream(): void
+    {
+        $html = Blade::render('<tedi:map-comparison primary="right" class="mine"><x-slot:left><img alt="A"></x-slot:left><x-slot:right><img alt="B"></x-slot:right></tedi:map-comparison>');
+
+        $root = $this->tag($html, 'tedi-comparison__wrapper');
+        $this->assertSame(['tedi-comparison__wrapper', 'tedi-comparison__wrapper--relative', 'mine'], $this->classesOf($root));
+        $this->assertStringContainsString('style="width: 100%; height: 100%; position: relative; overflow: hidden; touch-action: none;"', $root);
+        $this->assertStringContainsString('x-data="tediMapComparison"', $root);
+        $this->assertStringContainsString('x-on:mousedown="mousedown($event)"', $root);
+
+        // Right layer first, then the clipped left one.
+        $this->assertMatchesRegularExpression('#<div class="tedi-comparison__layer tedi-comparison__primary"><img alt="B"></div>\s*<div class="tedi-comparison__layer" style="clip-path: inset\(0 50% 0 0\)" data-tedi-map-comparison="left"><img alt="A"></div>#', $html);
+        $this->assertStringContainsString('<div class="tedi-comparison__drag-indicator" style="left: 50%">', $html);
+        $this->assertStringContainsString('<div class="tedi-comparison__drag-line"></div>', $html);
+        $this->assertMatchesRegularExpression('#class="[^"]*tedi-comparison__drag-handle__icon[^"]*"[^>]*>code</tedi-icon>#', $html);
+        $this->assertStringNotContainsString('tedi-comparison__close-button', $html);
+        // Upstream gives the divider no role and no keyboard handling.
+        $this->assertStringNotContainsString('role="separator"', $html);
+    }
+
+    public function test_map_comparison_options(): void
+    {
+        $html = Blade::render('<tedi:map-comparison primary="left" :width="300" height="200px" position="absolute" :closable="true"><x-slot:left>A</x-slot:left><x-slot:right>B</x-slot:right></tedi:map-comparison>');
+
+        $root = $this->tag($html, 'tedi-comparison__wrapper');
+        $this->assertContains('tedi-comparison__wrapper--absolute', $this->classesOf($root));
+        $this->assertStringContainsString('width: 300px; height: 200px; position: absolute;', $root);
+        $this->assertMatchesRegularExpression('#<div class="tedi-comparison__layer tedi-comparison__primary" style="clip-path#', $html);
+
+        $close = $this->tag($html, 'tedi-comparison__close-button');
+        $this->assertContains('tedi-button--secondary', $this->classesOf($close));
+        $this->assertContains('tedi-button--icon-only', $this->classesOf($close));
+        $this->assertStringContainsString('aria-label="Close"', $close);
+        $this->assertStringContainsString('x-on:click="close()"', $close);
+    }
+
+    // -- Timeline -------------------------------------------------------------------
+
+    private function timeline(string $extra = ''): string
+    {
+        return Blade::render('<tedi:map-timeline initial-date="2025-05-06T07:51:00" min-date="2025-05-06T07:51:00" max-date="2025-12-30T01:39:00" interval="week" '.$extra.'><x-slot:popover title="Autoriõigused"><a href="#">Tekst</a></x-slot:popover></tedi:map-timeline>');
+    }
+
+    public function test_map_timeline_markup_matches_upstream(): void
+    {
+        $html = $this->timeline('class="mine"');
+
+        $this->assertStringContainsString('<div data-tedi-map-timeline style="display: contents">', $html);
+        $root = $this->tag($html, 'tedi-timeline\b');
+        $this->assertSame(['tedi-timeline', 'mine'], $this->classesOf($root));
+        $this->assertSame(['tedi-timeline', 'mine'], $this->classesOf($html, 'tedi-timeline'));
+        $this->assertStringContainsString('x-data="tediMapTimeline(', $root);
+
+        // The clock: the popover trigger.
+        $clock = $this->tag($html, 'tedi-timeline__clock-wrapper');
+        $this->assertSame(['tedi-timeline__clock-wrapper'], $this->classesOf($clock));
+        $this->assertStringContainsString('tabindex="0"', $clock);
+        $this->assertStringContainsString('aria-haspopup="dialog"', $clock);
+        $this->assertStringContainsString('aria-expanded="false"', $clock);
+        $this->assertStringNotContainsString('role=', $clock);
+        $this->assertStringContainsString('<div class="tedi-timeline__clock"><time>07:51</time><time class="tedi-timeline__date">06. mai 2025</time></div>', $html);
+        $this->assertStringNotContainsString('tedi-timeline__time', $html);
+        $this->assertMatchesRegularExpression('#style="--_tedi-icon-size: var\(--icon-05\)"[^>]*>expand_more</tedi-icon>#', $html);
+        $this->assertStringContainsString('Autoriõigused', $html);
+
+        // 34 weekly ticks; every tenth labelled.
+        $this->assertSame(34, substr_count($html, '<span class="tedi-timeline__tick--tiny"'));
+        $this->assertStringContainsString('<span class="tedi-timeline__tick--tiny" style="left: 0%"></span>', $html);
+        $this->assertSame(3, substr_count($html, 'class="tedi-timeline__tick-group"'));
+        foreach (['15. juuli 2025, 07:51', '23. sept 2025, 07:51', '02. dets 2025, 07:51'] as $label) {
+            $this->assertStringContainsString('<p class="tedi-text--secondary text-small">'.$label.'</p>', $html);
+        }
+        $this->assertMatchesRegularExpression('#<div class="tedi-timeline__tick-group" style="left: 29\.44\d*%">\s*<span class="tedi-timeline__tick--large"></span>\s*<div class="tedi-timeline__tick-label">#', $html);
+
+        $this->assertMatchesRegularExpression('#<div class="tedi-timeline__track">\s*<canvas class="tedi-timeline__tracks" width="1000" height="1"></canvas>#', $html);
+        $needle = $this->tag($html, 'tedi-timeline__needle\b');
+        $this->assertStringContainsString('style="left: 0%; transform: translateX(-50%)"', $needle);
+        $head = $this->tag($html, 'tedi-timeline__needle-head');
+        $this->assertStringContainsString('style="cursor: grab; touch-action: none"', $head);
+        $this->assertStringContainsString('x-on:mousedown="dragStart($event)"', $head);
+        $this->assertMatchesRegularExpression('#tedi-icon--color-brand[^"]*"[^>]*>code</tedi-icon>#', $html);
+        $this->assertStringContainsString('<div class="tedi-timeline__needle-line"></div>', $html);
+    }
+
+    public function test_map_timeline_vertical_marks_every_part(): void
+    {
+        $html = $this->timeline(':vertical="true" initial-date="2025-07-15T07:51:00"');
+
+        $this->assertSame(['tedi-timeline', 'tedi-timeline--vertical'], $this->classesOf($html, 'tedi-timeline'));
+        foreach (['main-track', 'track-bar', 'tick--tiny', 'tick-group', 'tick--large', 'tick-label', 'track', 'tracks', 'needle', 'needle-line'] as $part) {
+            $this->assertSame(['tedi-timeline__'.$part, 'tedi-timeline--vertical'], $this->classesOf($html, 'tedi-timeline__'.$part), $part);
+        }
+        $this->assertSame(['tedi-timeline__needle-head'], $this->classesOf($html, 'tedi-timeline__needle-head'));
+        $this->assertStringContainsString('<span class="tedi-timeline__tick--tiny tedi-timeline--vertical" style="top: 0%"></span>', $html);
+        $this->assertMatchesRegularExpression('#style="top: 29\.44\d*%; transform: translateY\(0\)"#', $html);
+        $this->assertStringContainsString('width="1" height="1000"', $html);
+    }
+
+    public function test_map_timeline_labels_the_end_when_no_tenth_tick(): void
+    {
+        $html = Blade::render('<tedi:map-timeline initial-date="2025-01-01" min-date="2025-01-01" max-date="2025-01-05" interval="day" />');
+
+        $this->assertSame(5, substr_count($html, 'tedi-timeline__tick--tiny'));
+        $this->assertStringContainsString('<div class="tedi-timeline__tick-group" style="left: 100%">', $html);
+        $this->assertStringContainsString('05. jaan 2025, 00:00', $html);
+    }
+
+    public function test_map_timeline_styles_load_scoped(): void
+    {
+        $css = file_get_contents(__DIR__.'/../../dist/tedi.css');
+
+        $this->assertStringContainsString('[data-tedi-map-timeline] .tedi-timeline{', $css);
+        $this->assertStringContainsString('[data-tedi-map-timeline]>.tedi-timeline{column-gap:normal}', $css);
+        // React's map timeline never styles the Angular timeline's root unscoped.
+        $this->assertDoesNotMatchRegularExpression('/(^|[},])\.tedi-timeline--vertical\b/', $css);
+        $this->assertDoesNotMatchRegularExpression('/(^|[},])\.tedi-timeline__needle\b/', $css);
+    }
+
+    // -- Base map selection -----------------------------------------------------------
+
+    public function test_base_map_option_markup_matches_upstream(): void
+    {
+        $html = Blade::render('<tedi:base-map-selection-option id="kaart" title="Kaart" class="mine"><img src="k.png" alt="Kaart"></tedi:base-map-selection-option>');
+
+        $button = $this->tag($html, 'tedi-base-map-selection__wrapper');
+        $this->assertSame(['tedi-btn--no-style', 'tedi-base-map-selection__wrapper', 'tedi-base-map-selection--selection', 'no-print', 'mine'], $this->classesOf($button));
+        $this->assertStringContainsString('id="kaart"', $button);
+        $this->assertStringContainsString('aria-pressed="false"', $button);
+        $this->assertStringNotContainsString('aria-disabled', $button);
+        $this->assertMatchesRegularExpression('#<div aria-hidden="true" class="tedi-base-map-selection__content"><img src="k.png" alt="Kaart"></div><div class="tedi-base-map-selection__title">Kaart</div></button>#', $html);
+        $this->assertStringNotContainsString('tedi-base-map-selection__info', $html);
+
+        // Always a hover tooltip repeating the title; without a text it describes nothing.
+        $this->assertStringContainsString('<tedi-tooltip', $html);
+        $this->assertStringContainsString("openWith: 'hover'", $html);
+        $this->assertStringNotContainsString('aria-describedby', $html);
+        $this->assertMatchesRegularExpression('#role="tooltip"[^>]*><div aria-hidden="true">Kaart</div>#', $html);
+    }
+
+    public function test_base_map_option_states_and_tooltip(): void
+    {
+        $html = Blade::render('<tedi:base-map-selection-option id="a" title="A" type="historical" :selected="true" :multiple="true" :disabled="true">x</tedi:base-map-selection-option>');
+        $button = $this->tag($html, 'tedi-base-map-selection__wrapper');
+        $this->assertSame(['tedi-btn--no-style', 'tedi-base-map-selection__wrapper', 'tedi-base-map-selection--selected', 'tedi-base-map-selection--historical', 'tedi-base-map-selection--multiple', 'tedi-base-map-selection--disabled', 'no-print'], $this->classesOf($button));
+        $this->assertStringContainsString('aria-pressed="true"', $button);
+        $this->assertStringContainsString('aria-disabled="true"', $button);
+        $this->assertMatchesRegularExpression('/\sdisabled[\s>]/', $button);
+
+        // With a tooltip text a disabled option stays focusable and swallows clicks.
+        $info = Blade::render('<tedi:base-map-selection-option id="b" title="B" :disabled="true" tooltip-text="Pole saadaval" tooltip-type="error">x</tedi:base-map-selection-option>');
+        $button = $this->tag($info, 'tedi-base-map-selection__wrapper');
+        $this->assertDoesNotMatchRegularExpression('/\sdisabled[\s>]/', $button);
+        $this->assertStringContainsString('aria-disabled="true"', $button);
+        $this->assertStringContainsString('x-on:click.capture=', $button);
+        $this->assertStringContainsString('<span class="tedi-base-map-selection__info">', $info);
+        $this->assertMatchesRegularExpression('#tedi-icon--color-danger tedi-icon--bg tedi-icon--bg-brand-secondary[^"]*"[^>]*>error</tedi-icon>#', $info);
+        $this->assertMatchesRegularExpression('#<div aria-hidden="true">B</div>\s*Pole saadaval#', $info);
+        $this->assertStringContainsString("x-bind:id=\"\$id('tedi-tooltip')\"", $info);
+        // The interactive trigger wires aria-describedby (client-side).
+        $this->assertStringContainsString('setAttribute(\'aria-describedby\'', $info);
+    }
+
+    public function test_base_map_selection_markup(): void
+    {
+        $html = Blade::render('<tedi:base-map-selection id="basemap" title="Aluskaardid" :multiple="true"><x-slot:content><img src="k.png" alt="Kaart"></x-slot:content><tedi:base-map-selection-option id="kaart" title="Kaart">x</tedi:base-map-selection-option></tedi:base-map-selection>');
+
+        $root = $this->tag($html, 'tediBaseMapSelection');
+        $this->assertStringContainsString('style="display: contents"', $root);
+        $this->assertStringContainsString('x-modelable="transparency"', $root);
+
+        $desktop = $this->tag($html, 'id="basemap"');
+        $this->assertSame(['tedi-btn--no-style', 'tedi-base-map-selection__wrapper', 'tedi-base-map-selection--button', 'tedi-base-map-selection--multiple', 'no-print'], $this->classesOf($desktop));
+        $this->assertStringContainsString('aria-haspopup="dialog"', $desktop);
+        $this->assertStringContainsString('aria-expanded="false"', $desktop);
+        $this->assertStringContainsString('x-show="! mobile"', $desktop);
+        $this->assertMatchesRegularExpression('#<div class="tedi-base-map-selection__content" aria-hidden="true"><img src="k.png" alt="Kaart"></div><div class="tedi-base-map-selection__title">Aluskaardid</div></button>#', $html);
+
+        $mobile = $this->tag($html, 'tedi-map-button\b');
+        $this->assertSame(['tedi-btn--no-style', 'tedi-map-button', 'tedi-map-button--default', 'tedi-map-button--dropdown', 'no-print'], $this->classesOf($mobile));
+        $this->assertStringContainsString('x-show="mobile"', $mobile);
+        $this->assertStringContainsString('aria-haspopup="dialog"', $mobile);
+        $this->assertStringNotContainsString('id="basemap"', $mobile);
+        $this->assertMatchesRegularExpression('#style="--_tedi-icon-size: var\(--icon-05\)"[^>]*>map</tedi-icon>\s*<span class="sr-only">Aluskaardid</span>#', $html);
+        // tooltip-content="" turns the map button's tooltip off, as upstream's null.
+        $this->assertSame(1, preg_match_all('/<tedi-tooltip(?!-)/', $html));
+
+        $this->assertMatchesRegularExpression('/tediOverlay\([^)]*top-start/', $html);
+        // The dialog is named by the thumbnail trigger, an id that exists.
+        $this->assertStringContainsString('aria-labelledby="basemap"', $this->tag($html, 'role="dialog"'));
+        $this->assertSame(['tedi-popover-content', 'tedi-popover-content--medium'], $this->classesOf($html, 'tedi-popover-content'));
+        $this->assertMatchesRegularExpression('#<div class="tedi-base-map-selection__options">\s*<tedi-tooltip#', $html);
+        $this->assertStringNotContainsString('tedi-base-map-selection__transparency', $html);
+    }
+
+    public function test_base_map_selection_transparency(): void
+    {
+        $html = Blade::render('<tedi:base-map-selection id="basemap" title="Aluskaardid" :show-transparency="true" :transparency="140">x</tedi:base-map-selection>');
+
+        $this->assertStringContainsString('transparency\u0022:100}', $html);
+        $this->assertStringContainsString('<div class="tedi-base-map-selection__transparency">', $html);
+        $range = $this->tag($html, 'type="range"');
+        $this->assertStringContainsString('aria-label="Visibility"', $range);
+        $this->assertStringContainsString('value="100"', $range);
+        $this->assertStringContainsString('data-tedi-base-map-selection="range"', $range);
+        $this->assertStringContainsString('<span class="tedi-slider__range-label" aria-hidden="true">0%</span>', $html);
+        $this->assertMatchesRegularExpression('#class="tedi-slider__range-label"\s+aria-hidden="true"\s*>100%</span>#', $html);
+        $this->assertStringContainsString('<div class="tedi-base-map-selection__transparency-field">', $html);
+
+        $field = $this->tag($html, 'id="basemap-transparency"');
+        $this->assertStringContainsString('type="number"', $field);
+        $this->assertStringContainsString('value="100"', $field);
+        $this->assertMatchesRegularExpression('#<label[^>]*for="basemap-transparency"[^>]*>\s*Visibility#', $html);
+        $this->assertMatchesRegularExpression('#class="tedi-input-group__suffix tedi-input-group__suffix--text"[^>]*>%</span>#', $html);
+    }
+
+    public function test_base_map_selection_label_exists_in_every_language(): void
+    {
+        $expected = ['en' => 'Visibility', 'et' => 'Nähtavus', 'ru' => 'Видимость'];
+        foreach ($expected as $locale => $label) {
+            $labels = require __DIR__.'/../../lang/'.$locale.'/tedi.php';
+            $this->assertSame($label, $labels['baseMapSelection.transparency'] ?? null, $locale);
+        }
     }
 }
