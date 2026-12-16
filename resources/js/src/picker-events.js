@@ -67,7 +67,8 @@
 //
 // Every event is dispatched from the clicked control and bubbles, so it
 // reaches the component's root, where `$attributes` put `wire:` / `x-on:`
-// listeners (`tedi:time-field` puts them on its <input>: listen around it).
+// listeners (`tedi:time-field` and `tedi:date-picker` put them on their
+// <input>: listen on an element around them).
 // The state each one needs is read from the server markup at click time
 // (`data-calendar` on the calendar root, `data-value` on the time picker,
 // `data-date` on each cell), so a Livewire morph needs no re-wiring and no

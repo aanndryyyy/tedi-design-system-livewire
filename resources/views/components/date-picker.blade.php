@@ -57,7 +57,9 @@
     * `output()` events (`selected`/`month` two-way binding, day selection, calendar
       open/close) are not re-emitted as such (CONVENTIONS.md §7 item 2). Every
       control dispatches a bubbling DOM event instead
-      (resources/js/src/picker-events.js), and the owner re-renders:
+      (resources/js/src/picker-events.js), and the owner re-renders. Only
+      `-input` passes through the <input> that carries `$attributes`, so
+      listen on an element around the picker:
         tedi-date-picker-open / -close  the toggle (and the input when
                                         `allow-manual-input` is false);
                                         Escape and an outside press close
@@ -135,9 +137,9 @@
     // reference it on every render path, so it must not depend on a branch being
     // taken (precedent: select.blade.php).
     $inputId = $inputId ?? \Tedi\Livewire\Tedi::id('tedi-date-picker-');
-    // Derived from the input's id, not random per render: a Livewire morph
-    // matches elements by id, and a fresh one would replace the grid (and
-    // drop the focus in it) on every round trip.
+    // Derived from the input's id: with an `input-id` it is the same on every
+    // render, so a Livewire morph (which matches elements by id) keeps the
+    // grid and the focus in it. Without one the input id is random anyway.
     $uniqueId = 'tedi-date-picker-id--'.substr(md5($inputId), 0, 8);
 
     $selectedTs = $selected ? (is_numeric($selected) ? (int) $selected : strtotime($selected)) : null;
@@ -184,6 +186,11 @@
         return ['month' => sprintf('%04d-%02d-01', $year, $month), 'view' => $view, 'yearPageIndex' => $page];
     };
     $page = (int) $yearPageIndex;
+    // Only an open picker renders these controls (the year list is long).
+    $navigation = [];
+    $monthTargets = [];
+    $yearTargets = [];
+    if ($open) {
     $navigation = [
         'prev' => $prevTarget ? $go($prevTarget[0], $prevTarget[1], 'calendar-grid', $page) : null,
         'next' => $nextTarget ? $go($nextTarget[0], $nextTarget[1], 'calendar-grid', $page) : null,
@@ -192,11 +199,9 @@
         'prevYearPage' => $go($selectedYear, $shownMonth, 'year-grid', max(0, $page - 1)),
         'nextYearPage' => $go($selectedYear, $shownMonth, 'year-grid', $page + 1),
     ];
-    $monthTargets = [];
     for ($i = 0; $i < 12; $i++) {
         $monthTargets[$i] = $availability->isMonthDisabled($selectedYear, $i + 1) ? null : $go($selectedYear, $i + 1, 'calendar-grid', $page);
     }
-    $yearTargets = [];
     foreach ($years as $year) {
         if ($availability->isYearDisabled($year)) {
             $yearTargets[$year] = null;
@@ -210,6 +215,7 @@
             }
         }
         $yearTargets[$year] = $go($year, $targetMonth, 'calendar-grid', $page);
+    }
     }
 
     $inputValue = $selectedTs ? date('d.m.Y', $selectedTs) : null;

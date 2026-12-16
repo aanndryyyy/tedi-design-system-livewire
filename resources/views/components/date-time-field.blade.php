@@ -22,10 +22,10 @@
     none of its own:
 
     * **Positioning.** Upstream mounts the popup through a floating-ui portal.
-      `tedi:date-field`'s ruling applies unchanged (CONVENTIONS.md §7 item 3 as
-      amended by §11): the panel renders inline under an explicit `open` prop.
-      `.tedi-date-time-field__popup` styles background, radius and shadow, so
-      nothing visual is lost — only placement.
+      Here it renders under an explicit `open` prop and `tediFieldOverlay`
+      places it (`bottom-end` with flip and shift, 4px, `fixed`), as
+      `tedi:date-field`'s panel; without JS it sits `absolute` below the
+      field.
     * **The native branch.** `useNative` swaps the whole thing for
       `<input type="datetime-local">` below a breakpoint; both the breakpoint
       (§7 item 1) and `showPicker()` are runtime, so the port always takes the
@@ -113,7 +113,7 @@
     'showOutsideDays' => true,
     /** First column of the day grid: 0 = Sunday … 6 = Saturday. */
     'firstDayOfWeek' => 1,
-    /** scroll|grid — forwarded to tedi:time-picker as `variant`. */
+    /** scroll|grid|dropdown. With `available-times` the picker is the slot grid (`slots`), or `dropdown` when asked; without them the wheel, whatever this says. */
     'timeVariant' => 'scroll',
     /** Selectable times, e.g. ['09:00', '09:30']. Empty = the wheel. */
     'availableTimes' => [],
