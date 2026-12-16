@@ -76,6 +76,7 @@ import { coordsFor, parsePlacement, pickConnectedPosition, viewport } from './po
  * @param {string}   [config.closeEvent]  dispatched when the panel closes itself
  * @param {string}   [config.host]        selector of the field root (the panel's closest match)
  * @param {string}   [config.returnFocus] selector in the host focused after Escape or a server close
+ * @param {string}   [config.escapeFocus] selector focused after Escape instead, when it differs
  * @param {string}   [config.initialFocus] selector(s) in the panel focused on open, first match wins
  */
 export function fieldOverlay(config) {
@@ -130,7 +131,7 @@ export function fieldOverlay(config) {
                 // Handled here, so an enclosing tedi:modal does not close too.
                 event.preventDefault();
                 self.fieldOverlayHide('escape');
-                self.fieldOverlayReturnFocus();
+                self.fieldOverlayReturnFocus(cfg.escapeFocus);
             });
 
             // mousedown, as tediOverlay: a press that starts inside and ends
@@ -213,8 +214,9 @@ export function fieldOverlay(config) {
             }
         },
 
-        fieldOverlayReturnFocus: function () {
-            var target = cfg.returnFocus && host && host.querySelector(cfg.returnFocus);
+        fieldOverlayReturnFocus: function (selector) {
+            selector = selector || cfg.returnFocus;
+            var target = selector && host && host.querySelector(selector);
             if (target) target.focus({ preventScroll: true });
         },
 

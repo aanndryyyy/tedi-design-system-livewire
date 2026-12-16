@@ -239,8 +239,9 @@ class DatePickerComponentsTest extends TestCase
         $this->assertSame(12 + 3, substr_count($html, 'role="option"'));
         // The shown month and year are the selected options.
         $this->assertSame(2, substr_count($html, 'aria-selected="true"'));
-        $this->assertMatchesRegularExpression('/aria-selected="true"[^>]*tedi-date-picker-month-select`, \{ value: \x274\x27 \}/', $html);
-        $this->assertMatchesRegularExpression('/aria-selected="true"[^>]*tedi-date-picker-year-select`, \{ value: \x272030\x27 \}/', $html);
+        // `navigate` is null here: a bare header has no targets.
+        $this->assertMatchesRegularExpression('/aria-selected="true"[^>]*tedi-date-picker-month-select`, \{ value: \x274\x27, navigate: null \}/', $html);
+        $this->assertMatchesRegularExpression('/aria-selected="true"[^>]*tedi-date-picker-year-select`, \{ value: \x272030\x27, navigate: null \}/', $html);
         // Year dropdown opens end-aligned, as upstream's position="bottom-end".
         $this->assertStringContainsString("placement: 'bottom-end'", $html);
     }

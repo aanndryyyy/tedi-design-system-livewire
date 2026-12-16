@@ -37,13 +37,14 @@
     ],
 ])
 
+{{-- The picker's state (open, selected, month, view, year page) lives in a Livewire owner: storybook/resources/views/livewire/date-picker-state.blade.php. --}}
 <div style="display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));">
-    <tedi:date-picker :input-placeholder="$inputPlaceholder" :input-size="$inputSize" :input-state="$inputState" />
-    <tedi:date-picker :input-placeholder="$inputPlaceholder" :input-size="$inputSize" :input-state="$inputState" />
-    <tedi:date-picker :input-placeholder="$inputPlaceholder" :input-size="$inputSize" :input-state="$inputState" />
+    @foreach ([1, 2, 3] as $i)
+        <livewire:date-picker-state :key="'low-width-'.$i" :picker="['inputId' => 'low-width-'.$i, 'inputPlaceholder' => $inputPlaceholder, 'inputSize' => $inputSize, 'inputState' => $inputState]" />
+    @endforeach
     <div>
         <tedi:form.label for="success">Label</tedi:form.label>
-        <tedi:date-picker input-id="success" :input-placeholder="$inputPlaceholder" :input-size="$inputSize" :input-state="$inputState" />
+        <livewire:date-picker-state :picker="['inputId' => 'success', 'inputPlaceholder' => $inputPlaceholder, 'inputSize' => $inputSize, 'inputState' => $inputState]" />
     </div>
-    <tedi:date-picker :input-placeholder="$inputPlaceholder" :input-size="$inputSize" :input-state="$inputState" />
+    <livewire:date-picker-state :picker="['inputId' => 'low-width-5', 'inputPlaceholder' => $inputPlaceholder, 'inputSize' => $inputSize, 'inputState' => $inputState]" />
 </div>

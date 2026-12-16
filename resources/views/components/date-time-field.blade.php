@@ -22,10 +22,10 @@
     none of its own:
 
     * **Positioning.** Upstream mounts the popup through a floating-ui portal.
-      `tedi:date-field`'s ruling applies unchanged (CONVENTIONS.md §7 item 3 as
-      amended by §11): the panel renders inline under an explicit `open` prop.
-      `.tedi-date-time-field__popup` styles background, radius and shadow, so
-      nothing visual is lost — only placement.
+      Here it renders under an explicit `open` prop and `tediFieldOverlay`
+      places it (`bottom-end` with flip and shift, 4px, `fixed`), as
+      `tedi:date-field`'s panel; without JS it sits `absolute` below the
+      field.
     * **The native branch.** `useNative` swaps the whole thing for
       `<input type="datetime-local">` below a breakpoint; both the breakpoint
       (§7 item 1) and `showPicker()` are runtime, so the port always takes the
@@ -113,7 +113,7 @@
     'showOutsideDays' => true,
     /** First column of the day grid: 0 = Sunday … 6 = Saturday. */
     'firstDayOfWeek' => 1,
-    /** scroll|grid — forwarded to tedi:time-picker as `variant`. */
+    /** scroll|grid|dropdown. With `available-times` the picker is the slot grid (`slots`), or `dropdown` when asked; without them the wheel, whatever this says. */
     'timeVariant' => 'scroll',
     /** Selectable times, e.g. ['09:00', '09:30']. Empty = the wheel. */
     'availableTimes' => [],
@@ -123,6 +123,10 @@
     'timeHeading' => null,
     /** Whether the field shows a clear button once it has a value. */
     'clearable' => true,
+    /** days|months|years — the calendar's grid. Null → days. Port-only, upstream's `view` state. */
+    'view' => null,
+    /** First year of the calendar's year page. Null → year(currentMonth) - 5. Port-only. */
+    'yearPageStart' => null,
 ])
 
 @php
@@ -160,6 +164,35 @@
     $calendarValue = $isRange ? $value : ($value ?: null);
     // isWheelMode — upstream: no availableTimes means the scrolling wheel.
     $isWheelMode = count($availableTimes) === 0;
+    // Upstream's TimePicker renders a slot grid for `availableTimes` (radio
+    // cards in the multi-step layout, plain buttons otherwise) and the wheel
+    // without them. tedi:time-picker's grid is `slots`, so a `grid` (or any
+    // non-wheel) `time-variant` maps to it; `dropdown` is kept.
+    $pickerVariant = $isWheelMode ? 'scroll' : ($timeVariant === 'dropdown' ? 'dropdown' : 'slots');
+    $slotIndicator = $isMultiStep;
+
+    // getTimeOf(): the time part of a 'Y-m-d H:i' value, 00:00 without one.
+    $timeOf = function ($value) {
+        return is_string($value) && preg_match('/\b(\d{2}:\d{2})$/', trim($value), $m) ? $m[1] : '00:00';
+    };
+    $singleTime = $isRange ? null : $timeOf($value);
+    $fromTime = $isRange && is_array($value) ? $timeOf($value['from'] ?? null) : '00:00';
+    $toTime = $isRange && is_array($value) ? $timeOf($value['to'] ?? null) : '00:00';
+
+    // The popup is placed by tediFieldOverlay: floating-ui's `bottom-end`
+    // with flip and shift against the field, 4px (CALENDAR_POPOVER_OFFSET),
+    // and closed by Escape or an outside press (useDismiss).
+    $overlayConfig = [
+        'anchor' => '.tedi-date-field',
+        'positions' => ['bottom-end', 'top-end'],
+        'gap' => 4,
+        'push' => true,
+        // Double quotes: an event name, not a class (IntegrityTest).
+        'closeEvent' => "tedi-date-time-field-close",
+        'host' => ".tedi-date-time-field__container",
+        // FloatingFocusManager returns focus to the reference, the text field.
+        'returnFocus' => ".tedi-date-input__input",
+    ];
 
     // The multi-step time header shows the chosen date.
     $stepDate = null;
@@ -168,7 +201,10 @@
     }
 @endphp
 
-<div {{ $attributes->class(['tedi-date-time-field__container']) }}>
+<div {{ $attributes->class(['tedi-date-time-field__container'])->style([
+    // The open popup's no-JS fallback anchors to the field.
+    'position: relative' => $open && ! $disabled,
+]) }}>
     <div @class([
         'tedi-date-field',
         'tedi-field-surface' => $paintsSurface,
@@ -197,7 +233,14 @@
     </div>
 
     @if ($open && ! $disabled)
-        <div class="tedi-date-time-field__popup" id="{{ $popupId }}" role="dialog">
+        {{-- Upstream portals the popup and places it with floating-ui;
+             tediFieldOverlay places it (see the overlay config). The inline
+             styles are the no-JS fallback: below the field, end-aligned. --}}
+        <div class="tedi-date-time-field__popup" id="{{ $popupId }}" role="dialog"
+            style="position: absolute; top: calc(100% + 4px); right: 0; z-index: var(--z-index-dropdown)"
+            x-data="tediFieldOverlay(@js($overlayConfig))"
+            x-show="! fieldOverlayHidden"
+        >
             @if ($isRange)
                 <div class="tedi-date-time-field__range">
                     <tedi:calendar
@@ -206,6 +249,8 @@
                         mode="range"
                         :value="$calendarValue"
                         :current-month="$currentMonth"
+                        :view="$view"
+                        :year-page-start="$yearPageStart"
                         :month-year-select-type="$monthYearSelectType"
                         :show-outside-days="(bool) $showOutsideDays"
                         :first-day-of-week="$firstDayOfWeek"
@@ -221,7 +266,7 @@
                     </div>
 
                     <div class="tedi-date-time-field__range-times">
-                        <div class="tedi-date-time-field__range-time">
+                        <div class="tedi-date-time-field__range-time" data-time-kind="from">
                             <div class="tedi-date-time-field__split-time-header">
                                 <span class="tedi-date-time-field__split-heading">{{ $timeHeading }}</span>
                             </div>
@@ -231,14 +276,16 @@
                                         'tedi-date-time-field__time-picker',
                                         'tedi-date-time-field__time-picker--wheel' => $isWheelMode,
                                     ])
-                                    :variant="$timeVariant"
+                                    :variant="$pickerVariant"
+                                    :show-slot-indicator="$slotIndicator"
+                                    :value="$fromTime"
                                     :time-slots="$availableTimes"
                                     :minute-step="$stepMinutes"
                                     :disabled="(bool) $disabled"
                                 />
                             </div>
                         </div>
-                        <div class="tedi-date-time-field__range-time">
+                        <div class="tedi-date-time-field__range-time" data-time-kind="to">
                             <div class="tedi-date-time-field__split-time-header">
                                 <span class="tedi-date-time-field__split-heading">{{ $timeHeading }}</span>
                             </div>
@@ -248,7 +295,9 @@
                                         'tedi-date-time-field__time-picker',
                                         'tedi-date-time-field__time-picker--wheel' => $isWheelMode,
                                     ])
-                                    :variant="$timeVariant"
+                                    :variant="$pickerVariant"
+                                    :show-slot-indicator="$slotIndicator"
+                                    :value="$toTime"
                                     :time-slots="$availableTimes"
                                     :minute-step="$stepMinutes"
                                     :disabled="(bool) $disabled"
@@ -264,6 +313,8 @@
                         :bordered="false"
                         :value="$calendarValue"
                         :current-month="$currentMonth"
+                        :view="$view"
+                        :year-page-start="$yearPageStart"
                         :month-year-select-type="$monthYearSelectType"
                         :show-outside-days="(bool) $showOutsideDays"
                         :first-day-of-week="$firstDayOfWeek"
@@ -287,7 +338,9 @@
                                     'tedi-date-time-field__time-picker',
                                     'tedi-date-time-field__time-picker--wheel' => $isWheelMode,
                                 ])
-                                :variant="$timeVariant"
+                                :variant="$pickerVariant"
+                                :show-slot-indicator="$slotIndicator"
+                                :value="$singleTime"
                                 :time-slots="$availableTimes"
                                 :minute-step="$stepMinutes"
                                 :disabled="(bool) $disabled"
@@ -298,7 +351,7 @@
             @elseif ($step === 'time')
                 <div class="tedi-date-time-field__time-step">
                     <header class="tedi-date-time-field__time-header">
-                        <tedi:link size="small" icon-start="arrow_back">{{ __('tedi::tedi.dateTimeField.back') }}</tedi:link>
+                        <tedi:link size="small" icon-start="arrow_back" data-date-time-field-step="date">{{ __('tedi::tedi.dateTimeField.back') }}</tedi:link>
                         <span class="tedi-date-time-field__time-date">{{ $stepDate }}</span>
                     </header>
                     <div class="tedi-date-time-field__time-body">
@@ -307,7 +360,9 @@
                                 'tedi-date-time-field__time-picker',
                                 'tedi-date-time-field__time-picker--wheel' => $isWheelMode,
                             ])
-                            :variant="$timeVariant"
+                            :variant="$pickerVariant"
+                                :show-slot-indicator="$slotIndicator"
+                                :value="$singleTime"
                             :time-slots="$availableTimes"
                             :minute-step="$stepMinutes"
                             :disabled="(bool) $disabled"
@@ -320,6 +375,8 @@
                     :bordered="false"
                     :value="$calendarValue"
                     :current-month="$currentMonth"
+                    :view="$view"
+                    :year-page-start="$yearPageStart"
                     :month-year-select-type="$monthYearSelectType"
                     :show-outside-days="(bool) $showOutsideDays"
                     :first-day-of-week="$firstDayOfWeek"
@@ -327,7 +384,7 @@
                     :min-year="$minYear"
                     :max-year="$maxYear"
                     :required="(bool) $required"
-                >{{-- one line: .tedi-calendar__footer relies on :empty --}}<x-slot:footer><div class="tedi-date-time-field__select-time-wrapper"><tedi:link size="small" icon-start="schedule">{{ __('tedi::tedi.dateTimeField.selectTime') }}</tedi:link></div></x-slot:footer>
+                >{{-- one line: .tedi-calendar__footer relies on :empty --}}<x-slot:footer><div class="tedi-date-time-field__select-time-wrapper"><tedi:link size="small" icon-start="schedule" data-date-time-field-step="time">{{ __('tedi::tedi.dateTimeField.selectTime') }}</tedi:link></div></x-slot:footer>
                 </tedi:calendar>
             @endif
         </div>

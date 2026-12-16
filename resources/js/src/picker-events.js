@@ -46,12 +46,29 @@
 //   tedi-time-field-close      `picker-trigger="input"`, as the date field's.
 //   tedi-time-field-clear      the clear button.
 //
+//   tedi-date-time-field-open / the calendar icon of tedi:date-time-field,
+//   -close / -clear            and its clear button (Escape and an outside
+//                              press close through tediFieldOverlay).
+//   tedi-date-time-field-step  the multi-step "Select time" / "Back" links.
+//                              detail { step: 'time' | 'date' }.
+//   tedi-date-time-field-input the typed text, on `change`.
+//
+//   tedi-date-picker-open /    the deprecated tedi:date-picker's toggle (and
+//   -close / -clear            its input when typing is off), clear button.
+//   tedi-date-picker-select    a day. detail { date }.
+//   tedi-date-picker-navigate  a chevron, grid label, year-page button or
+//                              month / year cell, and Escape in the month /
+//                              year grid. detail { month, view,
+//                              yearPageIndex }, computed by the server.
+//   tedi-date-picker-input     the typed text, on `change`.
+//
 // It also keeps a date / time field's typed-into input showing its `value`
 // attribute after a re-render (see followValueAttribute()).
 //
 // Every event is dispatched from the clicked control and bubbles, so it
 // reaches the component's root, where `$attributes` put `wire:` / `x-on:`
-// listeners (`tedi:time-field` puts them on its <input>: listen around it).
+// listeners (`tedi:time-field` and `tedi:date-picker` put them on their
+// <input>: listen on an element around them).
 // The state each one needs is read from the server markup at click time
 // (`data-calendar` on the calendar root, `data-value` on the time picker,
 // `data-date` on each cell), so a Livewire morph needs no re-wiring and no
@@ -154,20 +171,20 @@ function refocusAfterRender(container, find) {
     setTimeout(tick, 50);
 }
 
-function refocusHeaderTrigger(root, option) {
+function refocusHeaderTrigger(root, option, headerSelector, triggerSelector) {
     var nth = function (list, el) { return Array.prototype.indexOf.call(list, el); };
-    var header = option.closest('.tedi-calendar-header');
+    var header = option.closest(headerSelector);
     var dropdown = option.closest('tedi-dropdown, .tedi-dropdown');
-    var headerIndex = nth(root.querySelectorAll('.tedi-calendar-header'), header);
+    var headerIndex = nth(root.querySelectorAll(headerSelector), header);
     var triggerIndex = dropdown
-        ? nth(header.querySelectorAll('.tedi-calendar-header__select'), dropdown.querySelector('.tedi-calendar-header__select'))
+        ? nth(header.querySelectorAll(triggerSelector), dropdown.querySelector(triggerSelector))
         : -1;
     if (headerIndex < 0 || triggerIndex < 0) return;
 
     refocusAfterRender(root, function () {
-        var h = root.querySelectorAll('.tedi-calendar-header')[headerIndex];
+        var h = root.querySelectorAll(headerSelector)[headerIndex];
 
-        return h ? h.querySelectorAll('.tedi-calendar-header__select')[triggerIndex] : null;
+        return h ? h.querySelectorAll(triggerSelector)[triggerIndex] : null;
     });
 }
 
@@ -177,7 +194,7 @@ function onCalendarClick(event) {
 
     var option = event.target.closest('.tedi-calendar-header [role="option"]');
     if (option) {
-        refocusHeaderTrigger(root, option);
+        refocusHeaderTrigger(root, option, '.tedi-calendar-header', '.tedi-calendar-header__select');
         return;
     }
 
@@ -258,7 +275,7 @@ function panelShown(root, selector) {
 function onDateFieldClick(event) {
     var root = event.target.closest('.tedi-date-field');
     // `tedi:date-time-field` wraps its date input in the same shell.
-    if (!root || root.closest('.tedi-date-time-field')) return;
+    if (!root || root.closest('.tedi-date-time-field__container')) return;
 
     var icon = event.target.closest('.tedi-date-input__icon');
     var input = event.target.closest('.tedi-date-input__input');
@@ -291,9 +308,116 @@ function onDateFieldClick(event) {
 function onDateFieldChange(event) {
     var input = event.target.closest && event.target.closest('.tedi-date-input__input');
     var root = input && input.closest('.tedi-date-field');
-    if (!root || root.closest('.tedi-date-time-field')) return;
+    if (!root || root.closest('.tedi-date-time-field__container')) return;
 
     dispatch(input, 'tedi-date-field-input', { value: input.value });
+}
+
+// ---- Date time field --------------------------------------------------------
+
+function onDateTimeFieldClick(event) {
+    var root = event.target.closest('.tedi-date-time-field__container');
+    if (!root) return;
+
+    // handleIconClick(): toggles the popup.
+    var icon = event.target.closest('.tedi-date-input__icon');
+    if (icon) {
+        if (inactive(icon)) return;
+        if (panelShown(root, '.tedi-date-time-field__popup')) {
+            dispatch(icon, 'tedi-date-time-field-close', { reason: 'button' });
+        } else {
+            dispatch(icon, 'tedi-date-time-field-open', { trigger: 'button' });
+        }
+        return;
+    }
+
+    var clear = event.target.closest('.tedi-date-input__clear');
+    if (clear) {
+        dispatch(clear, 'tedi-date-time-field-clear', {});
+        return;
+    }
+
+    // The multi-step layout's "Select time" / "Back" links: setStep().
+    var step = event.target.closest('[data-date-time-field-step]');
+    if (step && root.contains(step)) {
+        dispatch(step, 'tedi-date-time-field-step', { step: step.getAttribute('data-date-time-field-step') });
+    }
+}
+
+function onDateTimeFieldChange(event) {
+    var input = event.target.closest && event.target.closest('.tedi-date-input__input');
+    var root = input && input.closest('.tedi-date-time-field__container');
+    if (!root) return;
+
+    dispatch(input, 'tedi-date-time-field-input', { value: input.value });
+}
+
+// ---- Date picker (deprecated upstream) --------------------------------------
+
+function onDatePickerClick(event) {
+    var root = event.target.closest('tedi-date-picker');
+    if (!root) return;
+
+    var option = event.target.closest('.tedi-date-picker__header [role="option"]');
+    if (option) {
+        refocusHeaderTrigger(root, option, '.tedi-date-picker__header', '.tedi-date-picker__dropdown-trigger');
+        return;
+    }
+
+    // openCalendar() from the toggle; onInputClick() when typing is off.
+    var toggle = event.target.closest('.tedi-date-picker__toggle');
+    var input = event.target.closest('.tedi-date-picker__input');
+    var trigger = toggle ? 'button' : input && root.hasAttribute('data-input-trigger') ? 'input' : null;
+    if (trigger) {
+        if (inactive(toggle || input)) return;
+        if (panelShown(root, '.tedi-date-picker__calendar')) {
+            dispatch(toggle || input, 'tedi-date-picker-close', { reason: trigger });
+        } else {
+            dispatch(toggle || input, 'tedi-date-picker-open', { trigger: trigger });
+        }
+        return;
+    }
+
+    var clear = event.target.closest('.tedi-date-picker__clear');
+    if (clear) {
+        if (!inactive(clear)) dispatch(clear, 'tedi-date-picker-clear', {});
+        return;
+    }
+
+    // The chevrons, grid labels, year pages and month / year cells carry the
+    // state they lead to.
+    var nav = event.target.closest('[data-navigate]');
+    if (nav && root.contains(nav)) {
+        if (!inactive(nav)) dispatch(nav, 'tedi-date-picker-navigate', readJson(nav, 'data-navigate'));
+        return;
+    }
+
+    // selectDay()
+    var day = event.target.closest('.tedi-date-picker__day[data-date]');
+    if (day && !inactive(day)) {
+        dispatch(day, 'tedi-date-picker-select', { date: day.getAttribute('data-date') });
+    }
+}
+
+function onDatePickerChange(event) {
+    var input = event.target.closest && event.target.closest('.tedi-date-picker__input');
+    if (!input || !input.closest('tedi-date-picker')) return;
+
+    dispatch(input, 'tedi-date-picker-input', { value: input.value });
+}
+
+// onCalendarKeyDown(): Escape in the month / year grid goes back to the day
+// grid rather than closing. preventDefault() keeps tediFieldOverlay (whose
+// listener is registered later) from closing the panel on the same key.
+function onDatePickerKeydown(event) {
+    if (event.key !== 'Escape' || event.defaultPrevented || !(event.target instanceof Element)) return;
+
+    var panel = event.target.closest('tedi-date-picker .tedi-date-picker__calendar[data-view]');
+    if (!panel || panel.getAttribute('data-view') === 'calendar-grid') return;
+    if (panel.querySelector('[aria-expanded="true"]')) return;
+
+    event.preventDefault();
+    dispatch(panel, 'tedi-date-picker-navigate', readJson(panel, 'data-back'));
 }
 
 // ---- Time picker ------------------------------------------------------------
@@ -388,7 +512,7 @@ function onTimeFieldClick(event) {
 // attribute no longer drives what it shows, so a morph would leave the typed
 // text on screen. Follow the attribute, as upstream's input follows its
 // `inputText()` signal. Inputs bound with `wire:model` are Livewire's to sync.
-var FIELD_INPUT = '.tedi-date-input__input, .tedi-time-field__input';
+var FIELD_INPUT = '.tedi-date-input__input, .tedi-time-field__input, .tedi-date-picker__input';
 
 function followValueAttribute(mutations) {
     mutations.forEach(function (mutation) {
@@ -412,12 +536,18 @@ export function installPickerEvents() {
         onDateFieldClick(event);
         onTimePickerClick(event);
         onTimeFieldClick(event);
+        onDateTimeFieldClick(event);
+        onDatePickerClick(event);
     });
+
+    document.addEventListener('keydown', onDatePickerKeydown);
 
     document.addEventListener('change', function (event) {
         if (!(event.target instanceof Element)) return;
         onDateFieldChange(event);
         onTimePickerChange(event);
+        onDateTimeFieldChange(event);
+        onDatePickerChange(event);
     });
 
     var observe = function () {

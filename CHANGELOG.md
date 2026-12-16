@@ -58,8 +58,32 @@
   icon opens the modal now. The disabled-day lists of DateField Disabled
   Weekends / Available Days and Calendar Disabled Matchers cover a year
   either side of today, so the months the chevrons reach are disabled too.
-- Still static in Storybook: `DateTimeField` (its icon, clear, step links and
-  time pickers are not wired to events yet) and the deprecated `DatePicker`.
+- New: `tedi:date-time-field` and the deprecated `tedi:date-picker` work the
+  same way, and their Storybook stories are backed by Livewire owners
+  (`date-time-field-state`, `date-picker-state`):
+  - `tedi:date-time-field`: `tedi-date-time-field-open` / `-close` (the
+    calendar icon; Escape and an outside press through `tediFieldOverlay`,
+    which now places the popup), `-clear`, `-step` (`detail.step`, the
+    multi-step Select time / Back links) and `-input`. Its time pickers show
+    the value's time (`00:00` without one; range pickers carry
+    `data-time-kind="from|to"`), `available-times` renders the slot grid
+    (radio cards in the multi-step layout) and an empty list the wheel, as
+    upstream — before, `time-variant="grid"` rendered an empty picker. It
+    takes `view` and `year-page-start` for its calendar.
+  - `tedi:date-picker`: `tedi-date-picker-open` / `-close` (the toggle, and
+    the input when typing is off), `-select` (`detail.date`), `-clear`,
+    `-input` and `-navigate` (`detail` `month`, `view`, `yearPageIndex`)
+    from the chevrons, grid labels, year pages and month / year cells, each
+    carrying the server-computed state as `data-navigate`; the header
+    dropdowns' events gain `detail.navigate`. Its calendar is placed by
+    `tediFieldOverlay` against the toggle and closes on Escape or an outside
+    press; Escape in the month / year grid goes back to the day grid. Its
+    grid id follows the input id.
+- Fix: a click on `tedi:date-time-field`'s icon or clear button no longer
+  also dispatches `tedi-date-field-*` events.
+- Storybook: the DateTimeField stories get the input ids upstream's have, and
+  Multi Steps upstream's available times; the controls that only stood in
+  for runtime state (Range and Multi Steps `display`) are gone.
 
 ### Community CardNotification
 
