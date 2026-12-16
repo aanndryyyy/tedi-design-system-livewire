@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Community CardNotification
+
+- New: `tedi:community-card-notification`, ported from React's `community/`
+  CardNotification on request (deprecated upstream). An alert spanning the card
+  edge to edge: the block has no padding, and the alert takes the card's
+  padding (`padding`, falling back to the card's through `@aware`, then 1) and
+  drops its side borders and radius. Every `tedi:alert` prop and the `action`
+  slot pass through. The `community-` prefix keeps `card-notification` free
+  for React's TEDI-Ready `Card.Notification`.
+- Its stylesheet's `--card-content-padding-*` properties are not core tokens;
+  the component writes them inline, as React's CardContent does.
+- Storybook: `Community/Card` · With Notification. The other 15 Community/Card
+  stories belong to the community card itself, which `tedi:card` (from
+  Angular) covers.
+
 ### Community VerticalProgress
 
 - New: `tedi:vertical-progress` and `tedi:vertical-progress-item`, ported from

@@ -177,6 +177,42 @@ class AwareTest extends TestCase
         $this->assertHasClass('tedi-card-icon--background--secondary', $icon, 'tedi-card-icon');
     }
 
+    // -- community-card-notification @aware(['padding']) ----------------------
+
+    public function test_community_card_notification_reads_explicit_card_padding(): void
+    {
+        $html = Blade::render(
+            '<tedi:card :padding="0.75">'
+            .'<tedi:community-card-notification>x</tedi:community-card-notification>'
+            .'</tedi:card>'
+        );
+
+        $this->assertStringContainsString('--card-content-padding-top: 0.75rem', $html);
+    }
+
+    public function test_community_card_notification_fallback_matches_card_default_when_omitted(): void
+    {
+        // Card's padding default is null, matching the @aware fallback, so the
+        // notification lands on its own default (1rem) inside a card or not.
+        $inCard = Blade::render('<tedi:card><tedi:community-card-notification>x</tedi:community-card-notification></tedi:card>');
+        $standalone = Blade::render('<tedi:community-card-notification>x</tedi:community-card-notification>');
+
+        $this->assertStringContainsString('--card-content-padding-top: 1rem', $inCard);
+        $this->assertStringContainsString('--card-content-padding-top: 1rem', $standalone);
+    }
+
+    public function test_community_card_notification_own_padding_beats_the_card(): void
+    {
+        $html = Blade::render(
+            '<tedi:card :padding="2">'
+            .'<tedi:community-card-notification :padding="0.5">x</tedi:community-card-notification>'
+            .'</tedi:card>'
+        );
+
+        $this->assertStringContainsString('--card-content-padding-left: 0.5rem', $html);
+        $this->assertStringNotContainsString('--card-content-padding-left: 2rem', $html);
+    }
+
     // -- accordion-item @aware(['defaultExpanded']) --------------------------
 
     public function test_accordion_item_reads_explicit_group_default_expanded(): void

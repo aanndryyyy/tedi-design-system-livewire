@@ -877,7 +877,10 @@ from and re-syncing against two upstreams is how a port drifts.
 
 React's own `community/` tree used to be skipped wholesale. It is now ported on
 request, component by component, under the same rules: `dock-panel`,
-`map-components/resizer`, `map-components/split-pane` and `vertical-progress` are ported. `layout/mobile-nav` stays unported: it is deprecated upstream, and
+`map-components/resizer`, `map-components/split-pane`,
+`card/card-notification` (as `tedi:community-card-notification`, §12.1's
+naming, because React's `tedi/` ships its successor under the same name) and
+`vertical-progress` are ported. `layout/mobile-nav` stays unported: it is deprecated upstream, and
 `<tedi:sidenav.toggle>` already does its job.
 
 Seven things differ, and only these seven.

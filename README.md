@@ -549,7 +549,7 @@ below), `filter`, the `tedi/directives/`, and the components that exist only in
 React. As of Angular 10.0.0-rc.21 that covers every directory under
 `src/tedi/components/<group>/` (75), plus `filter` and the four directives:
 **158 Blade components** once sub-components are counted. With 9 from
-`community/` and 29 from React, that is **196** in total.
+`community/` and 30 from React, that is **197** in total.
 
 | Angular component | Blade tag |
 |---|---|
@@ -750,7 +750,7 @@ these styles were never part of the Angular build, **every `var(--…)` they use
 has to be checked against the installed `@tedi-design-system/core`** before the
 component can be ported at all.
 
-Thirteen React-only components are ported:
+Fourteen React-only components are ported:
 
 | React component | Blade tag |
 |---|---|
@@ -766,6 +766,7 @@ Thirteen React-only components are ported:
 | `community/dock-panel` | `<tedi:dock-panel>`, `<tedi:dock-panel-layout>` ⁸ |
 | `community/map-components/resizer` | `<tedi:resizer>` ⁸ |
 | `community/map-components/split-pane` | `<tedi:split-pane>` ⁸ |
+| `community/card/card-notification` | `<tedi:community-card-notification>` ⁸ |
 | `community/vertical-progress` | `<tedi:vertical-progress>`, `<tedi:vertical-progress-item>` ⁸ |
 
 ⁸ Documented subsets — see the table below.
@@ -782,7 +783,11 @@ deprecated upstream; it reuses `tedi-sidenav--mobile` and adds only
 
 React's `community/` tree is ported on request, component by component, under
 the same token gate (CONVENTIONS.md §13). `dock-panel`, `map-components/resizer`,
-`map-components/split-pane` and `vertical-progress` are ported from it. Its story titles stay
+`map-components/split-pane` and `vertical-progress` are ported from it, and so is
+`card/card-notification`, as `<tedi:community-card-notification>`: deprecated
+upstream in favour of the TEDI-Ready `Card.Notification`, so it takes the
+`community-` prefix (CONVENTIONS.md §12.1) and leaves `card-notification` free.
+The rest of React's community `card` duplicates `<tedi:card>` and is not ported. Community story titles stay
 `Community/…` verbatim, as Angular's community stories do.
 
 The resizer and split pane need `--drag-indicator-accent`,
@@ -808,6 +813,7 @@ vendored verbatim and loaded only under the item's
 | `<tedi:card-stepper>` | The card, counter, progress, navigation and the step list (in `<tedi:sheet>`) | The `CardStepper.Step` children API (pass `:steps`); uncontrolled navigation — the active step is server state, changes arrive as `tedi:step-change` |
 | `<tedi:dock-panel>` | Docked panel, layout, collapse/restore, close, short title, dimensions (`max-width` / `max-height` included), resizing (`resizable`, `min-width` / `min-height`, the 8–92% default limits, clamping on workspace resize), the mobile Sheet presentation with content preserved, `minimize-counter`, and the three callbacks as `tedi:collapsed-change` / `tedi:close` / `tedi:presentation-change` DOM events | With `resizable`, the consumer's `style` stays on the panel (upstream moves `zIndex` / `--dock-panel-gap|rail-size|layer` to the resize layout), and without JS a resizable panel stays in its measurement state. Renders sibling elements rather than one root (upstream returns a fragment and its layout CSS selects the parts as direct children); the sheet is not portalled to `body`; `defaultCollapsed` is folded into the server-rendered `collapsed`; `labels` is a required array, as upstream |
 | `<tedi:resizer>` | Drag to resize width or height between limits, indicator and handle styles | Mouse only, as upstream; no events (upstream has no callbacks). Icons are `<span>`s with `tedi:icon`'s classes (the vendored CSS targets `> span`) |
+| `<tedi:community-card-notification>` | The block and its alert: `padding` (own, else the card's, else 1, written inline as the `--card-content-padding-*` properties the stylesheet reads), every `<tedi:alert>` prop and the `action` slot | The wrapper's community-card classes (`card__content`, the background class) and `data-name` / `data-padding`: the community card stylesheet is not ported. The vendored `[data-name='card-header'] + …` rule never matches Angular's header, which draws no bottom border anyway. The alert's inner markup is Angular's, so a close button sits by the alert's padding, not the card's. The card does not round corners around the wrapper: keep a header or content block on each side of it |
 | `<tedi:split-pane>` | Two panes, drag/touch/keyboard divider, ratio limits, highlighted side, close button; `onRatioChange` / `onClose` as `tedi:ratio-change` / `tedi:close` | The close button is an icon-only `tedi:button` named by `aria-label`; `initial-ratio` is initial-only |
 | `<tedi:vertical-progress>` | The stacked steps; every item state, the status circle, the title (string or slot), content in any state, `isToggable`, and `onItemOpen` as a bubbling `tedi:item-open` event (`detail.index`) from the edit button, or `edit-attributes` for `wire:click`. Which step is open is application state, as upstream | The `lg` padding: upstream pads the card 1.5rem and the content 2rem 2.5rem 0 from the lg breakpoint, and the port keeps the base 0.75rem and 1rem 0 0 at every width (breakpoint props, divergence 1). The card, grid and button are this package's `tedi:card`, flex utilities and an underline-free `tedi:link`, so the edit button's focus ring is the link's square one rather than React's rounded one. The event and its `x-on` listener need Alpine and an Alpine scope (a Livewire component or `x-data`) |
 
@@ -910,7 +916,7 @@ Every Angular `TEDI-Ready` group now has a Blade counterpart, including
 `TEDI-Ready/Components/Overlay/*`. Under `Community/`, the community-only
 components that have upstream stories are present — `Form/FileDropzone`,
 `Helpers/ProcessTimeline` and `Navigation/VerticalStepper` — plus `Form/FormField`, which is where Angular
-files the shared form-field stories, and React's `Layout/DockPanel`, `Map components/Resizer`, `Map components/SplitPane` and `VerticalProgress` (with `VerticalProgress/VerticalProgressItem`). `multiselect` has none, because upstream
+files the shared form-field stories, and React's `Card` (With Notification only), `Layout/DockPanel`, `Map components/Resizer`, `Map components/SplitPane` and `VerticalProgress` (with `VerticalProgress/VerticalProgressItem`). `multiselect` has none, because upstream
 removed its stories when it deprecated the component; `floating-button` and
 `table-of-contents` moved to `TEDI-Ready/Components/` with their promotion. `<tedi:choicegroup>` has no directory
 because Angular has no story file for it: it is a directive, exercised through
@@ -973,6 +979,7 @@ These React stories have no Blade equivalent:
 | `DateTimeField`: Native | The `datetime-local` branch, chosen at runtime by breakpoint |
 | `DateTimeField`: Size, States, FieldOptions, PerDayTimeSlots, RangePredefinedTimeSlots, Controlled, YearGrid | Runtime selection state — each drives the picker through props this port hands to the consumer instead |
 | `CardStepper`: Interactive | The `CardStepper.Step` children API driven by React state |
+| Community `Card`: every story but With Notification (Default, DefaultHeader, WhiteHeader, MultipleContent, SplitCardBody, Borderless, WithoutBorderRadius, BorderColor, BorderLeftImportantActive, BorderTopPrimaryHighlight, Padding, BreakpointProps, EqualHeight, TimelineCard, TwoTonedCard) | They exercise the community card itself, a duplicate of `<tedi:card>`, whose own stories are under `TEDI-Ready/Content/Card` |
 
 ## Development
 
