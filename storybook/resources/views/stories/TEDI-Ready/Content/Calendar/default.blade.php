@@ -132,18 +132,19 @@
     ],
 ])
 
-<tedi:calendar
-    :current-month="date('Y-m-01')"
-    :view="$view"
-    :mode="$mode"
-    :selection-level="$selectionLevel"
-    :month-year-select-type="$monthYearSelectType"
-    :show-outside-days="(bool) $showOutsideDays"
-    :show-week-numbers="(bool) $showWeekNumbers"
-    :show-navigation="(bool) $showNavigation"
-    :bordered="(bool) $bordered"
-    :number-of-months="(int) $numberOfMonths"
-    :required="(bool) $required"
-    :input-disabled="(bool) $inputDisabled"
-    :first-day-of-week="(int) $firstDayOfWeek"
-/>
+{{-- The calendar's state (value, month, view, year page) lives in a Livewire owner: storybook/resources/views/livewire/calendar-state.blade.php. --}}
+<livewire:calendar-state :calendar="[
+    'currentMonth' => date('Y-m-01'),
+    'view' => $view,
+    'mode' => $mode,
+    'selectionLevel' => $selectionLevel,
+    'monthYearSelectType' => $monthYearSelectType,
+    'showOutsideDays' => (bool) $showOutsideDays,
+    'showWeekNumbers' => (bool) $showWeekNumbers,
+    'showNavigation' => (bool) $showNavigation,
+    'bordered' => (bool) $bordered,
+    'numberOfMonths' => (int) $numberOfMonths,
+    'required' => (bool) $required,
+    'inputDisabled' => (bool) $inputDisabled,
+    'firstDayOfWeek' => (int) $firstDayOfWeek,
+]" />

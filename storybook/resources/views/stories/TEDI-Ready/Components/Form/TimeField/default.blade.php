@@ -203,29 +203,31 @@
     but inert (see time-field.blade.php).
 
     `open` is added instead: the picker renders under an explicit prop,
-    standing in for Angular's runtime open state.
+    standing in for Angular's runtime open state. It seeds the story's
+    Livewire owner (storybook/resources/views/livewire/time-field-state.blade.php),
+    which holds the open state and the value from then on.
 --}}
-<tedi:form-field :size="$formFieldSize" :clearable="(bool) $formFieldClearable">
-    <x-slot:label>
-        <tedi:form.label :for="$inputId" :size="$formFieldSize" :required="(bool) $required">Aeg</tedi:form.label>
-    </x-slot:label>
-
-    <tedi:time-field
-        :input-id="$inputId"
-        :value="$value ?: null"
-        :placeholder="$placeholder ?: null"
-        :required="(bool) $required"
-        :invalid="(bool) $invalid"
-        :disabled="(bool) $disabled"
-        :clearable="$clearable === '' ? null : (bool) $clearable"
-        :size="$size ?: null"
-        :picker-variant="$pickerVariant"
-        :picker-trigger="$pickerTrigger"
-        :time-slots="$timeSlots"
-        :columns="(int) $columns"
-        :minute-step="(int) $minuteStep"
-        :open="(bool) $open"
-        :modal="$modal"
-        :fullscreen="$fullscreen"
-    />
-</tedi:form-field>
+{{-- The picker state lives in a Livewire owner: storybook/resources/views/livewire/time-field-state.blade.php. --}}
+<livewire:time-field-state
+    :form-field="['size' => $formFieldSize, 'clearable' => (bool) $formFieldClearable]"
+    label="Aeg"
+    :label-props="['size' => $formFieldSize, 'required' => (bool) $required]"
+    :field="[
+        'inputId' => $inputId,
+        'value' => $value ?: null,
+        'placeholder' => $placeholder ?: null,
+        'required' => (bool) $required,
+        'invalid' => (bool) $invalid,
+        'disabled' => (bool) $disabled,
+        'clearable' => filled($clearable) ? (bool) $clearable : null, // '' arrives as null (ConvertEmptyStringsToNull)
+        'size' => $size ?: null,
+        'pickerVariant' => $pickerVariant,
+        'pickerTrigger' => $pickerTrigger,
+        'timeSlots' => $timeSlots,
+        'columns' => (int) $columns,
+        'minuteStep' => (int) $minuteStep,
+        'open' => (bool) $open,
+        'modal' => $modal,
+        'fullscreen' => $fullscreen,
+    ]"
+/>

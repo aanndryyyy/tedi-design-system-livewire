@@ -4,6 +4,7 @@
     'status' => 'subset',
 ])
 
+{{-- The value lives in a Livewire owner: storybook/resources/views/livewire/time-picker-state.blade.php. --}}
 <div style="width: 178px;">
-    <tedi:time-picker value="14:30" :minute-step="5" />
+    <livewire:time-picker-state :picker="['value' => '14:30', 'minuteStep' => 5]" />
 </div>

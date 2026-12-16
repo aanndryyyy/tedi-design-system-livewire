@@ -9,7 +9,7 @@
 @php
     // Angular whitelists with `availableDays`; the whitelist/blacklist matchers
     // collapse into the flat `disabled-days` array in this port, so every day
-    // of the visible page except the four highlighted ones is listed.
+    // except the four highlighted ones is listed.
     $available = [
         date('Y-m-d', strtotime('-1 day')),
         date('Y-m-d', strtotime('+4 days')),
@@ -17,23 +17,20 @@
         date('Y-m-d', strtotime('+6 days')),
     ];
 
+    // A year either side of today, so the months the chevrons move to are
+    // covered too.
     $disabled = [];
-    $monthStart = strtotime(date('Y-m-01'));
-    $daysInMonth = (int) date('t', $monthStart);
-    for ($i = 0; $i < $daysInMonth; $i++) {
-        $day = date('Y-m-d', strtotime("+{$i} days", $monthStart));
-        if (! in_array($day, $available, true)) {
-            $disabled[] = $day;
+    $end = strtotime(date('Y-m-01').' +13 months');
+    for ($day = strtotime(date('Y-m-01').' -12 months'); $day < $end; $day = strtotime('+1 day', $day)) {
+        if (! in_array(date('Y-m-d', $day), $available, true)) {
+            $disabled[] = date('Y-m-d', $day);
         }
     }
 @endphp
 
-<tedi:form-field>
-    <x-slot:label>
-        <tedi:form.label for="date-available">Kuupäev</tedi:form.label>
-    </x-slot:label>
-    <tedi:date-field input-id="date-available" :disabled-days="$disabled" :open="true" />
-    <x-slot:feedback>
-        <tedi:feedback-text text="Ainult esiletõstetud päevad on valitavad." />
-    </x-slot:feedback>
-</tedi:form-field>
+{{-- The picker state lives in a Livewire owner: storybook/resources/views/livewire/date-field-state.blade.php. --}}
+<livewire:date-field-state
+    label="Kuupäev"
+    :feedback="['text' => 'Ainult esiletõstetud päevad on valitavad.']"
+    :field="['inputId' => 'date-available', 'disabledDays' => $disabled, 'open' => true]"
+/>

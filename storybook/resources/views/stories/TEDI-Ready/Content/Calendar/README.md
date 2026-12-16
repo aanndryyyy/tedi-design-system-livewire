@@ -21,3 +21,5 @@ supported: month and weekday names come from the
 `{ before }` / `{ after }` matchers. The footer slot is the Blade named slot
 `<x-slot:footer>`.
 -->
+
+> **Port notes.** The calendar is controlled: a day, a chevron, a grid label or a month / year cell dispatches `tedi-calendar-select` / `-prev` / `-next` / `-view-change` with upstream's next state instead of changing on its own. These stories store it in a small Livewire component (`storybook/resources/views/livewire/calendar-state.blade.php`), so selecting and navigating work as upstream's do. Keyboard navigation inside the grid and the range hover preview are not ported.

@@ -4,23 +4,14 @@
     'status' => 'subset',
 ])
 
+{{-- The picker state lives in a Livewire owner: storybook/resources/views/livewire/time-field-state.blade.php. --}}
 <tedi:row :cols="1" :gap-y="3">
     <tedi:row :cols="2" align-items="center" class="padding-14-16 border-bottom">
         <b>Default</b>
-        <tedi:form-field>
-            <x-slot:label>
-                <tedi:form.label for="size-default">Aeg</tedi:form.label>
-            </x-slot:label>
-            <tedi:time-field input-id="size-default" />
-        </tedi:form-field>
+        <livewire:time-field-state label="Aeg" :field="['inputId' => 'size-default']" />
     </tedi:row>
     <tedi:row :cols="2" align-items="center" class="padding-14-16">
         <b>Small</b>
-        <tedi:form-field size="small">
-            <x-slot:label>
-                <tedi:form.label for="size-small" size="small">Aeg</tedi:form.label>
-            </x-slot:label>
-            <tedi:time-field input-id="size-small" />
-        </tedi:form-field>
+        <livewire:time-field-state :form-field="['size' => 'small']" label="Aeg" :label-props="['size' => 'small']" :field="['inputId' => 'size-small']" />
     </tedi:row>
 </tedi:row>

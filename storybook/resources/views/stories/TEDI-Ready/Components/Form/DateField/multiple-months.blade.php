@@ -6,12 +6,9 @@
     'argTypes' => [],
 ])
 
-<tedi:form-field>
-    <x-slot:label>
-        <tedi:form.label for="date-multiple-months">Kuupäev</tedi:form.label>
-    </x-slot:label>
-    <tedi:date-field input-id="date-multiple-months" :number-of-months="2" :open="true" />
-    <x-slot:feedback>
-        <tedi:feedback-text text="Kaks kuud kuvatakse kõrvuti igal ekraanilaiusel." />
-    </x-slot:feedback>
-</tedi:form-field>
+{{-- The picker state lives in a Livewire owner: storybook/resources/views/livewire/date-field-state.blade.php. --}}
+<livewire:date-field-state
+    label="Kuupäev"
+    :feedback="['text' => 'Kaks kuud kuvatakse kõrvuti igal ekraanilaiusel.']"
+    :field="['inputId' => 'date-multiple-months', 'numberOfMonths' => 2, 'open' => true]"
+/>

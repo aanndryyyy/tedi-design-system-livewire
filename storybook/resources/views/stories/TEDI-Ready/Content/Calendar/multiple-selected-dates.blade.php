@@ -10,11 +10,5 @@
     $selected = [$day(3), $day(5), $day(10)];
 @endphp
 
-<tedi:calendar
-    mode="multiple"
-    :current-month="date('Y-m-01')"
-    :value="$selected"
-/>
-<tedi:alert type="info" :show-close="false" style="margin-top: 16px;">
-    <tedi:text as="pre" modifiers="small" style="margin: 0;">{{ json_encode($selected) }}</tedi:text>
-</tedi:alert>
+{{-- The calendar's state (value, month, view, year page) lives in a Livewire owner: storybook/resources/views/livewire/calendar-state.blade.php. --}}
+<livewire:calendar-state :show-value="true" :calendar="['mode' => 'multiple', 'currentMonth' => date('Y-m-01'), 'value' => $selected]" />
