@@ -82,8 +82,9 @@
       no element for `x-text` to fill once the count changes at runtime.
 
     * The panel stays in the document instead of being re-parented into a CDK
-      overlay container, so a filter inside a `transform`ed ancestor is
-      positioned relative to that ancestor (CONVENTIONS.md §11).
+      overlay container, so inside an ancestor that clips (`overflow`) or
+      forms a stacking context it is clipped / stacked with it. A
+      `transform`ed ancestor is compensated for (CONVENTIONS.md §11).
 
     * The button content is written twice — once inside the dropdown trigger,
       once for the plain toggle chip. CONVENTIONS.md §2 forbids opening a

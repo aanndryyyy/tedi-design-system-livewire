@@ -50,7 +50,7 @@
         'monthYearSelectType' => [
             'control' => 'radio',
             'options' => ['dropdown', 'grid', 'static'],
-            'description' => 'How the header exposes month/year picking. `dropdown` shows two dropdowns; `grid` switches the body to a month or year grid when the header label is clicked; `static` renders just the label with no interactive picker — only prev/next chevrons can change the month. In this Blade port `dropdown` renders the trigger only; the listbox panel is not ported.',
+            'description' => 'How the header exposes month/year picking. `dropdown` shows two dropdowns; `grid` switches the body to a month or year grid when the header label is clicked; `static` renders just the label with no interactive picker — only prev/next chevrons can change the month. In this Blade port picking a month or year dispatches `tedi-calendar-month-change` / `tedi-calendar-year-change` for the owner to re-render with.',
             'table' => [
                 'category' => 'inputs',
                 'type' => ['summary' => '"dropdown" | "grid" | "static"'],

@@ -7,31 +7,37 @@
     so no custom element is rendered (CONVENTIONS.md §4). Single-root component, so
     {{ $attributes }} sits on that root.
 
+    `monthMode` / `yearMode` = `dropdown` compose <tedi:dropdown> / -trigger /
+    -content / -item exactly as Angular does: a `listbox` of the twelve months
+    and one of `years`, the shown one `aria-selected`, the ones in
+    `disabledMonths` / `disabledYears` `aria-disabled`. Opening, keyboard
+    (Arrow/Home/End, Enter/Space, Escape, Tab), focus return and placement are
+    `tediDropdown`'s. The trigger <button> sits inside a
+    <tedi-dropdown-trigger> wrapper (see dropdown-trigger.blade.php), and each
+    dropdown gets a generated `container-id` so the trigger / list ARIA
+    pairing upstream generates is emitted.
+
     Divergences from Angular:
 
-    * The month/year DROPDOWN PANEL is not rendered. Angular composes
-      <tedi-dropdown> / -trigger / -content / -item, and this package has no dropdown
-      component — CDK Overlay positioning is out of scope (CONVENTIONS.md §7 item 3).
-      Only the trigger <button> renders, for `monthMode`/`yearMode` of both
-      `dropdown` and `grid`, which emit the identical trigger markup. The defaults
-      stay `dropdown` so the prop contract still matches Angular; what changes is the
-      markup, not the prop.
-    * As a consequence, the `years`, `pagedYears`, `disabledMonths` and
-      `disabledYears` inputs are dropped — they only populate the unported panel's
-      <li> list.
+    * `output()` events are not re-emitted (CONVENTIONS.md §7 item 2). Picking
+      a month or year dispatches a bubbling DOM event instead, carrying what
+      Angular's output carries (the option value, a string):
+        tedi-date-picker-month-select  detail { value: '0'…'11' }
+        tedi-date-picker-year-select   detail { value: '2030' }
+      The picker does not move by itself — the owner re-renders it with the
+      new `month`. The prev/next and grid-mode buttons stay inert, as before.
+    * `years` defaults to Angular date-picker's own fallback range (current
+      year - 100 … + 20) instead of being required. `pagedYears` is dropped:
+      the header never renders it (the year grid does).
     * The class `tedi-date-picker__dropdown-arrow` on the trigger's arrow icon is
       DROPPED: TEDI ships no rule for it (a boundary-anchored grep of dist/tedi.css
       returns 0), and CONVENTIONS.md §4 rules that the stylesheet guardrail wins.
-      Restore it if a future TEDI release adds the rule. The unrendered panel's
-      classes (`__dropdown-content` and its `--month`/`--year` modifiers) do have
-      rules but style elements this port does not emit.
-    * `type="button"` is added to the two trigger buttons. Angular omits it, which
+      Restore it if a future TEDI release adds the rule.
+    * `type="button"` is added to the trigger buttons. Angular omits it, which
       makes a bare <button> submit when the picker sits inside a form — a deliberate
       one-word divergence.
     * Month names come from the existing `date-picker.*` translation keys rather than
       `Intl`, matching Angular here (this family already reads static keys).
-    * `output()` events (prev/next month, month/year select, year paging) are not
-      re-emitted; consumers bind their own listeners.
 --}}
 @props([
     /** Id of the grid this header controls, for `aria-controls`. Auto-generated when omitted. */
@@ -52,10 +58,16 @@
     'canGoNext' => true,
     /** Year shown in the year control. Falls back to the year of `month`. */
     'selectedYear' => null,
+    /** Years the year dropdown offers. null → the current year - 100 … + 20. */
+    'years' => null,
     /** Whether a previous year page exists (year-grid view). */
     'hasPrevYearPage' => true,
     /** Whether a next year page exists (year-grid view). */
     'hasNextYearPage' => true,
+    /** Months to disable in the month dropdown, as 0-based indices (0 = January). */
+    'disabledMonths' => [],
+    /** Years to disable in the year dropdown. */
+    'disabledYears' => [],
 ])
 
 @php
@@ -71,12 +83,15 @@
         'january', 'february', 'march', 'april', 'may', 'june',
         'july', 'august', 'september', 'october', 'november', 'december',
     ];
-    $monthName = __('tedi::tedi.date-picker.'.$monthKeys[(int) date('n', $monthTs) - 1]);
+    $monthNames = array_map(fn ($key) => __('tedi::tedi.date-picker.'.$key), $monthKeys);
+    $monthIndex = (int) date('n', $monthTs) - 1;
+    $monthName = $monthNames[$monthIndex];
 
-    // dropdown and grid emit the identical trigger button; only the dropped panel
-    // differed between them.
-    $monthIsTrigger = in_array($monthMode, ['dropdown', 'grid'], true);
-    $yearIsTrigger = in_array($yearMode, ['dropdown', 'grid'], true);
+    $years = is_array($years)
+        ? array_map('intval', $years)
+        : range((int) date('Y') - 100, (int) date('Y') + 20);
+    $disabledMonths = array_map('intval', is_array($disabledMonths) ? $disabledMonths : []);
+    $disabledYears = array_map('intval', is_array($disabledYears) ? $disabledYears : []);
 @endphp
 
 <div {{ $attributes->class(['tedi-date-picker__header']) }}>
@@ -95,11 +110,40 @@
         @endif
 
         <div class="tedi-date-picker__controls">
-            @if ($monthIsTrigger)
+            @if ($monthMode === 'dropdown')
+                <tedi:dropdown
+                    :value="(string) $monthIndex"
+                    :container-id="\Tedi\Livewire\Tedi::id('tedi-date-picker-month')"
+                >
+                    <tedi:dropdown-trigger aria-haspopup="listbox">
+                        <button
+                            type="button"
+                            class="tedi-date-picker__dropdown-trigger"
+                            aria-haspopup="listbox"
+                            aria-label="{{ __('tedi::tedi.date-picker.select-month') }}"
+                        >
+                            {{ $monthName }}
+                            <tedi:icon name="arrow_drop_down" size="inherit" color="inherit" />
+                        </button>
+                    </tedi:dropdown-trigger>
+                    <tedi:dropdown-content
+                        dropdown-role="listbox"
+                        class="tedi-date-picker__dropdown-content tedi-date-picker__dropdown-content--month"
+                    >
+                        @foreach ($monthNames as $index => $name)
+                            <tedi:dropdown-item
+                                :value="(string) $index"
+                                :disabled="in_array($index, $disabledMonths, true)"
+                                :selected="$index === $monthIndex"
+                                @click="$dispatch(`tedi-date-picker-month-select`, { value: '{{ $index }}' })"
+                            >{{ $name }}</tedi:dropdown-item>
+                        @endforeach
+                    </tedi:dropdown-content>
+                </tedi:dropdown>
+            @elseif ($monthMode === 'grid')
                 <button
                     type="button"
                     class="tedi-date-picker__dropdown-trigger"
-                    aria-haspopup="listbox"
                     aria-label="{{ __('tedi::tedi.date-picker.select-month') }}"
                 >
                     {{ $monthName }}
@@ -109,11 +153,41 @@
                 <div class="tedi-date-picker__label">{{ $monthName }}</div>
             @endif
 
-            @if ($yearIsTrigger)
+            @if ($yearMode === 'dropdown')
+                <tedi:dropdown
+                    position="bottom-end"
+                    :value="(string) $selectedYear"
+                    :container-id="\Tedi\Livewire\Tedi::id('tedi-date-picker-year')"
+                >
+                    <tedi:dropdown-trigger aria-haspopup="listbox">
+                        <button
+                            type="button"
+                            class="tedi-date-picker__dropdown-trigger"
+                            aria-haspopup="listbox"
+                            aria-label="{{ __('tedi::tedi.date-picker.select-year') }}"
+                        >
+                            {{ $selectedYear }}
+                            <tedi:icon name="arrow_drop_down" size="inherit" color="inherit" />
+                        </button>
+                    </tedi:dropdown-trigger>
+                    <tedi:dropdown-content
+                        dropdown-role="listbox"
+                        class="tedi-date-picker__dropdown-content tedi-date-picker__dropdown-content--year"
+                    >
+                        @foreach ($years as $year)
+                            <tedi:dropdown-item
+                                :value="(string) $year"
+                                :disabled="in_array($year, $disabledYears, true)"
+                                :selected="$year === $selectedYear"
+                                @click="$dispatch(`tedi-date-picker-year-select`, { value: '{{ $year }}' })"
+                            >{{ $year }}</tedi:dropdown-item>
+                        @endforeach
+                    </tedi:dropdown-content>
+                </tedi:dropdown>
+            @elseif ($yearMode === 'grid')
                 <button
                     type="button"
                     class="tedi-date-picker__dropdown-trigger"
-                    aria-haspopup="listbox"
                     aria-label="{{ __('tedi::tedi.date-picker.select-year') }}"
                 >
                     {{ $selectedYear }}

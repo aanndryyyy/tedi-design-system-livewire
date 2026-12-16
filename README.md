@@ -157,9 +157,12 @@ These are deliberate and documented in [CONVENTIONS.md](CONVENTIONS.md) §7:
    `overlay-position.util.ts`, so tooltip, popover and dropdown anchor the same
    way. The one structural divergence: CDK re-parents its pane into a
    `.cdk-overlay-container` on `<body>`, and Blade renders once on the server,
-   so panels stay where they are written. Inside a `transform`ed ancestor a
-   fixed/absolute panel is positioned relative to that ancestor
-   (CONVENTIONS.md §11). Toasts are placed by `<tedi:toast-container>` (see
+   so panels stay where they are written. Inside a `transform`ed ancestor
+   (a centred modal, say) the engine subtracts that ancestor's origin, so the
+   panel still lands on its trigger; it does not escape the ancestor's
+   `overflow` clipping or stacking context, which CDK's container does
+   (CONVENTIONS.md §11). `<tedi:search>` positions its own panel and still
+   lands relative to such an ancestor. Toasts are placed by `<tedi:toast-container>` (see
    its row below).
    The dropdown takes `tediDropdown` instead — `tediOverlay` plus upstream's
    keyboard layer: a roving `tabindex` over the items, Arrow/Home/End, Enter and
@@ -196,7 +199,8 @@ summary:
 | `slider` | Thumb tooltip not ported — it needs `trackPosition`, the one `<tedi:tooltip>` prop that is itself unported. `tedi-slider--invalid` and `--dragging` dropped |
 | `textarea` | Slot content is a Blade extension used when `value` is empty; Angular has no `ng-content` here |
 | `form-field` | Both halves of Angular's DI — the field context the control injects and `contentChild(TEDI_FORM_FIELD_CONTROL)` — run through a `FieldContext` object the form-field (a class component) builds before its slot renders; controls find the nearest one through Blade's public `@aware` lookup (`Tedi::fieldContext()`). Only `tedi:text-field` / `tedi:textarea` register a control, so only they earn the clear button. Its state is server-rendered, then kept live by the bundled `tediFormField` behaviour: it follows typing, and `clear()` empties the control, fires `input` and `change` (so `wire:model` follows) and focuses it. Without the bundle the button keeps its render-time state and only `clear-attributes` (e.g. `wire:click`) act on a click; an `x-on:click` in `clear-attributes` runs after `clear()` rather than replacing it. The feedback text's id is not added to the control's `aria-describedby` (pass it yourself). `--tedi-form-field-control-scrollbar` is always `0px`. Click-to-focus on the box padding is not ported. `tedi-form-field--valid` / `--invalid` / `--disabled` dropped — no rule |
-| `calendar-header`, `date-picker-header` | `monthYearSelectType` / `monthMode` / `yearMode` keep their `dropdown` default, but only the trigger renders. `<tedi:dropdown>` now exists; these two are simply not wired to it yet |
+| `calendar-header`, `date-picker-header` | The `dropdown` month/year pickers are `<tedi:dropdown>` listboxes, as upstream's are, but picking an option does not move the calendar: it dispatches `tedi-calendar-month-change` / `tedi-calendar-year-change` (detail `date`, `currentMonth`, `month`/`year`) or `tedi-date-picker-month-select` / `tedi-date-picker-year-select` (detail `value`), and the owner re-renders with the new month. The option and chevron disabled states come from explicit props (`disabled-months`, `disabled-years`, `prev-disabled`, …) instead of matcher callables; `<tedi:calendar>` and `<tedi:date-picker>` compute them from their day lists |
+| `calendar`, `date-field` | Matcher callables become flat `Y-m-d` lists plus `min-date` / `max-date` (port-only on `calendar`; `date-field`'s own inputs), which stand in for `{ before }` / `{ after }` |
 | `calendar`, `date-picker`, `date-field` | Month/weekday names come from the `date-picker.*` translation keys, not `Intl` (`ext-intl` is not a declared dependency), so `localeCode` is dropped. No narrow weekday key exists, so narrow names fall back to `-short` |
 | `date-field`, `time-field` | The panel renders under an explicit `open` prop, anchored with inline styles at upstream's first position — below the field, start-aligned for an input trigger and end-aligned for the button, 4px gap (`FIELD_OVERLAY_GAP`). CDK's flip and fallback positions, re-parenting and `hideOnScroll` are not ported. `useNativePicker` is not ported; `time-field`'s modal branch is not ported |
 | `date-field` | The modal branch is composed from the standalone `<tedi:modal>` (not `ModalService`), under the same `open` prop. `modal` takes `true`/`false`/`sm`/`md`/`lg`/`xl`; a breakpoint name is resolved in the browser by `tediDateField` (both branches render; without JS the popover shows). The selection is an explicit `draft` prop; Confirm dispatches `tedi-date-field-confirm`, every other close `tedi-modal-close`. `fullscreen` is declared but inert: upstream's fullscreen styles exist only on the service-mode `.tedi-modal-dialog--fullscreen*` classes, which this port does not port (see `modal.blade.php`'s header comment). The width cap is `tedi:modal`'s custom `width`, not a pane `maxWidth`. Single-mode "confirm on select" (`closeOnSelect`) is left to the consumer's day handler. The modal renders inside the field, so the surface's `:focus-within` shows while it is open; a breakpoint flip while open swaps branches instead of closing |
@@ -257,6 +261,35 @@ class on both group components, and `tedi-tag--primary` (the base `.tedi-tag`
 block already *is* the primary appearance).
 
 ## Upgrading
+
+### Breaking changes in the calendar month/year pickers
+
+- **`calendar-header`, `date-picker-header`** (and so `calendar`,
+  `date-picker`, `date-field`, `date-time-field`): in `dropdown` mode the
+  month and year triggers now sit inside `<tedi-dropdown>` /
+  `<tedi-dropdown-trigger>`, with a listbox panel beside them, instead of
+  being bare children of `__title` / `__controls`. **CSS or tests that select
+  the trigger as a direct child need updating.** `tediDropdown` now writes
+  `id`, `aria-expanded` and (while open) `aria-controls` on the trigger.
+- **`date-picker-header`**: `grid` mode no longer renders
+  `aria-haspopup="listbox"` on its trigger (upstream's grid button opens no
+  popup).
+- **`calendar`**: the prev/next chevrons are now disabled when the month (days
+  view) or year (months view) they move to has no selectable day, and the
+  month/year grids disable fully disabled months/years — computed, as
+  upstream does, from `disabled-days`, `available-days`, `unavailable-days`
+  and the new `min-date` / `max-date`. A whitelist (`available-days`) inside
+  one month therefore disables both chevrons. The years-view chevrons stop at
+  `min-year` / `max-year`, and `input-disabled` now disables the chevrons too.
+- **`date-picker`**: the chevrons are disabled when no enabled month exists
+  before / after the shown one within `start-year` … `end-year`.
+- **`modal`**: an Escape that something inside the modal already handled (a
+  dropdown, popover or tooltip closing, an inline-edit cancelling) no longer
+  also closes the modal.
+- **Overlay positioning** (dropdown, popover, tooltip, filter, multiselect):
+  inside a `transform`ed ancestor the panel now lands on its trigger instead
+  of being offset by that ancestor's position. Remove any offset you added to
+  compensate.
 
 ### Breaking changes in the Angular 10.0.0 / React 21.0.0 sync
 
@@ -680,7 +713,7 @@ back in through `:columns` / `:rows` (see the divergences table above).
 | `<tedi:scroll-fade>` | Static markup | Scroll-driven fade state |
 | `<tedi:slider>` | Full track, thumb, labels and progress fill | Thumb tooltip (needs CDK Overlay); `--dragging` drag state |
 | `<tedi:table>` | The full markup: toolbar, sortable headers, column filter popovers with their footer actions, control columns, expandable and clickable rows, column menu | The `@tanstack/angular-table` engine — sorting/filtering/selection/expansion state, virtualisation, drag reorder, column resizing, persistence — and the small-viewport filter modal |
-| `<tedi:calendar-header>`, `<tedi:date-picker-header>` | The month/year trigger buttons | The dropdown panel itself — `<tedi:dropdown>` exists but these are not wired to it yet |
+| `<tedi:calendar-header>`, `<tedi:date-picker-header>` | The month/year pickers as `<tedi:dropdown>` listboxes — selected and disabled options, keyboard, focus return — dispatching a DOM event on pick | Moving the calendar on pick, prev/next and grid-label navigation: Blade renders once, so the owner re-renders with the new month |
 | `<tedi:time-picker>` | All three variants' markup | The variant host classes, which TEDI ships no rules for |
 | `<tedi:date-field>`, `<tedi:time-field>` | Input, tags, trigger, and the panel under an `open` prop, anchored below the field; `date-field`'s modal branch (`modal`, `calendar-full-width`, `draft`) | Open/close behaviour, CDK's flip/fallback placement, `date-field`'s `fullscreen` (inert), and `time-field`'s mobile modal branch |
 | `<tedi:file-upload>` | The full markup and ARIA, a native `<input type="file">` that `wire:model` binds, the file list rendered from `:files` (`isValid`, `isLoading`), the restrictions hint, error / success / hint texts, the form-field context, and Alpine for the picker, label naming, announcements and the client-side selection pipeline: appending, `accept` / `max-size` / `validator` checks, duplicate skipping, `keep-rejected-files` and the rejection summary | The ControlValueAccessor (`rejectedFiles` error, touched / dirty) and the `fileRemove` / `filesChange` outputs; `keep-rejected-files` in a single-file field; `validator` as a function (it is a JS expression). The below-`md` switch is the explicit `stacked` prop |
@@ -839,7 +872,7 @@ vendored verbatim and loaded only under the item's
 | `<tedi:affix>` | Both positions, the full offset scale, and `position: sticky` written inline | `react-sticky-box`'s container measurement, and the `relative` prop that adds the rendered header height to the offset |
 | `<tedi:top-nav>` | The whole desktop bar: items, separator, both submenu fits, the open/close and dismissal behaviour | The mobile drawer. Upstream rebuilds it by walking its children with `Children.map` and re-emitting them as sidenav data — pair `<tedi:sidenav>` with `<tedi:hide-at>` / `<tedi:show-at>` instead |
 | `<tedi:multi-value-field>` | Tags, overflow counter, clear control, icon trigger, and the JSON hidden input | The ResizeObserver that measures how many tags fit — pass `:visible-count` |
-| `<tedi:date-time-field>` | All four panel layouts (range, side-by-side, and both multi-step steps), composed from the existing calendar and time picker | Popup placement and the `datetime-local` native branch — it inherits `<tedi:date-field>`'s subset exactly. `clearable` ported; popup ARIA on the icon button; the date-input is wrapped in a `tedi-date-field tedi-field-surface` shell, the only vendored rule that draws its border. Not ported: `labelProps`, `minYear`/`maxYear` |
+| `<tedi:date-time-field>` | All four panel layouts (range, side-by-side, and both multi-step steps), composed from the existing calendar and time picker | Popup placement and the `datetime-local` native branch — it inherits `<tedi:date-field>`'s subset exactly. `clearable` ported; popup ARIA on the icon button; the date-input is wrapped in a `tedi-date-field tedi-field-surface` shell, the only vendored rule that draws its border. `minYear`/`maxYear` bound the calendar's year dropdown. Not ported: `labelProps` |
 | `<tedi:card-stepper>` | The card, counter, progress, navigation and the step list (in `<tedi:sheet>`) | The `CardStepper.Step` children API (pass `:steps`); uncontrolled navigation — the active step is server state, changes arrive as `tedi:step-change` |
 | `<tedi:dock-panel>` | Docked panel, layout, collapse/restore, close, short title, dimensions (`max-width` / `max-height` included), resizing (`resizable`, `min-width` / `min-height`, the 8–92% default limits, clamping on workspace resize), the mobile Sheet presentation with content preserved, `minimize-counter`, and the three callbacks as `tedi:collapsed-change` / `tedi:close` / `tedi:presentation-change` DOM events | With `resizable`, the consumer's `style` stays on the panel (upstream moves `zIndex` / `--dock-panel-gap|rail-size|layer` to the resize layout), and without JS a resizable panel stays in its measurement state. Renders sibling elements rather than one root (upstream returns a fragment and its layout CSS selects the parts as direct children); the sheet is not portalled to `body`; `defaultCollapsed` is folded into the server-rendered `collapsed`; `labels` is a required array, as upstream |
 | `<tedi:resizer>` | Drag to resize width or height between limits, indicator and handle styles | Mouse only, as upstream; no events (upstream has no callbacks). Icons are `<span>`s with `tedi:icon`'s classes (the vendored CSS targets `> span`) |
@@ -851,12 +884,11 @@ vendored verbatim and loaded only under the item's
 ### Not ported
 
 Every Angular 10.0.0 TEDI-Ready component is ported. What remains are the
-documented subsets above plus four places
+documented subsets above plus three places
 where a now-available primitive has not been wired up yet:
 
 | Component | Would gain |
 |---|---|
-| `calendar-header`, `date-picker-header` | Their real month/year pickers, from `<tedi:dropdown>` |
 | `date-field`, `time-field`, `pagination` | Their overlay placement; `time-field`'s and `pagination`'s modal branches; `date-field`'s `fullscreen`, once `tedi:modal` gains standalone fullscreen styles |
 | `tabs.list` | The overflow "More" dropdown behind the inert `dropdownLabel` |
 | `slider` | Its thumb tooltip, once `<tedi:tooltip>` gains `trackPosition` |
@@ -982,7 +1014,6 @@ divergences table above). Those are deliberately absent rather than faked:
 | Community `FileDropzone`: Replace | Exercises the `mode` input, part of the unported `FileService` file pipeline |
 | `DateField`, `TimeField`: OpenForVisualTest | Hidden upstream (`!dev`), visual-regression only, driven by a play function |
 | `Sheet`: OpenForVisualTest, OpenBrandForVisualTest, OpenSmallForVisualTest, OpenWithoutHandleForVisualTest, CollapsedForVisualTest, OpenSnapPointForVisualTest, OpenScrollableForVisualTest | Chromatic snapshot fixtures (`chromatic.disableSnapshot: false`), driven by a play function |
-| `DateField`: Range — the "min/max limits" field | Open-ended `minDate`/`maxDate` cannot be expressed as the flat `disabledDays` list |
 
 Angular's Hover / Active / Focus matrix rows are reproduced in full.
 `storybook-addon-pseudo-states` isn't one of Blast's dependencies, so

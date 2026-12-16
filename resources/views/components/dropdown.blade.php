@@ -57,8 +57,9 @@
       `interactive-content` item). The Angular 9 `list` role and #669 trigger
       keys are ported too; see dropdown-content / dropdown-trigger.
     - The panel stays in the document instead of being re-parented into a CDK
-      overlay container, so a dropdown inside a `transform`ed ancestor is
-      positioned relative to that ancestor (CONVENTIONS.md §11).
+      overlay container, so inside an ancestor that clips (`overflow`) or
+      forms a stacking context it is clipped / stacked with it. A
+      `transform`ed ancestor is compensated for (CONVENTIONS.md §11).
 --}}
 @props([
     /** Current value of dropdown (used with listbox). Informational — see the note above. */

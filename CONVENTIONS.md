@@ -763,9 +763,14 @@ item's keydown handler re-binds it — a second handler would fire `hide` twice.
 **One structural divergence.** CDK re-parents the pane into a
 `.cdk-overlay-container` at `<body>`. The Blade panel stays where it was
 written and is positioned `fixed` in viewport coordinates. That keeps the markup
-a single tree and each component one root element (§6) — but a panel inside a
-`transform`ed ancestor is then positioned relative to that ancestor. Document it
-on the component; do not work around it by re-parenting.
+a single tree and each component one root element (§6). A `transform`ed
+ancestor becomes the containing block of a `fixed` panel, so `position()`
+measures where `left: 0; top: 0` actually lands and subtracts it: the panel
+still sits on its trigger (a dropdown in a centred `tedi:modal` relies on this).
+Only translation is compensated: under a `scale()` ancestor the panel is off.
+What stays different is that the panel cannot escape that ancestor's
+`overflow` clipping or stacking context. Document that on the component; do
+not work around it by re-parenting.
 
 ### The markup contract
 
