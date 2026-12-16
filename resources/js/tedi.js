@@ -52,6 +52,7 @@
  *   src/category-search.js    tediCategorySearch, tediCategorySearchCategory — the community category search: categories, text and filter searches through DOM events, the panel and the mobile modal
  *   src/tabs-list.js          tediTabsList — the tab list's "More" dropdown and scroll fades
  *   src/slider.js             tediSlider — the slider's live value, progress fill, dragging state and thumb tooltip
+ *   src/map-dropdown.js       tediMapDropdown — tediOverlay + the community map dropdown's list navigation (map-dropdown, map-button)
  */
 import { breakpoint } from './src/breakpoint.js';
 import { carousel } from './src/carousel.js';
@@ -87,6 +88,7 @@ import { textEditor } from './src/text-editor.js';
 import { toastContainer } from './src/toast-container.js';
 import { fileDropzone } from './src/file-dropzone.js';
 import { inlineEdit } from './src/inline-edit.js';
+import { mapDropdown } from './src/map-dropdown.js';
 
 function register(Alpine) {
     Alpine.data('tediBreakpoint', breakpoint);
@@ -127,6 +129,7 @@ function register(Alpine) {
     Alpine.data('tediTextEditor', textEditor);
     Alpine.data('tediTabsList', tabsList);
     Alpine.data('tediSlider', slider);
+    Alpine.data('tediMapDropdown', mapDropdown);
 }
 
 if (window.Alpine) {

@@ -1,0 +1,42 @@
+// Not vendored: glue for `<tedi:map-button-group>` (React
+// community/components/map-components/button-group). The vendored
+// `button-group.module.scss` beside this file is byte-identical to upstream.
+//
+// Why scoped. React's map ButtonGroup and the Angular TEDI-Ready button group
+// (`<tedi:button-group>`) both style `.tedi-button-group` and
+// `.tedi-button-group--stretch`. Loaded globally, React's `width: fit-content`
+// would shrink every Angular button group (and stop its mobile `flex: 1`
+// buttons from filling the row). So the module loads under the
+// `data-tedi-map-button-group` attribute, CONVENTIONS.md §13.7's technique as
+// §12.1 rule 3 applies it.
+//
+// The attribute sits on a `display: contents` wrapper around the group root,
+// not on the root itself: `meta.load-css` nests the module's selectors as
+// DESCENDANTS of the scope, and the module styles the root class itself.
+//
+// The §13.7 checks:
+// 1. The collision is the only obstacle. Every token passes §13.1 with
+//    `_map-component-tokens.scss`; the markup (map buttons as items, prefix and
+//    suffix cells) cannot reuse the Angular group's.
+// 2. Nothing leaks out. Every selector of the module carries the attribute
+//    prefix; against a build without this file the diff is additions only.
+// 3. What leaks in. Of the Angular sheet's rules, `.tedi-button-group
+//    { display: flex }` agrees with the module. Its `.tedi-button` rules
+//    (`--stretch`, the mobile `flex: 1`, the connected geometry) match nothing:
+//    map buttons do not carry `tedi-button`. Its `tedi-tooltip` rules match an
+//    item only when a `hide-label` map button (wrapped in `tedi:tooltip`) sits
+//    in the group, which upstream's stories never do: such an item gets the
+//    Angular strip's `-1px` overlap and flattened corners.
+// 4. The module has no top-level `:root`, `html`, `:global` or `@media print`
+//    block (its one `@media` is the breakpoint mixin inside a rule).
+// 5. Specificity. Each scoped selector gains one attribute. The module
+//    already wins its ties with `map-button.module.scss` by order (upstream
+//    imports MapButton's styles first, and so does index.scss); the extra
+//    attribute keeps every such outcome, and no map-button rule outranked a
+//    group rule upstream that a group rule now beats (the map button's own
+//    state rules set the whole border, the group's only one side or radius).
+@use 'sass:meta';
+
+[data-tedi-map-button-group] {
+  @include meta.load-css('button-group.module');
+}

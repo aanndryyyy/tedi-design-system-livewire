@@ -13,9 +13,11 @@ in the spirit of [Flux](https://github.com/livewire/flux).
 
 TEDI publishes a React package and an Angular package. This one gives Laravel
 the same components as **anonymous Blade components**, so they work in plain
-Blade and in Livewire without a JS framework. One exception: `tedi:form-field`
-is a class component (`Tedi\Livewire\View\Components\FormField`), because it
-must build its field context before its slot renders.
+Blade and in Livewire without a JS framework. Three exceptions are class
+components (`Tedi\Livewire\View\Components\*`): `tedi:form-field` and
+`tedi:inline-edit`, which must build a field context before their slot renders,
+and `tedi:map-button-group`, which must tell the map buttons in its slot that
+they are group items.
 
 Styling is TEDI's own CSS — **not** a Tailwind reimplementation. You can use
 Tailwind on top if you want; nothing here depends on it.
@@ -627,7 +629,7 @@ below), `filter`, the `tedi/directives/`, and the components that exist only in
 React. As of Angular 10.0.0-rc.21 that covers every directory under
 `src/tedi/components/<group>/` (75), plus `filter` and the four directives:
 **158 Blade components** once sub-components are counted. With 10 from
-`community/` and 32 from React, that is **200** in total.
+`community/` and 38 from React, that is **206** in total.
 
 | Angular component | Blade tag |
 |---|---|
@@ -826,13 +828,13 @@ it out — CSS Modules hashing its class names — turns out to hold for the bui
 dist and not for the source: `section.module.scss` declares a literal
 `.tedi-section`, and the TSX looks it up by that name. So a `*.module.scss`
 vendors into `resources/scss/` exactly like an Angular `*.component.scss`, and
-everything in CONVENTIONS.md §§2–11 applies unchanged. §13 covers the seven things
+everything in CONVENTIONS.md §§2–11 applies unchanged. §13 covers the eight things
 that differ, of which the important one is the new feasibility gate: because
 these styles were never part of the Angular build, **every `var(--…)` they use
 has to be checked against the installed `@tedi-design-system/core`** before the
 component can be ported at all.
 
-Fifteen React-only components are ported:
+Twenty-one React-only components are ported:
 
 | React component | Blade tag |
 |---|---|
@@ -851,6 +853,12 @@ Fifteen React-only components are ported:
 | `community/card/card-notification` | `<tedi:community-card-notification>` ⁸ |
 | `community/vertical-progress` | `<tedi:vertical-progress>`, `<tedi:vertical-progress-item>` ⁸ |
 | `community/form/category-search` | `<tedi:category-search>`, `<tedi:category-search-category>` ⁸ |
+| `community/map-components/map-button` | `<tedi:map-button>` ⁸ |
+| `community/map-components/button-group` | `<tedi:map-button-group>` ⁸ |
+| `community/map-components/map-dropdown` | `<tedi:map-dropdown>` ⁸ ¹⁰ |
+| `community/map-components/map-select` | `<tedi:map-select>` ⁸ ¹⁰ |
+| `community/map-components/edit-actions` | `<tedi:map-edit-actions>` ¹⁰ |
+| `community/map-components/map-info` | `<tedi:map-info>` ⁸ |
 
 ⁸ Documented subsets — see the table below.
 ¹⁰ React ships no stories for it, so it has no Storybook entry — Blast derives
@@ -865,21 +873,33 @@ deprecated upstream; it reuses `tedi-sidenav--mobile` and adds only
 `helpers/option-content`, which is what `<tedi:option-content>` ports.)
 
 React's `community/` tree is ported on request, component by component, under
-the same token gate (CONVENTIONS.md §13). `dock-panel`, `map-components/resizer`,
-`map-components/split-pane`, `vertical-progress` and `form/category-search` are
-ported from it, and so is
+the same token gate (CONVENTIONS.md §13). `dock-panel`, `vertical-progress`,
+`form/category-search` and eight of the twenty-two `map-components`
+(`resizer`, `split-pane`, `map-button`, `button-group`, `map-dropdown`,
+`map-select`, `edit-actions`, `map-info`) are ported from it, and so is
 `card/card-notification`, as `<tedi:community-card-notification>`: deprecated
 upstream in favour of the TEDI-Ready `Card.Notification`, so it takes the
 `community-` prefix (CONVENTIONS.md §12.1) and leaves `card-notification` free.
 The rest of React's community `card` duplicates `<tedi:card>` and is not ported. Community story titles stay
 `Community/…` verbatim, as Angular's community stories do.
 
-The resizer and split pane need `--drag-indicator-accent`,
-`--drag-indicator-button-background` and `--drag-indicator-vertical-width`,
-which core 6.14 does not ship. Until it does,
-`resources/scss/_map-component-tokens.scss` defines exactly those three with
-React's values. React's own `_map-component.variables.scss` is not loaded,
-because it also redefines core's button tokens.
+**Map components.** These are React's map-UI chrome (no map engine). Their tags
+follow one scheme (CONVENTIONS.md §13.8): `map-` + the React directory name,
+unless that name already contains `map` — so `map-button`, `base-map-selection`
+and `map-preview` keep theirs, while `button-group` is `<tedi:map-button-group>`
+(the TEDI-Ready `<tedi:button-group>` exists) and `edit-actions` is
+`<tedi:map-edit-actions>`. `resizer` and `split-pane` predate the scheme and keep
+their tags. Their SCSS is vendored under `resources/scss/components/map-components/<React directory>/`.
+
+The map stylesheets read tokens core 6.14 does not ship (`--button-primary-*`,
+`--button-map-info-*`, `--drag-indicator-*`, `--sidepanel-*`, `--timeline-*`, …).
+Until it does, `resources/scss/_map-component-tokens.scss` defines, with React's
+values, every token that any of the twenty-two reads, that React's
+`_map-component.variables.scss` defines and that core does not — and nothing
+else. React's own file is not loaded, because it also redefines tokens core
+owns (`--drag-indicator-light`, the `--sheet-*` tokens the Angular sheet reads).
+Despite the name, `--button-primary-*` is not core's: core's buttons read
+`--button-main-*`, so the map palette restyles no other button.
 
 The vertical progress draws each step's status circle with React's community
 `Tag`, which is not ported (it duplicates `<tedi:tag>`). Its stylesheet is
@@ -901,6 +921,11 @@ vendored verbatim and loaded only under the item's
 | `<tedi:split-pane>` | Two panes, drag/touch/keyboard divider, ratio limits, highlighted side, close button; `onRatioChange` / `onClose` as `tedi:ratio-change` / `tedi:close` | The close button is an icon-only `tedi:button` named by `aria-label`; `initial-ratio` is initial-only |
 | `<tedi:vertical-progress>` | The stacked steps; every item state, the status circle, the title (string or slot), content in any state, `isToggable`, and `onItemOpen` as a bubbling `tedi:item-open` event (`detail.index`) from the edit button, or `edit-attributes` for `wire:click`. Which step is open is application state, as upstream | The `lg` padding: upstream pads the card 1.5rem and the content 2rem 2.5rem 0 from the lg breakpoint, and the port keeps the base 0.75rem and 1rem 0 0 at every width (breakpoint props, divergence 1). The card, grid and button are this package's `tedi:card`, flex utilities and an underline-free `tedi:link`, so the edit button's focus ring is the link's square one rather than React's rounded one. The event and its `x-on` listener need Alpine and an Alpine scope (a Livewire component or `x-data`) |
 | `<tedi:category-search>` | Text and filter categories, live text search with `minQueryLength`, filter forms with Clear / Search / Close, saved drafts and results per category, Filters-edited notice, counts, empty / loading / error states, `validateFilters` (sync and async) and `validationMessage`, `searchOnOpen`, controlled `categoryId` / `open`, `minimizeCounter`, `focusOnOpen`, the desktop panel (positioned like floating-ui's `bottom-start` + `shift` + `size`, `maxPanelHeight` / `panelBoundary`), the mobile modal with both openers, `labels`, and every size | React's callbacks become slots (`filters`, `validation`, `results`) and DOM events (`tedi:search` / `tedi:validate-filters` with a `respond()` callback, `tedi:category-change`, `tedi:open-change`); controlled state is the root's `data-category-id` / `data-open`; `panelBoundary` is a CSS selector; the menu and panel are not portalled (an earlier overlay may need a stacking context, CONVENTIONS.md §11); the mobile modal is `tedi:modal`'s left position at `100vw`, which focuses the dialog rather than its close button and always restores focus; link actions are `tedi:link`s, so a wrapped action row is a few pixels shorter; labels are upstream's English defaults (upstream has no translations), localised through `labels` |
+| `<tedi:map-button>` | Both sizes, icon and icon size, label or `hide-label` (with the right-hand tooltip), selected, active, hovered, underline, loading, disabled, the dropdown indicator, and `dropdown-items` (a map dropdown placed right-start, selected while open) | The tooltip is `tedi:tooltip` (Angular's, with its shadow and gap) and wraps the button in `<tedi-tooltip>`, so a `hide-label` button in a `tedi:map-button-group` does not get the strip's corners and dividers. The loading spinner is `tedi:spinner`, whose 18px size is set inline. Upstream leaves a dropdown button selected after an item click closes the list; here the selected look follows the open state |
+| `<tedi:map-button-group>` | Horizontal / vertical strip, stretch, prefix / suffix (and their classes), `aria-label`; `onSelectionChange` as `tedi:selection-change` (`detail.id`) | A class component. Every `tedi:map-button` in its slot becomes an item, not only direct children. The group root sits in a `display: contents` wrapper carrying `data-tedi-map-button-group`, the scope of React's button-group module, which also styles the Angular group's `.tedi-button-group` |
+| `<tedi:map-dropdown>` | Trigger slot, `items` (React's `MapDropdownItem` keys plus `attributes`) or custom content, placement, row / column layout, same width, close on item click; floating-ui's list navigation, outside-press and Tab dismissal (Escape does not close, as upstream); `onItemClick` / `onOpenChange` as `tedi:item-click` / `tedi:open-change` | `isOpen` is initial-only, `focusManager` is not ported. The reference props are written into the trigger's opening tag, and the root is a `display: contents` `<span>`. Enter on an item activates it once and closes the list (upstream runs it twice and stays open). `tedi:open-change` also fires when an item click closes the list |
+| `<tedi:map-select>` | `<tedi:select>` with React's control override class | The port's select is native, so `tedi-map-select__single-value` has no element |
+| `<tedi:map-info>` | The box, and with a `popover` slot the toggle, chevron and open state, focus moved into the popover and back | The `popover` slot's attributes go to `tedi:popover-content` (upstream spreads `PopoverContentProps`); the wrapper sits inside `<tedi-popover>` |
 
 ### Not ported
 
@@ -971,7 +996,7 @@ its story directory contains any `.md` file:
 
 Both are ported verbatim from the Angular story file — its `parameters.docs.description.component` /
 `.story` if present, otherwise the doc comment above the `export default` / `export const`.
-All 96 components have a `README.md`; 237 stories have a per-story description,
+All 98 components have a `README.md`; 237 stories have a per-story description,
 which is every upstream story that carries one.
 
 Two known gaps. `Community/Form/FormField` has no description because the Angular
@@ -998,7 +1023,7 @@ Every Angular `TEDI-Ready` group now has a Blade counterpart, including
 `TEDI-Ready/Components/Overlay/*`. Under `Community/`, the community-only
 components that have upstream stories are present — `Form/FileDropzone`,
 `Form/TextEditor`, `Helpers/ProcessTimeline` and `Navigation/VerticalStepper` — plus `Form/FormField`, which is where Angular
-files the shared form-field stories, and React's `Card` (With Notification only), `Layout/DockPanel`, `Map components/Resizer`, `Map components/SplitPane`, `VerticalProgress` (with `VerticalProgress/VerticalProgressItem`) and `Form/CategorySearch`. `multiselect` has none, because upstream
+files the shared form-field stories, and React's `Card` (With Notification only), `Layout/DockPanel`, `VerticalProgress` (with `VerticalProgress/VerticalProgressItem`), `Form/CategorySearch` and `Map components/` `Resizer`, `SplitPane`, `MapButton` (its stories include the map button group's) and `MapInfo`. React ships no stories for `MapDropdown`, `MapSelect` and `EditingActions`, so they have no directory. `multiselect` has none, because upstream
 removed its stories when it deprecated the component; `floating-button` and
 `table-of-contents` moved to `TEDI-Ready/Components/` with their promotion. `<tedi:choicegroup>` has no directory
 because Angular has no story file for it: it is a directive, exercised through
@@ -1007,7 +1032,7 @@ the community `radio` / `checkbox` stories, which belong to components the
 
 ### Angular stories with no Blade equivalent
 
-740 stories across 96 components are ported. Some Angular stories exist purely
+756 stories across 98 components are ported. Some Angular stories exist purely
 to demonstrate behaviour this package documents as not ported (see the
 divergences table above). Those are deliberately absent rather than faked:
 

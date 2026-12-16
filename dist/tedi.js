@@ -7096,6 +7096,150 @@
     };
   }
 
+  // resources/js/src/map-dropdown.js
+  function mapDropdown(config) {
+    var cfg = config || {};
+    var base = overlay({
+      placement: cfg.placement || "bottom-start",
+      // offset(5) replaces the engine's 8px base gap.
+      offset: 5 - BASE_GAP,
+      preventOverflow: true,
+      dismissible: true,
+      closeOnEscape: false,
+      openWith: "click",
+      open: !!cfg.open
+    });
+    var baseInit = base.init;
+    var baseOnOpen = base._onOpen;
+    var basePosition = base.position;
+    var root = null;
+    function emit(name, detail) {
+      if (root) root.dispatchEvent(new CustomEvent(name, { detail, bubbles: true }));
+    }
+    return Object.defineProperties(base, Object.getOwnPropertyDescriptors({
+      /** Index of the item that takes focus next, or -1. */
+      _focusIntent: null,
+      init: function() {
+        root = this.$el;
+        baseInit.call(this);
+        this.$watch("open", function(value) {
+          emit("tedi:open-change", { open: value });
+        });
+      },
+      // -- trigger ----------------------------------------------------
+      /** The trigger's click (useClick). */
+      triggerClick: function() {
+        if (this.open) {
+          this.hide(false);
+        } else {
+          this._focusIntent = "pointer";
+          this.show();
+        }
+      },
+      /** ArrowDown / ArrowUp on the trigger open the list (openOnArrowKeyDown). */
+      triggerKeydown: function(event) {
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        event.preventDefault();
+        if (this.open) {
+          this._focusItem(this._initialIndex(event.key === "ArrowUp" ? "last" : "first"));
+          return;
+        }
+        this._focusIntent = event.key === "ArrowUp" ? "last" : "first";
+        this.show();
+      },
+      // -- panel ------------------------------------------------------
+      panelKeydown: function(event) {
+        if (event.key === "Tab") {
+          this.hide(true);
+          return;
+        }
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        event.preventDefault();
+        var items = this._enabledItems();
+        if (!items.length) return;
+        var current2 = items.indexOf(document.activeElement);
+        var next;
+        if (current2 === -1) {
+          next = event.key === "ArrowDown" ? 0 : items.length - 1;
+        } else {
+          next = (current2 + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+        }
+        this._focus(items[next]);
+      },
+      /** focusItemOnHover: on mousemove, as floating-ui, so a list that opens under a still pointer does not take focus from the active item. */
+      itemHover: function(item) {
+        if (!item.disabled) this._focus(item);
+      },
+      /** An item's click, after the consumer's own handlers on the item. */
+      itemClick: function(index, event) {
+        var item = this._items()[index];
+        if (!item || item.disabled) return;
+        emit("tedi:item-click", { index });
+        if (cfg.closeOnItemClick !== false) {
+          this.hide(true);
+        }
+      },
+      // -- overlay hooks ----------------------------------------------
+      position: function() {
+        if (cfg.sameWidth && this.$refs.trigger && this.$refs.panel) {
+          this.$refs.panel.style.width = Math.round(this.$refs.trigger.getBoundingClientRect().width) + "px";
+        }
+        basePosition.call(this);
+      },
+      _onOpen: function() {
+        var self = this;
+        var intent = this._focusIntent;
+        this._focusIntent = null;
+        baseOnOpen.call(this);
+        if (!intent) return;
+        this.$nextTick(function() {
+          var index = self._initialIndex(intent);
+          if (index === -1) {
+            if (self.$refs.panel) self.$refs.panel.focus({ preventScroll: true });
+          } else {
+            self._focusItem(index);
+          }
+        });
+      },
+      // -- helpers ----------------------------------------------------
+      _items: function() {
+        var panel = this.$refs.panel;
+        return panel ? Array.prototype.slice.call(panel.querySelectorAll("[data-tedi-map-dropdown-item]")) : [];
+      },
+      _enabledItems: function() {
+        return this._items().filter(function(item) {
+          return !item.disabled;
+        });
+      },
+      /**
+       * The item focused on open: the active one (`selectedIndex`), else
+       * for a keyboard open the first / last enabled one, else none.
+       */
+      _initialIndex: function(intent) {
+        var items = this._items();
+        var active2 = items.findIndex(function(item) {
+          return !item.disabled && item.hasAttribute("data-active");
+        });
+        if (active2 !== -1) return active2;
+        if (intent === "pointer") return -1;
+        var enabled = this._enabledItems();
+        if (!enabled.length) return -1;
+        return items.indexOf(intent === "last" ? enabled[enabled.length - 1] : enabled[0]);
+      },
+      _focusItem: function(index) {
+        var item = this._items()[index];
+        if (item) this._focus(item);
+      },
+      /** Roving tabindex: the focused item alone is in the tab order. */
+      _focus: function(item) {
+        this._items().forEach(function(other) {
+          other.setAttribute("tabindex", other === item ? "0" : "-1");
+        });
+        item.focus({ preventScroll: true });
+      }
+    }));
+  }
+
   // resources/js/tedi.js
   function register(Alpine) {
     Alpine.data("tediBreakpoint", breakpoint);
@@ -7136,6 +7280,7 @@
     Alpine.data("tediTextEditor", textEditor);
     Alpine.data("tediTabsList", tabsList);
     Alpine.data("tediSlider", slider);
+    Alpine.data("tediMapDropdown", mapDropdown);
   }
   if (window.Alpine) {
     register(window.Alpine);
