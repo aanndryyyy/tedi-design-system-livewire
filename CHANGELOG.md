@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+### Storybook: CategorySearch with live Estonian register data
+
+- New story `Community/Form/CategorySearch` · Live Data (Estonian registers)
+  (`community-form-categorysearch--live-data-estonian-registers`). It is a
+  package-specific example, not a port: upstream has no such story. Its Address
+  category searches Maa- ja Ruumiamet's In-ADS gazetteer and its Company
+  category Äriregister's autocomplete. Both are public, need no key and are
+  called live, including from the deployed Storybook.
+- The searches run server-side in a Livewire component
+  (`storybook/resources/views/livewire/category-search-live-data.blade.php`
+  with `App\LiveData\RegisterSearch`), answered through the unchanged
+  `tedi:search` / `respond()` contract with `$wire.search(...)`. Laravel's HTTP
+  client uses a 3-second timeout and sends a generic demo User-Agent and nothing
+  else from the visitor. Queries must be 3 to 100 characters. Identical queries
+  are cached for 5 minutes, and searches are rate-limited per session, per IP
+  and app-wide so the deployment is not an open proxy. If a register fails or
+  times out, or a limit is reached, the panel says so and shows committed
+  sample results marked Sample, so the story works without network access.
+  `config/live-data.php` holds the URLs, timeouts and limits, each overridable
+  from the environment.
+- The Storybook app now has its own PHPUnit suite (`cd storybook && composer
+  test`; `phpunit/phpunit` is a dev dependency there). It covers the result
+  mapping, caching, rate limits and fallback with `Http::fake()` and blocks
+  stray requests.
+- Blast gains an `example` status for stories that do not come from upstream.
+
 ### Date and time pickers: working Storybook stories and DOM events
 
 - Fix: in Storybook, the DateField, TimeField, TimePicker and Calendar

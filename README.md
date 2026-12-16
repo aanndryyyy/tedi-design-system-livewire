@@ -1009,8 +1009,9 @@ renders each story by making an HTTP request back to the Laravel app.
 Some stories mount real Livewire components from
 `storybook/resources/views/livewire/`: `FileUpload` (Controlled Clearing, With
 Reactive Forms), `FileDropzone` (With Reactive Forms), `Directions` (Default,
-With Initial Items, Empty), `VerticalProgress`, and every `DateField`,
-`TimeField`, `TimePicker`, `Calendar`, `DateTimeField` and `DatePicker` story.
+With Initial Items, Empty), `CategorySearch` (Live Data (Estonian registers)),
+`VerticalProgress`, and every `DateField`, `TimeField`, `TimePicker`,
+`Calendar`, `DateTimeField` and `DatePicker` story.
 The date and time stories' owners (`date-field-state`, `time-field-state`,
 `time-picker-state`, `calendar-state`, `date-time-field-state`,
 `date-picker-state`) hold what upstream keeps in signals — the open state, the
@@ -1034,6 +1035,41 @@ lives in *is* its Storybook title, so
 becomes the story *Full Width* under *TEDI-Ready/Components/Buttons/Button* —
 the same title the Angular `button.stories.ts` declares. Each Angular story
 export is one Blade file. `storybook/CONTRACT.md` documents the authoring rules.
+
+### Package-specific stories
+
+The one-for-one rule has one known exception: a story that exists here but
+upstream does not. Each one has Blast's `example` status (not `stable` or
+`subset`). Its `.md` says it is a package-specific example, and it is listed
+below.
+
+| Story | Why it exists |
+|---|---|
+| `Community/Form/CategorySearch` · Live Data (Estonian registers) (`community-form-categorysearch--live-data-estonian-registers`) | Shows `tedi:category-search` against real data over a Livewire round trip, which upstream's in-memory examples cannot. The Address category calls Maa- ja Ruumiamet's [In-ADS gazetteer](https://inaadress.maaamet.ee/inaadress/gazetteer) and the Company category [Äriregister's autocomplete](https://ariregister.rik.ee/est/api/autocomplete) **live**, including from the deployed Storybook. Both are public and need no key. |
+
+The live story calls the registers server-side, from
+`storybook/resources/views/livewire/category-search-live-data.blade.php`
+through `App\LiveData\RegisterSearch`, and answers `tedi:search` with
+`$wire.search(...)`. It sends a generic demo User-Agent and nothing from the
+visitor. Queries must be 3 to 100 characters. Identical queries are cached for
+5 minutes, and searches are rate-limited per session, per IP and app-wide, so
+the public deployment is not an open proxy. If a register fails or times out,
+or a limit is reached, the panel says so and shows a few committed results
+marked Sample, so the story also renders and works offline.
+`storybook/config/live-data.php` holds the URLs, timeouts, cache lifetime and
+limits; the `LIVE_DATA_*` environment variables override them. The cache and
+the limits use the default cache store, which `storybook/config/cache.php` makes
+`file` when `CACHE_STORE` is unset (Laravel's own default, `database`, does not
+exist in this app). Point
+`LIVE_DATA_INADS_URL` at an unreachable host to see the fallback. Like the other
+Livewire stories, it needs the story's `/storybook_preview/…` URL locally (see
+above). Behind a reverse proxy, the per-IP limit needs Laravel's trusted
+proxies configured. Otherwise every visitor shares the proxy's IP, and the
+per-session and app-wide limits still apply.
+
+The Storybook app has its own PHPUnit suite for this code (`cd storybook &&
+composer test`). It fakes every request with `Http::fake()` and blocks stray
+ones.
 
 ### Docs pages
 

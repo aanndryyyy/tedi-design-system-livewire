@@ -187,5 +187,10 @@ return [
             'color' => '#ffffff',
             'description' => 'Ported as a documented subset — see the divergences table in the README.',
         ],
+        'example' => [
+            'background' => '#005aa3',
+            'color' => '#ffffff',
+            'description' => 'A package-specific example with no upstream story — see "Package-specific stories" in the README.',
+        ],
     ],
 ];
