@@ -50,8 +50,10 @@
       `tedi-date-input--tags-measuring` is emitted, matching Angular's first paint.
     * The `inputChange`, `iconClick`, `tagRemove` and `clear` outputs are not
       re-emitted (CONVENTIONS.md §7 item 2). Bind `wire:click` / `x-on:click`
-      yourself: `$attributes` reaches the <input>, and <tedi:tag>'s own
-      `close-attributes` prop reaches each tag's close button.
+      yourself: `$attributes` reaches the <input>, and `icon-attributes` the
+      icon button. Each tag's close button carries the tag's `id` as
+      `data-tag-id`; inside `tedi:date-field` the clicks become
+      `tedi-date-field-*` events (resources/js/src/picker-events.js).
     * `size` is port-only. Angular's date field provides a field context to
       everything inside it whose `size` is the field's resolved size, and the
       inner `tedi-text-field` reads it (`tedi-text-field--small|large`). The
@@ -148,7 +150,7 @@
         @if ($hasTags)
             <div class="tedi-date-input__tags">
                 @foreach ($visibleTags as $tag)
-                    <tedi:tag :ellipsis="$ellipsis" :closable="(bool) $tagsClosable">{{ $tag['label'] ?? '' }}</tedi:tag>
+                    <tedi:tag :ellipsis="$ellipsis" :closable="(bool) $tagsClosable" :close-attributes="isset($tag['id']) ? ['data-tag-id' => (string) $tag['id']] : []">{{ $tag['label'] ?? '' }}</tedi:tag>
                 @endforeach
             </div>
 

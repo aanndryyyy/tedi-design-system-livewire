@@ -452,7 +452,9 @@ class TimeComponentsTest extends TestCase
         $this->assertStringContainsString('aria-labelledby="'.$id.'_trigger"', $panel);
         $this->assertStringContainsString('data-placement="bottom"', $panel);
         $this->assertStringContainsString('x-bind:data-placement="fieldOverlaySide"', $panel);
-        $this->assertStringNotContainsString('x-show', $panel);
+        // Escape and an outside press hide it on the client (tediFieldOverlay).
+        $this->assertStringContainsString('x-show="! fieldOverlayHidden"', $panel);
+        $this->assertStringNotContainsString('modalActive', $panel);
 
         $content = $this->classesOf($html, 'tedi-time-field__popover-content');
         sort($content);
@@ -475,6 +477,10 @@ class TimeComponentsTest extends TestCase
             'positions' => ['bottom-end', 'bottom-start', 'top-end', 'top-start'],
             'gap' => 8,
             'push' => true,
+            'closeEvent' => 'tedi-time-field-close',
+            'host' => '.tedi-time-field',
+            'returnFocus' => '.tedi-time-field__input',
+            'initialFocus' => '[data-unit="hour"]|.tedi-time-picker input:checked|.tedi-time-picker input:not([disabled])|.tedi-time-picker [role="option"][tabindex="0"]',
         ], $config(Blade::render('<tedi:time-field :open="true" />')));
 
         $this->assertSame(
@@ -534,7 +540,7 @@ class TimeComponentsTest extends TestCase
 
             $this->assertStringContainsString('x-data="tediTimeField({ modal: \''.$bp.'\' })"', $html);
             $panel = $this->element('/<div\s+id="tedi-time-field-popover-[0-9a-f]{8}"[^>]*>/s', $html);
-            $this->assertStringContainsString('x-show="! modalActive"', $panel);
+            $this->assertStringContainsString('x-show="! modalActive &amp;&amp; ! fieldOverlayHidden"', $panel);
 
             $modal = $this->element('/<tedi-modal\b[^>]*>/s', $html);
             $this->assertStringContainsString('x-effect="modalActive ? show() : close()"', $modal);
