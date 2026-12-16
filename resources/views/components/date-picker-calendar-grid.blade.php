@@ -153,6 +153,7 @@
                         @if ($isToday) aria-current="date" @endif
                         tabindex="{{ $day['key'] === $activeKey ? 0 : -1 }}"
                         data-date-key="{{ $day['ts'] * 1000 }}"
+                        data-date="{{ $day['key'] }}"
                     >
                         @if ($isToday)
                             <div class="tedi-date-picker__today">{{ (int) date('j', $day['ts']) }}</div>

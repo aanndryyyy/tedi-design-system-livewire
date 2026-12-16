@@ -26,12 +26,10 @@
     Divergences from Angular:
 
     * The <tedi-popover> / <tedi-popover-content> wrapper around the calendar is
-      DROPPED — this package has no popover component and CDK Overlay positioning is
-      out of scope (CONVENTIONS.md §7 item 3). The toggle button is kept and the
-      calendar panel renders INLINE under `@if($open)`. The vendored
+      DROPPED; the calendar panel renders under `@if($open)` beside the toggle and
+      is placed by `tediFieldOverlay` (see below). The vendored
       `tedi-date-picker__calendar` rule is `display:block; width:fit-content` plus a
-      background and radius — it carries no positioning of its own, so rendering it
-      inline is faithful to its own styling; only the overlay placement is missing.
+      background and radius — it carries no positioning of its own.
     * `open` and `currentView` are Angular runtime signals surfaced as explicit props
       (CONVENTIONS.md §5), since Blade renders once on the server.
     * `yearPageIndex` is likewise the Angular signal surfaced as a prop; it selects
@@ -57,8 +55,33 @@
       Reproduced with plain `date()` so the package does not depend on ext-intl,
       which composer.json does not declare.
     * `output()` events (`selected`/`month` two-way binding, day selection, calendar
-      open/close) are not re-emitted — consumers bind Livewire/Alpine listeners
-      through the attribute bag (CONVENTIONS.md §7 item 2).
+      open/close) are not re-emitted as such (CONVENTIONS.md §7 item 2). Every
+      control dispatches a bubbling DOM event instead
+      (resources/js/src/picker-events.js), and the owner re-renders. Most of
+      them do not pass through the <input> that carries `$attributes` (only
+      the ones it dispatches itself: `-input`, and `-open` / `-close` with
+      `allow-manual-input` off), so listen on an element around the picker:
+        tedi-date-picker-open / -close  the toggle (and the input when
+                                        `allow-manual-input` is false);
+                                        Escape and an outside press close
+                                        through tediFieldOverlay, with
+                                        `detail.reason`
+        tedi-date-picker-select         { date } — a day (`closeOnSelect`,
+                                        upstream's default, is the owner's)
+        tedi-date-picker-clear          the clear button
+        tedi-date-picker-input          { value } — the typed text, on `change`
+        tedi-date-picker-navigate       { month, view, yearPageIndex } — the
+                                        state the chevrons, the grid-mode
+                                        labels, the year-page buttons and the
+                                        month / year grid cells lead to,
+                                        computed here (`navigation`,
+                                        `monthTargets`, `yearTargets`)
+      The header dropdowns' `-month-select` / `-year-select` carry that state
+      as `detail.navigate` too. Escape in the month / year grid goes back to
+      the day grid instead of closing.
+    * The calendar panel is placed by `tediFieldOverlay` against the toggle
+      (tedi-popover's `bottom-end` list with preventOverflow, 8px); without
+      JS it sits `absolute` below the toggle.
     * Two Angular 8.x fixes are runtime-only and have nothing to port:
       - #610: a manually TYPED date that is disabled is rejected on blur
         (`parsed && !isDisabled(parsed)`). Upstream validates typed input only,
@@ -114,8 +137,11 @@
     // Unconditional: `aria-controls` on the input and the grid/header ids all
     // reference it on every render path, so it must not depend on a branch being
     // taken (precedent: select.blade.php).
-    $uniqueId = \Tedi\Livewire\Tedi::id('tedi-date-picker-id-');
     $inputId = $inputId ?? \Tedi\Livewire\Tedi::id('tedi-date-picker-');
+    // Derived from the input's id: with an `input-id` it is the same on every
+    // render, so a Livewire morph (which matches elements by id) keeps the
+    // grid and the focus in it. Without one the input id is random anyway.
+    $uniqueId = 'tedi-date-picker-id--'.substr(md5($inputId), 0, 8);
 
     $selectedTs = $selected ? (is_numeric($selected) ? (int) $selected : strtotime($selected)) : null;
     $selectedTs = $selectedTs ?: null;
@@ -138,22 +164,82 @@
     $availability = new \Tedi\Livewire\View\CalendarAvailability(is_array($disabledDays) ? $disabledDays : []);
     $shownMonth = (int) date('n', $monthTs);
     $canGoPrev = false;
+    $prevTarget = null;
     for ($y = $selectedYear, $m = $shownMonth - 1; $y >= $years[0]; $m--) {
         if ($m < 1) { $m = 12; $y--; }
         if ($y < $years[0]) break;
-        if (! $availability->isMonthDisabled($y, $m)) { $canGoPrev = true; break; }
+        if (! $availability->isMonthDisabled($y, $m)) { $canGoPrev = true; $prevTarget = [$y, $m]; break; }
     }
     $canGoNext = false;
+    $nextTarget = null;
     for ($y = $selectedYear, $m = $shownMonth + 1; $y <= end($years); $m++) {
         if ($m > 12) { $m = 1; $y++; }
         if ($y > end($years)) break;
-        if (! $availability->isMonthDisabled($y, $m)) { $canGoNext = true; break; }
+        if (! $availability->isMonthDisabled($y, $m)) { $canGoNext = true; $nextTarget = [$y, $m]; break; }
+    }
+
+    // What each header and grid control leads to — Angular's prevMonth(),
+    // nextMonth(), onMonthClick(), onYearClick(), prev/nextYearPage(),
+    // onMonthSelect() and onYearSelect() — as the `tedi-date-picker-navigate`
+    // detail picker-events.js dispatches. Null: upstream ignores the click
+    // (a month or year with no enabled day).
+    $go = function (int $year, int $month, string $view, int $page) {
+        return ['month' => sprintf('%04d-%02d-01', $year, $month), 'view' => $view, 'yearPageIndex' => $page];
+    };
+    $page = (int) $yearPageIndex;
+    // Only an open picker renders these controls (the year list is long).
+    $navigation = [];
+    $monthTargets = [];
+    $yearTargets = [];
+    if ($open) {
+    $navigation = [
+        'prev' => $prevTarget ? $go($prevTarget[0], $prevTarget[1], 'calendar-grid', $page) : null,
+        'next' => $nextTarget ? $go($nextTarget[0], $nextTarget[1], 'calendar-grid', $page) : null,
+        'monthGrid' => $go($selectedYear, $shownMonth, 'month-grid', $page),
+        'yearGrid' => $go($selectedYear, $shownMonth, 'year-grid', (int) floor(max(0, array_search($selectedYear, $years, true)) / $yearsPerPage)),
+        'prevYearPage' => $go($selectedYear, $shownMonth, 'year-grid', max(0, $page - 1)),
+        'nextYearPage' => $go($selectedYear, $shownMonth, 'year-grid', $page + 1),
+    ];
+    for ($i = 0; $i < 12; $i++) {
+        $monthTargets[$i] = $availability->isMonthDisabled($selectedYear, $i + 1) ? null : $go($selectedYear, $i + 1, 'calendar-grid', $page);
+    }
+    foreach ($years as $year) {
+        if ($availability->isYearDisabled($year)) {
+            $yearTargets[$year] = null;
+            continue;
+        }
+        // The shown month if it has an enabled day that year, else the first that does.
+        $targetMonth = $shownMonth;
+        if ($availability->isMonthDisabled($year, $targetMonth)) {
+            for ($m = 1; $m <= 12; $m++) {
+                if (! $availability->isMonthDisabled($year, $m)) { $targetMonth = $m; break; }
+            }
+        }
+        $yearTargets[$year] = $go($year, $targetMonth, 'calendar-grid', $page);
+    }
     }
 
     $inputValue = $selectedTs ? date('d.m.Y', $selectedTs) : null;
+
+    // tedi-popover's `bottom-end` with preventOverflow (time-field.blade.php
+    // takes the same list), against the toggle, 8px.
+    $overlayConfig = [
+        'anchor' => '.tedi-date-picker__toggle',
+        'positions' => ['bottom-end', 'bottom-start', 'top-end', 'top-start'],
+        'gap' => 8,
+        'push' => true,
+        // Double quotes: an event name, not a class (IntegrityTest).
+        'closeEvent' => "tedi-date-picker-close",
+        'host' => "tedi-date-picker",
+        // closeCalendar() (a pick) focuses the input; the popover's Escape
+        // returns to its trigger; on open, focusDate(active).
+        'returnFocus' => ".tedi-date-picker__input",
+        'escapeFocus' => ".tedi-date-picker__toggle",
+        'initialFocus' => '.tedi-date-picker__grid [tabindex="0"]|.tedi-date-picker__month-year-button:not([disabled])',
+    ];
 @endphp
 
-<tedi-date-picker>
+<tedi-date-picker{{ $allowManualInput ? '' : ' data-input-trigger' }}>
     <input
         @readonly(! $allowManualInput)
         @disabled($inputDisabled)
@@ -178,7 +264,7 @@
         ])) }}
     />
 
-    <div class="tedi-date-picker__input-buttons">
+    <div class="tedi-date-picker__input-buttons" @if ($open) style="position: relative" @endif>
         @if ($selectedTs)
             <tedi:closing-button
                 size="small"
@@ -201,7 +287,19 @@
         />
 
         @if ($open)
-            <div class="tedi-date-picker__calendar">
+            {{-- `<tedi-popover position="bottom-end" preventOverflow>` around the
+                 calendar: tediFieldOverlay places it against the toggle with
+                 the popover's position list, and closes it on Escape or an
+                 outside press. `data-view` lets Escape in the month / year
+                 grid go back to the day grid first, as upstream's
+                 onCalendarKeyDown() does. --}}
+            <div class="tedi-date-picker__calendar"
+                data-view="{{ $currentView }}"
+                data-back="{{ json_encode($go($selectedYear, $shownMonth, 'calendar-grid', $page)) }}"
+                style="position: absolute; top: calc(100% + 8px); right: 0; z-index: var(--z-index-dropdown)"
+                x-data="tediFieldOverlay(@js($overlayConfig))"
+                x-show="! fieldOverlayHidden"
+            >
                 <tedi:date-picker-header
                     :unique-id="$uniqueId"
                     :current-view="$currentView"
@@ -217,6 +315,9 @@
                     :can-go-next="$canGoNext"
                     :has-prev-year-page="$yearPageIndex > 0"
                     :has-next-year-page="((int) $yearPageIndex + 1) * $yearsPerPage < $yearCount"
+                    :navigation="$navigation"
+                    :month-targets="$monthTargets"
+                    :year-targets="$yearTargets"
                 />
 
                 @if ($currentView === 'calendar-grid')
@@ -229,12 +330,13 @@
                         :disabled-days="$disabledDays"
                     />
                 @elseif ($currentView === 'month-grid')
-                    <tedi:date-picker-month-grid :current-month="$monthTs" />
+                    <tedi:date-picker-month-grid :current-month="$monthTs" :targets="$monthTargets" />
                 @elseif ($currentView === 'year-grid')
                     <tedi:date-picker-year-grid
                         :page-start="$pageStart"
                         :page-size="$yearsPerPage"
                         :selected-year="$selectedYear"
+                        :targets="$yearTargets"
                     />
                 @endif
             </div>

@@ -362,6 +362,7 @@
                                 aria-label="{{ implode(', ', $labelParts) }}"
                                 tabindex="{{ $dayKey === $focusableKey ? 0 : -1 }}"
                                 data-date-key="{{ $cell * 1000 }}"
+                                data-date="{{ $dayKey }}"
                             >{{ (int) date('j', $cell) }}@if ($status)<tedi:status-indicator
                                     class="tedi-calendar-day-grid__status"
                                     :type="$status['type'] ?? 'success'"

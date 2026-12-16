@@ -22,10 +22,14 @@
     * `output()` events are not re-emitted (CONVENTIONS.md §7 item 2). Picking
       a month or year dispatches a bubbling DOM event instead, carrying what
       Angular's output carries (the option value, a string):
-        tedi-date-picker-month-select  detail { value: '0'…'11' }
-        tedi-date-picker-year-select   detail { value: '2030' }
-      The picker does not move by itself — the owner re-renders it with the
-      new `month`. The prev/next and grid-mode buttons stay inert, as before.
+        tedi-date-picker-month-select  detail { value: '0'…'11', navigate }
+        tedi-date-picker-year-select   detail { value: '2030', navigate }
+      `navigate` is the state upstream moves to ({ month, view,
+      yearPageIndex }, from `month-targets` / `year-targets`), or null when it
+      ignores the pick. The picker does not move by itself — the owner
+      re-renders it. The prev/next, grid-mode and year-page buttons carry
+      `data-navigate` (from `navigation`); inside `tedi:date-picker` a click
+      dispatches it as `tedi-date-picker-navigate` (picker-events.js).
     * `years` defaults to Angular date-picker's own fallback range (current
       year - 100 … + 20) instead of being required. `pagedYears` is dropped:
       the header never renders it (the year grid does).
@@ -68,6 +72,16 @@
     'disabledMonths' => [],
     /** Years to disable in the year dropdown. */
     'disabledYears' => [],
+    /**
+     * Port-only: what each control leads to, as `tedi-date-picker-navigate`
+     * details ({ month, view, yearPageIndex }) keyed prev, next, monthGrid,
+     * yearGrid, prevYearPage, nextYearPage. tedi:date-picker computes them.
+     */
+    'navigation' => [],
+    /** Port-only: month index (0-11) → its navigate detail, or null when upstream ignores it. */
+    'monthTargets' => [],
+    /** Port-only: year → its navigate detail, or null when upstream ignores it. */
+    'yearTargets' => [],
 ])
 
 @php
@@ -92,6 +106,10 @@
         : range((int) date('Y') - 100, (int) date('Y') + 20);
     $disabledMonths = array_map('intval', is_array($disabledMonths) ? $disabledMonths : []);
     $disabledYears = array_map('intval', is_array($disabledYears) ? $disabledYears : []);
+
+    // `data-navigate` on a control: picker-events.js dispatches it as
+    // `tedi-date-picker-navigate`. Absent: the control stays inert.
+    $navigate = fn (string $key) => isset($navigation[$key]) ? json_encode($navigation[$key]) : null;
 @endphp
 
 <div {{ $attributes->class(['tedi-date-picker__header']) }}>
@@ -106,6 +124,7 @@
                 :aria-label="__('tedi::tedi.date-picker.go-prev-month')"
                 :aria-controls="$uniqueId"
                 :disabled="! $canGoPrev"
+                :data-navigate="$navigate('prev')"
             />
         @endif
 
@@ -135,7 +154,7 @@
                                 :value="(string) $index"
                                 :disabled="in_array($index, $disabledMonths, true)"
                                 :selected="$index === $monthIndex"
-                                @click="$dispatch(`tedi-date-picker-month-select`, { value: '{{ $index }}' })"
+                                @click="$dispatch(`tedi-date-picker-month-select`, { value: '{{ $index }}', navigate: {{ \Illuminate\Support\Js::from($monthTargets[$index] ?? null) }} })"
                             >{{ $name }}</tedi:dropdown-item>
                         @endforeach
                     </tedi:dropdown-content>
@@ -145,6 +164,7 @@
                     type="button"
                     class="tedi-date-picker__dropdown-trigger"
                     aria-label="{{ __('tedi::tedi.date-picker.select-month') }}"
+                    @if ($navigate('monthGrid')) data-navigate="{{ $navigate('monthGrid') }}" @endif
                 >
                     {{ $monthName }}
                     <tedi:icon name="arrow_drop_down" size="inherit" color="inherit" />
@@ -179,7 +199,7 @@
                                 :value="(string) $year"
                                 :disabled="in_array($year, $disabledYears, true)"
                                 :selected="$year === $selectedYear"
-                                @click="$dispatch(`tedi-date-picker-year-select`, { value: '{{ $year }}' })"
+                                @click="$dispatch(`tedi-date-picker-year-select`, { value: '{{ $year }}', navigate: {{ \Illuminate\Support\Js::from($yearTargets[$year] ?? null) }} })"
                             >{{ $year }}</tedi:dropdown-item>
                         @endforeach
                     </tedi:dropdown-content>
@@ -189,6 +209,7 @@
                     type="button"
                     class="tedi-date-picker__dropdown-trigger"
                     aria-label="{{ __('tedi::tedi.date-picker.select-year') }}"
+                    @if ($navigate('yearGrid')) data-navigate="{{ $navigate('yearGrid') }}" @endif
                 >
                     {{ $selectedYear }}
                     <tedi:icon name="arrow_drop_down" size="inherit" color="inherit" />
@@ -208,6 +229,7 @@
                 :aria-label="__('tedi::tedi.date-picker.go-next-month')"
                 :aria-controls="$uniqueId"
                 :disabled="! $canGoNext"
+                :data-navigate="$navigate('next')"
             />
         @endif
     @elseif ($currentView === 'month-grid')
@@ -221,6 +243,7 @@
             :icon-only="true"
             :aria-label="__('tedi::tedi.date-picker.previous-years')"
             :disabled="! $hasPrevYearPage"
+            :data-navigate="$navigate('prevYearPage')"
         />
         <div class="tedi-date-picker__controls">{{ $selectedYear }}</div>
         <tedi:button
@@ -231,6 +254,7 @@
             :icon-only="true"
             :aria-label="__('tedi::tedi.date-picker.next-years')"
             :disabled="! $hasNextYearPage"
+            :data-navigate="$navigate('nextYearPage')"
         />
     @endif
 </div>

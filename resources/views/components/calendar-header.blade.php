@@ -54,9 +54,11 @@
       computes all four from its day lists (View\CalendarAvailability). In
       the years view the chevrons ALSO follow `minYear` / `maxYear`, as
       upstream's do, because that needs nothing but the props.
-    * The `prevClick` / `nextClick` / `viewChange` outputs are not re-emitted
-      either (CONVENTIONS.md §7 item 2); the chevrons and grid-mode labels are
-      inert unless the consumer re-renders.
+    * The chevrons carry `data-calendar-nav="prev|next"` and the grid-mode
+      labels `data-calendar-view="months|years"`. Inside a `tedi:calendar`
+      they dispatch `tedi-calendar-prev` / `-next` / `-view-change` with the
+      state upstream's `prevClick` / `nextClick` / `viewChange` lead to
+      (resources/js/src/picker-events.js); the owner re-renders with it.
 --}}
 @props([
     /** Month the header describes. Any strtotime()-able value; null → the current month. */
@@ -200,6 +202,7 @@
             :icon-only="true"
             :aria-label="$prevAriaLabel"
             :disabled="$prevIsDisabled"
+            data-calendar-nav="prev"
         >
             <tedi:icon name="arrow_back" :size="18" />
         </tedi:button>
@@ -245,6 +248,7 @@
                     type="button"
                     class="tedi-calendar-header__label-button"
                     aria-label="{{ __('tedi::tedi.date-picker.select-month') }}"
+                    data-calendar-view="months"
                     @disabled($inputDisabled)
                 >{{ $currentMonthLabel }}</button>
             @else
@@ -292,6 +296,7 @@
                     type="button"
                     class="tedi-calendar-header__label-button"
                     aria-label="{{ __('tedi::tedi.date-picker.select-year') }}"
+                    data-calendar-view="years"
                     @disabled($inputDisabled)
                 >{{ $currentYear }}</button>
             @else
@@ -310,6 +315,7 @@
             :icon-only="true"
             :aria-label="$nextAriaLabel"
             :disabled="$nextIsDisabled"
+            data-calendar-nav="next"
         >
             <tedi:icon name="arrow_forward" :size="18" />
         </tedi:button>

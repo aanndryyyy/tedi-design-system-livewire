@@ -16,7 +16,7 @@
     'argTypes' => [
         'display' => [
             'control' => 'text',
-            'description' => "Formatted text shown in the input. Stands in for upstream's parsed inputText — format the value however your application wants and pass the result.",
+            'description' => "Formatted text shown in the input (`dd.mm.yyyy HH:mm`). Seeds the story's value; from then on the text is derived from the value, as upstream's formatValue() does.",
         ],
         'placeholder' => ['control' => 'text'],
         'layout' => [
@@ -33,7 +33,7 @@
         ],
         'open' => [
             'control' => 'boolean',
-            'description' => "Whether the popup is rendered. It stands in for upstream's open state — the panel renders inline rather than in a floating portal.",
+            'description' => "Whether the popup starts open. It stands in for upstream's open state, which the story's Livewire owner then holds: the calendar icon, Escape and an outside press open and close it.",
         ],
         'disabled' => ['control' => 'boolean'],
         'required' => ['control' => 'boolean'],
@@ -45,15 +45,15 @@
     ],
 ])
 
-{{-- Selection state is the consumer's: the panel renders what you pass, and
-     nothing here writes back. See the component's header comment. --}}
-<tedi:date-time-field
-    :display="$display"
-    :placeholder="$placeholder"
-    :layout="$layout"
-    :mode="$mode"
-    :open="(bool) $open"
-    :disabled="(bool) $disabled"
-    :required="(bool) $required"
-    :clearable="(bool) $clearable"
-/>
+{{-- The popup's state (open, value, step, month) lives in a Livewire owner: storybook/resources/views/livewire/date-time-field-state.blade.php. --}}
+<livewire:date-time-field-state :field="[
+    'inputId' => 'date-time-default',
+    'display' => $display,
+    'placeholder' => $placeholder,
+    'layout' => $layout,
+    'mode' => $mode,
+    'open' => (bool) $open,
+    'disabled' => (bool) $disabled,
+    'required' => (bool) $required,
+    'clearable' => (bool) $clearable,
+]" />

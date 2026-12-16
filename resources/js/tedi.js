@@ -34,7 +34,8 @@
  *   src/process-timeline.js   tediProcessTimeline — horizontal process timeline falls back to vertical when it overflows
  *   src/rating.js             tediRating — the rating's hover preview and live selected/caption state
  *   src/date-field.js         tediDateField, tediTimeField — resolve a breakpoint-name date-field / time-field `modal` (popover vs modal)
- *   src/field-overlay.js      tediFieldOverlay — CDK connected-position placement (flip, fallback, hideOnScroll) for the date-field / time-field panel
+ *   src/field-overlay.js      tediFieldOverlay — CDK connected-position placement (flip, fallback, hideOnScroll), Escape and outside-press dismissal for the date-field / time-field panel
+ *   src/picker-events.js      no Alpine: the calendar / date-field / time-picker / time-field controls' DOM events (select, prev / next, view change, open / close, clear), one delegated document listener
  *   src/pagination.js         tediPagination — the compact pager below md and its option-picker modals
  *   src/toast-container.js    tediToastContainer + window.TediToast — ToastService: spawn, time, pause and announce toasts
  *   src/number-field.js       tediNumberField — the step buttons, their live disabled state and the value announcement
@@ -66,6 +67,7 @@ import { carousel } from './src/carousel.js';
 import { categorySearch, categorySearchCategory } from './src/category-search.js';
 import { dateField, timeField } from './src/date-field.js';
 import { fieldOverlay } from './src/field-overlay.js';
+import { installPickerEvents } from './src/picker-events.js';
 import { dockPanel, dockPanelSheet } from './src/dock-panel.js';
 import { dropdown } from './src/dropdown.js';
 import { fileUpload } from './src/file-upload.js';
@@ -153,6 +155,8 @@ function register(Alpine) {
     Alpine.data('tediMapTimeline', mapTimeline);
     Alpine.data('tediMapDirections', mapDirections);
 }
+
+installPickerEvents();
 
 if (window.Alpine) {
     register(window.Alpine);

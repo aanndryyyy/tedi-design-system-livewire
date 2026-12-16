@@ -11,23 +11,21 @@
     // `{ before: yesterday }` becomes `min-date` (strict, as the matcher is, so
     // yesterday itself stays enabled — and with it the header knows every
     // earlier month and year is fully disabled), and the weekday and 15th
-    // rules are flattened into Y-m-d strings for the month on screen.
-    $year = (int) date('Y');
-    $month = (int) date('n');
-
+    // rules are flattened into Y-m-d strings — for a year either side of
+    // today, so the months the chevrons move to are covered too.
     $disabledDays = [];
-    foreach (range(1, (int) date('t')) as $dayNumber) {
-        $date = date('Y-m-d', mktime(0, 0, 0, $month, $dayNumber, $year));
-        $weekday = (int) date('w', mktime(0, 0, 0, $month, $dayNumber, $year));
-
-        if (in_array($weekday, [0, 6], true) || $dayNumber === 15) {
-            $disabledDays[] = $date;
+    $cursor = strtotime(date('Y-m-01').' -12 months');
+    $end = strtotime(date('Y-m-01').' +13 months');
+    for ($day = $cursor; $day < $end; $day = strtotime('+1 day', $day)) {
+        if (in_array((int) date('w', $day), [0, 6], true) || (int) date('j', $day) === 15) {
+            $disabledDays[] = date('Y-m-d', $day);
         }
     }
 @endphp
 
-<tedi:calendar
-    :current-month="date('Y-m-01')"
-    :min-date="date('Y-m-d', strtotime('yesterday'))"
-    :disabled-days="$disabledDays"
-/>
+{{-- The calendar's state (value, month, view, year page) lives in a Livewire owner: storybook/resources/views/livewire/calendar-state.blade.php. --}}
+<livewire:calendar-state :calendar="[
+    'currentMonth' => date('Y-m-01'),
+    'minDate' => date('Y-m-d', strtotime('yesterday')),
+    'disabledDays' => $disabledDays,
+]" />

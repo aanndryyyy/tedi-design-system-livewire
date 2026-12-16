@@ -350,47 +350,45 @@
     `display`, `visibleTagCount` and `open` are added instead: they stand in for
     Angular signals a server render cannot hold (CONVENTIONS.md §5).
 --}}
-<tedi:form-field :size="$formFieldSize" :clearable="(bool) $formFieldClearable">
-    <x-slot:label>
-        <tedi:form.label :for="$inputId" :size="$formFieldSize" :required="(bool) $required">{{ $label }}</tedi:form.label>
-    </x-slot:label>
-
-    <tedi:date-field
-        :input-id="$inputId"
-        :name="$name ?: null"
-        :display="$display"
-        :value="$display ?: null"
-        :mode="$mode"
-        :size="$size ?: null"
-        :clearable="$clearable === '' ? null : (bool) $clearable"
-        :selection-level="$selectionLevel"
-        :month-year-select-type="$monthYearSelectType"
-        :min-year="filled($minYear) ? (int) $minYear : null"
-        :max-year="filled($maxYear) ? (int) $maxYear : null"
-        :placeholder="$placeholder"
-        :input-disabled="(bool) $inputDisabled"
-        :read-only="(bool) $readOnly"
-        :required="(bool) $required"
-        :show-outside-days="(bool) $showOutsideDays"
-        :show-week-numbers="(bool) $showWeekNumbers"
-        :enable-calendar="(bool) $enableCalendar"
-        :calendar-trigger="$calendarTrigger"
-        :number-of-months="(int) $numberOfMonths"
-        :multi-row="(bool) $multiRow"
-        :tag-ellipsis="$tagEllipsis"
-        :is-tag-removable="(bool) $isTagRemovable"
-        :visible-tag-count="filled($visibleTagCount) ? (int) $visibleTagCount : null"
-        :first-day-of-week="(int) $firstDayOfWeek"
-        :open="(bool) $open"
-        :hide-on-scroll="(bool) $hideOnScroll"
-        :modal="$modal"
-        :fullscreen="$fullscreen"
-        :calendar-full-width="(bool) $calendarFullWidth"
-    />
-
-    @if ($feedback)
-        <x-slot:feedback>
-            <tedi:feedback-text :text="$feedback" />
-        </x-slot:feedback>
-    @endif
-</tedi:form-field>
+{{--
+    Upstream's picker state (open, value, month, grid, modal draft) lives in
+    a Livewire owner: storybook/resources/views/livewire/date-field-state.blade.php.
+    `open` and `display` seed it; the input text is then derived from the value.
+--}}
+<livewire:date-field-state
+    :form-field="['size' => $formFieldSize, 'clearable' => (bool) $formFieldClearable]"
+    :label="$label"
+    :label-props="['size' => $formFieldSize, 'required' => (bool) $required]"
+    :feedback="$feedback ? ['text' => $feedback] : null"
+    :field="[
+        'inputId' => $inputId,
+        'name' => $name ?: null,
+        'display' => $display,
+        'mode' => $mode,
+        'size' => $size ?: null,
+        'clearable' => filled($clearable) ? (bool) $clearable : null, // '' arrives as null (ConvertEmptyStringsToNull)
+        'selectionLevel' => $selectionLevel,
+        'monthYearSelectType' => $monthYearSelectType,
+        'minYear' => filled($minYear) ? (int) $minYear : null,
+        'maxYear' => filled($maxYear) ? (int) $maxYear : null,
+        'placeholder' => $placeholder,
+        'inputDisabled' => (bool) $inputDisabled,
+        'readOnly' => (bool) $readOnly,
+        'required' => (bool) $required,
+        'showOutsideDays' => (bool) $showOutsideDays,
+        'showWeekNumbers' => (bool) $showWeekNumbers,
+        'enableCalendar' => (bool) $enableCalendar,
+        'calendarTrigger' => $calendarTrigger,
+        'numberOfMonths' => (int) $numberOfMonths,
+        'multiRow' => (bool) $multiRow,
+        'tagEllipsis' => $tagEllipsis,
+        'isTagRemovable' => (bool) $isTagRemovable,
+        'visibleTagCount' => filled($visibleTagCount) ? (int) $visibleTagCount : null,
+        'firstDayOfWeek' => (int) $firstDayOfWeek,
+        'open' => (bool) $open,
+        'hideOnScroll' => (bool) $hideOnScroll,
+        'modal' => $modal,
+        'fullscreen' => $fullscreen,
+        'calendarFullWidth' => (bool) $calendarFullWidth,
+    ]"
+/>

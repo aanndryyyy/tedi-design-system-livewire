@@ -13,9 +13,11 @@
 
 {{-- With available times the picker renders a slot grid; with none it renders
      the scrolling wheel, which is what the --wheel modifier marks. --}}
-<tedi:date-time-field
-    :display="$display"
-    time-variant="grid"
-    :available-times="['09:00', '09:30', '10:00', '10:30', '11:00', '11:30']"
-    :open="true"
-/>
+{{-- The popup's state (open, value, step, month) lives in a Livewire owner: storybook/resources/views/livewire/date-time-field-state.blade.php. --}}
+<livewire:date-time-field-state :field="[
+    'inputId' => 'date-time-slots',
+    'display' => $display,
+    'timeVariant' => 'grid',
+    'availableTimes' => ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30'],
+    'open' => true,
+]" />

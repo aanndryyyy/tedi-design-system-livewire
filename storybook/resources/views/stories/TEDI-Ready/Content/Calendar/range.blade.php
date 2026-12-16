@@ -10,25 +10,11 @@
     $range = ['from' => $day(3), 'to' => $day(10)];
 @endphp
 
+{{-- The calendar's state (value, month, view, year page) lives in a Livewire owner: storybook/resources/views/livewire/calendar-state.blade.php. --}}
 <div style="display: flex; flex-direction: column; gap: 1rem;">
-    <tedi:calendar
-        mode="range"
-        :current-month="date('Y-m-01')"
-        :value="$range"
-    />
-    <tedi:calendar
-        mode="range"
-        :current-month="date('Y-m-01')"
-        :value="$range"
-        :number-of-months="2"
-        :show-navigation="false"
-    />
+    <livewire:calendar-state :calendar="['mode' => 'range', 'currentMonth' => date('Y-m-01'), 'value' => $range]" />
+    <livewire:calendar-state :calendar="['mode' => 'range', 'currentMonth' => date('Y-m-01'), 'value' => $range, 'numberOfMonths' => 2, 'showNavigation' => false]" />
     {{-- The preview modifiers are hover state in Angular; Blade has no hover, so
          `hoveredDate` is an explicit prop that renders the same markup. --}}
-    <tedi:calendar
-        mode="range"
-        :current-month="date('Y-m-01')"
-        :value="['from' => $day(3), 'to' => null]"
-        :hovered-date="$day(10)"
-    />
+    <livewire:calendar-state :calendar="['mode' => 'range', 'currentMonth' => date('Y-m-01'), 'value' => ['from' => $day(3), 'to' => null], 'hoveredDate' => $day(10)]" />
 </div>

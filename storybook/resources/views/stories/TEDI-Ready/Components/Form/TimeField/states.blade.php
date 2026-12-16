@@ -18,6 +18,7 @@
     $states = ['Default', 'Hover', 'Focus', 'Active', 'Disabled'];
 @endphp
 
+{{-- The picker state lives in a Livewire owner: storybook/resources/views/livewire/time-field-state.blade.php. --}}
 <tedi:row :cols="1" :gap-y="3">
     @foreach ($states as $state)
         <tedi:row :cols="6" align-items="center">
@@ -25,51 +26,29 @@
                 <tedi:text as="p" modifiers="bold">{{ $state }}</tedi:text>
             </tedi:col>
             <tedi:col :width="5">
-                <tedi:form-field :disabled="$state === 'Disabled'">
-                    <x-slot:label>
-                        <tedi:form.label :for="$state">Aeg</tedi:form.label>
-                    </x-slot:label>
-                    <tedi:time-field
-                        :input-id="$state"
-                        :value="$state === 'Disabled' ? '12:00' : null"
-                        :disabled="$state === 'Disabled'"
-                    />
-                </tedi:form-field>
+                <livewire:time-field-state
+                    :key="'state-'.$state"
+                    :form-field="['disabled' => $state === 'Disabled']"
+                    label="Aeg"
+                    :field="['inputId' => $state, 'value' => $state === 'Disabled' ? '12:00' : null, 'disabled' => $state === 'Disabled']"
+                />
             </tedi:col>
         </tedi:row>
     @endforeach
-
     <tedi:row :cols="6" align-items="center">
         <tedi:col :width="1">
             <tedi:text as="p" modifiers="bold">Success</tedi:text>
         </tedi:col>
         <tedi:col :width="5">
-            <tedi:form-field :valid="true">
-                <x-slot:label>
-                    <tedi:form.label for="state-success">Aeg</tedi:form.label>
-                </x-slot:label>
-                <tedi:time-field input-id="state-success" value="12:00" />
-                <x-slot:feedback>
-                    <tedi:feedback-text text="Tagasiside tekst" type="valid" />
-                </x-slot:feedback>
-            </tedi:form-field>
+            <livewire:time-field-state :form-field="['valid' => true]" label="Aeg" :feedback="['text' => 'Tagasiside tekst', 'type' => 'valid']" :field="['inputId' => 'state-success', 'value' => '12:00']" />
         </tedi:col>
     </tedi:row>
-
     <tedi:row :cols="6" align-items="center">
         <tedi:col :width="1">
             <tedi:text as="p" modifiers="bold">Error</tedi:text>
         </tedi:col>
         <tedi:col :width="5">
-            <tedi:form-field :invalid="true">
-                <x-slot:label>
-                    <tedi:form.label for="state-error">Aeg</tedi:form.label>
-                </x-slot:label>
-                <tedi:time-field input-id="state-error" :invalid="true" value="12:00" />
-                <x-slot:feedback>
-                    <tedi:feedback-text text="Tagasiside tekst" type="error" />
-                </x-slot:feedback>
-            </tedi:form-field>
+            <livewire:time-field-state :form-field="['invalid' => true]" label="Aeg" :feedback="['text' => 'Tagasiside tekst', 'type' => 'error']" :field="['inputId' => 'state-error', 'invalid' => true, 'value' => '12:00']" />
         </tedi:col>
     </tedi:row>
 </tedi:row>
