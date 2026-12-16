@@ -490,7 +490,7 @@ or is shared by several components — currently `tediBreakpoint`,
 `tediModal`, `tediTableOfContents`, `tediTableOfContentsCollapsible`,
 `tediScrollVisibility`, `tediHashTrigger`, `tediSheet`, `tediProcessTimeline`,
 `tediRating`, `tediDateField`, `tediToastContainer`, `tediNumberField`,
-`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav`, `tediSkipLinks`, `tediInlineEdit`, `tediScrollSpy` and `tediTextEditor` (a loader only — see "On-demand modules" below). The header comment
+`tediDockPanel`, `tediDockPanelSheet`, `tediResizer`, `tediSplitPane`, `tediSidenav`, `tediSkipLinks`, `tediInlineEdit`, `tediScrollSpy`, `tediCategorySearch`, `tediCategorySearchCategory` and `tediTextEditor` (a loader only — see "On-demand modules" below). The header comment
 of `resources/js/tedi.js` lists them with one line each.
 
 **The JS layout.** `resources/js/tedi.js` is the entry point and holds nothing
@@ -531,6 +531,7 @@ under `resources/js/src/`, exporting a factory of the same name:
 | `src/inline-edit.js` | `inlineEdit` | The inline edit's enter / commit / cancel: Enter and Escape on the root (with upstream's exceptions, and React's open-menu Escape), a document `focusout` listener while editing that treats elements named in `aria-controls` / `aria-owns` as inside, focus to the editor on entry and back to the trigger on a keyboard exit, the revert of the editor's values on cancel, and the optional client-side read-view update. The feedback link and `aria-invalid` on the editor's control are re-applied after a Livewire morph |
 | `src/text-editor.js` | `textEditor` | The text editor's loader, and nothing else: on init it `import()`s `dist/tedi-text-editor.js` and inserts `dist/tedi-text-editor.css` before the page's other stylesheets (URLs rendered by the Blade component), then calls the module's `mount()`. Owns `editorValue`, which the root's `x-modelable` exposes. The initial value is read from the root's `data-value` in `init()`, never passed in the `x-data` expression (see below) |
 | `src/sidenav.js` | `sidenav` | The sidenav's collapse and mobile-drawer state (item count, drawer offset, scroll lock), formerly inline, and the open drawer's focus trap: focus in, Tab wraps, everything but the nav, the toggle and the kept regions `inert` (upstream's `hideOutside()`), Escape closes, focus returns to the toggle. Property names are unchanged because `tedi:sidenav.item` reads them through Alpine's data stack |
+| `src/category-search.js` | `categorySearch`, `categorySearchCategory` | The React community category search. React's callbacks become slots and DOM events: `tedi:search` / `tedi:validate-filters` carry `detail.respond(resultOrPromise, getResultCount?)`, which the listener calls synchronously, so sync results skip the loading state as upstream's do. Per-category drafts, results and validation; filter drafts are the form's fields (FormData on submit, `form.reset()` on Clear). The validation slot's rendered content is the app's message, read after Alpine's flush (React reads it in the same commit). Controlled `data-open` / `data-category-id` / `data-minimize-counter` via a MutationObserver. Places the panel like floating-ui's `bottom-start` + `shift` + `size` relative to the root, and moves the bar, panel and live region into the modal for the mobile presentation (restored around a Livewire morph). Focus checks wait for Alpine's x-show, which toggles `display` a frame after the flush. Its method names avoid every name of the dropdown, overlay, modal and form-field scopes nested inside it: a method called from inside one of them resolves `this.x` there first |
 
 A new behaviour is a new file in `src/` plus two lines in `tedi.js` (an import
 and an `Alpine.data()` call). Do not add a second `Alpine.data()` call site.
@@ -750,6 +751,11 @@ item: its `a[href]` / `button` activates itself on Enter, and preventing the
 default would swallow a link's navigation, so Enter is left to the control and
 the resulting click bubbles to the item. A disabled item swallows its clicks.
 
+A `menuitemradio` / `menuitemcheckbox` item with `aria-checked="true"` counts
+as selected for `setActiveToSelectedOrFirst`, as `aria-selected` does in a
+listbox, so opening lands on the checked item (`tedi:category-search`'s menu,
+React's `defaultActiveIndex`).
+
 **Escape stays in `overlay()`.** It is already a document-level listener there
 that closes and returns focus to the trigger, so neither the trigger's nor the
 item's keydown handler re-binds it — a second handler would fire `hide` twice.
@@ -901,7 +907,10 @@ from and re-syncing against two upstreams is how a port drifts.
 
 React's own `community/` tree used to be skipped wholesale. It is now ported on
 request, component by component, under the same rules: `dock-panel`,
-`map-components/resizer` and `map-components/split-pane` are ported. `layout/mobile-nav` stays unported: it is deprecated upstream, and
+`map-components/resizer`, `map-components/split-pane`,
+`card/card-notification` (as `tedi:community-card-notification`, §12.1's
+naming, because React's `tedi/` ships its successor under the same name),
+`vertical-progress` and `form/category-search` are ported. `layout/mobile-nav` stays unported: it is deprecated upstream, and
 `<tedi:sidenav.toggle>` already does its job.
 
 Seven things differ, and only these seven.
@@ -1020,8 +1029,12 @@ Sometimes a React-only component is built on a React primitive whose stylesheet
 **collides** with the Angular one this package already ships under the same
 class names. `content/table-card` was the case until Angular 10.0.0 shipped its
 own table card, which this package now ports instead (§13: Angular wins where
-both exist). **No component uses scoped vendoring today**; the rule and the
-worked example below are kept for the next one. The table card's rows were React's
+both exist). The rule and the worked example below are kept from it. Two
+components use the technique today: `community-file-dropzone` (§12.1) and
+`vertical-progress-item`, whose status circle is React's community `Tag`. That
+sheet collides with nothing here, but its class names are unprefixed (`.tag`),
+so loaded globally it would style any `.tag` on a consumer's page; the same
+attribute scoping keeps it inside the item. The table card's rows were React's
 `TextGroupList`, styled by React's `text-group.module.scss`, which also styles
 `.tedi-text-group` and `.tedi-text-group--horizontal`, the classes Angular's
 `<tedi:text-group>` uses. A global `@use` would restyle every Angular text group

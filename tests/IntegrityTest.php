@@ -92,6 +92,7 @@ class IntegrityTest extends TestCase
             'hash-trigger' => 'id="ptk-1"',
             'dock-panel' => 'title="Detailid" :labels="[\'collapse\' => \'Minimeeri\', \'expand\' => \'Taasta\', \'close\' => \'Sulge\']"',
             'split-pane' => 'direction="horizontal"',
+            'vertical-progress-item' => ':index="0" title="Samm"',
         ];
 
         $failures = [];

@@ -1,0 +1,1 @@
+People and Organisations show the spinner for two seconds before returning matching rows; Cities searches as you type. Try Name Anna or School, leave fields empty for all rows, or enter No match for an empty result. Minimize all hides the panel or mobile modal while retaining values and results.

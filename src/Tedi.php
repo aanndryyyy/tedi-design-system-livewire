@@ -229,4 +229,62 @@ class Tedi
 
         return (string) $value;
     }
+
+    /**
+     * tedi:category-search's labels: upstream's English defaults
+     * (category-search.tsx `defaultLabels`) with the consumer's overrides.
+     *
+     * Upstream hardcodes these rather than reading its label map, so there is
+     * no translation to port (CONVENTIONS.md §13.6); localise through the
+     * `labels` prop. `resultCount` is a function upstream and a string with a
+     * `:count` placeholder here. It lives here because the root and every
+     * `tedi:category-search-category` need the same answer.
+     *
+     * @param  array<string, string>  $overrides
+     * @return array<string, string>
+     */
+    public static function categorySearchLabels(array $overrides = []): array
+    {
+        return array_merge([
+            'category' => 'Search category',
+            'searchInput' => 'Search',
+            'search' => 'Search',
+            'clear' => 'Clear',
+            'close' => 'Close',
+            'filter' => 'Filter',
+            'cancelFilter' => 'Clear filter',
+            'showFilters' => 'Show filters',
+            'showResults' => 'Show results',
+            'results' => 'Results',
+            'loading' => 'Searching…',
+            'noResults' => 'No results found.',
+            'searchError' => 'The search failed. Please try again.',
+            'filtersChanged' => 'Filters edited since searching.',
+            'resultCount' => ':count results',
+        ], array_filter($overrides, fn ($value) => is_string($value)));
+    }
+
+    /**
+     * tedi:category-search's `maxPanelHeight` / width props as CSS: a number
+     * is px. React 22 (#1237) narrowed `maxPanelHeight` to lengths,
+     * percentages and math functions, because the value is combined with
+     * `min()` / `max()` in the stylesheet and a keyword such as `none` there
+     * invalidates the whole declaration. `$lengthOnly` enforces that.
+     */
+    public static function categorySearchLength(mixed $value, bool $lengthOnly = false): string
+    {
+        if (is_int($value) || is_float($value)) {
+            return $value.'px';
+        }
+
+        $value = trim((string) $value);
+
+        if ($lengthOnly && ! preg_match('/^(-?(\d|\.\d)|(calc|min|max|clamp|var)\()/i', $value)) {
+            throw new \InvalidArgumentException(
+                'tedi:category-search max-panel-height takes a length, a percentage or a math function, not "'.$value.'".'
+            );
+        }
+
+        return $value;
+    }
 }

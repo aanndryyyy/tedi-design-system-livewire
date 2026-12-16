@@ -2,6 +2,63 @@
 
 ## Unreleased
 
+### Community CardNotification
+
+- New: `tedi:community-card-notification`, ported from React's `community/`
+  CardNotification on request (deprecated upstream). An alert spanning the card
+  edge to edge: the block has no padding, and the alert takes the card's
+  padding (`padding`, falling back to the card's through `@aware`, then 1) and
+  drops its side borders and radius. Every `tedi:alert` prop and the `action`
+  slot pass through. The `community-` prefix keeps `card-notification` free
+  for React's TEDI-Ready `Card.Notification`.
+- Its stylesheet's `--card-content-padding-*` properties are not core tokens;
+  the component writes them inline, as React's CardContent does.
+- Storybook: `Community/Card` · With Notification. The other 15 Community/Card
+  stories belong to the community card itself, which `tedi:card` (from
+  Angular) covers.
+
+### Community VerticalProgress
+
+- New: `tedi:vertical-progress` and `tedi:vertical-progress-item`, ported from
+  React's `community/` VerticalProgress on request. The steps of a multi-step
+  form as stacked cards: a status circle per `state` (active, completed,
+  error, disabled or none), the title as a string or slot, content in any
+  state, and an edit button for a step that can be reopened (`isToggable`,
+  never for an active or disabled step). No TEDI-Ready component shares the
+  name, so it takes the plain tag.
+- Upstream's `onItemOpen(index)` is a bubbling `tedi:item-open` DOM event
+  with `{ index }` from the edit button; `edit-attributes` binds the button
+  directly (`wire:click`). Which step is open stays application state.
+- The status circle is React's community Tag. Its stylesheet is vendored
+  verbatim and loaded only under the item's `data-tedi-vertical-progress-item`
+  attribute (its `.tag*` class names are unprefixed). All its tokens are in
+  core 6.14.
+- Divergence: upstream's larger padding from the lg breakpoint is a
+  breakpoint prop, so the base padding applies at every width.
+- Storybook: `Community/VerticalProgress` (Default, First Completed Not
+  Toggleable, backed by a Livewire component for the open and completed
+  steps) and `Community/VerticalProgress/VerticalProgressItem` (all six).
+
+### New: `<tedi:category-search>` (React community `form/category-search`)
+
+- `<tedi:category-search>` and `<tedi:category-search-category>` port React
+  22.0.0-rc.1's community CategorySearch: live text search and per-category
+  filter forms in a non-modal desktop panel or a full-screen mobile modal,
+  with saved drafts and results, `validateFilters`, `searchOnOpen`, controlled
+  category / visibility and `minimizeCounter`. Behaviour is the new
+  `tediCategorySearch` Alpine data. React's callbacks become slots and DOM
+  events (`tedi:search`, `tedi:validate-filters`, `tedi:category-change`,
+  `tedi:open-change`); see the README table for the subset.
+- `max-panel-height` takes a length, percentage or math function and throws on
+  a CSS keyword such as `none`, as React 22 (#1237) narrowed `maxPanelHeight`.
+- Its stylesheet is vendored verbatim; its three `--category-search-*`
+  properties are component-local, so no token is added.
+- `<tedi:search>`'s `button` array takes an `iconSize` key (React's
+  `button.icon.size`).
+- `tediDropdown` opens on a `menuitemradio`'s `aria-checked="true"` item as it
+  does on a listbox's `aria-selected` one.
+- Storybook: `Community/Form/CategorySearch`, all nine React stories.
+
 ### Community text editor
 
 - New `<tedi:text-editor>`, ported from Angular's community `text-editor`
@@ -34,7 +91,7 @@
 Syncs Angular 10.1.0-rc.1 → 10.1.0-rc.4 and React 21.0.1-rc.1 → 22.0.0-rc.1;
 core stays on 6.14.0. No breaking changes in the port. React 22's one breaking
 change (`category-search`'s `maxPanelHeight`) is in a component this package
-does not port.
+did not port at the time; it is ported below, with that change.
 
 Dependencies
 
