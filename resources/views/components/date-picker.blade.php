@@ -57,9 +57,10 @@
     * `output()` events (`selected`/`month` two-way binding, day selection, calendar
       open/close) are not re-emitted as such (CONVENTIONS.md §7 item 2). Every
       control dispatches a bubbling DOM event instead
-      (resources/js/src/picker-events.js), and the owner re-renders. Only
-      `-input` passes through the <input> that carries `$attributes`, so
-      listen on an element around the picker:
+      (resources/js/src/picker-events.js), and the owner re-renders. Most of
+      them do not pass through the <input> that carries `$attributes` (only
+      the ones it dispatches itself: `-input`, and `-open` / `-close` with
+      `allow-manual-input` off), so listen on an element around the picker:
         tedi-date-picker-open / -close  the toggle (and the input when
                                         `allow-manual-input` is false);
                                         Escape and an outside press close
