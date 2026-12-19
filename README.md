@@ -974,7 +974,9 @@ ported, and so is
 `card/card-notification`, as `<tedi:community-card-notification>`: deprecated
 upstream in favour of the TEDI-Ready `Card.Notification`, so it takes the
 `community-` prefix (CONVENTIONS.md §12.1) and leaves `card-notification` free.
-The rest of React's community `card` duplicates `<tedi:card>` and is not ported. Community story titles stay
+The rest of React's community `card` duplicates `<tedi:card>` and is not ported. React 22 removed
+the community Card stories (#1274), so the component has no story here either
+(CONVENTIONS.md §13.4). Community story titles stay
 `Community/…` verbatim, as Angular's community stories do.
 
 **Map components.** These are React's map-UI chrome (no map engine). Their tags
@@ -1239,7 +1241,6 @@ These React stories have no Blade equivalent:
 |---|---|
 | `HashTrigger`: TabsWithHashTrigger | Demonstrates the Tabs component selecting a tab from the URL hash, which this port's tabs do not do — `<tedi:hash-trigger>` emits a `tedi:hash-match` event to wire yourself |
 | `CardStepper`: Interactive | The `CardStepper.Step` children API driven by React state |
-| Community `Card`: every story but With Notification (Default, DefaultHeader, WhiteHeader, MultipleContent, SplitCardBody, Borderless, WithoutBorderRadius, BorderColor, BorderLeftImportantActive, BorderTopPrimaryHighlight, Padding, BreakpointProps, EqualHeight, TimelineCard, TwoTonedCard) | They exercise the community card itself, a duplicate of `<tedi:card>`, whose own stories are under `TEDI-Ready/Content/Card` |
 
 ## Development
 
