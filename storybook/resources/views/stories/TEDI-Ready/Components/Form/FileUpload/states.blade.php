@@ -1,8 +1,8 @@
 @storybook([
     'name' => 'States',
-    'order' => 3,
+    'order' => 7,
     'status' => 'subset',
-    'design' => 'https://www.figma.com/design/jWiRIXhHRxwVdMSimKX2FF/TEDI-READY-2.77.99?node-id=4612-87581&m=dev',
+    'design' => 'https://www.figma.com/design/jWiRIXhHRxwVdMSimKX2FF/TEDI-Ready-2.114.107?node-id=9938-87561&m=dev',
 ])
 
 @php
@@ -14,26 +14,20 @@
     ];
 @endphp
 
-<tedi:row :cols="1" :gap-y="3">
+@component('story-partials.property-table', ['property' => 'State'])
     @foreach ($states as $state)
-        <tedi:row :cols="6" align-items="center">
-            <tedi:col :width="1">
-                <tedi:text as="p" modifiers="bold">{{ $state['label'] }}</tedi:text>
-            </tedi:col>
-            <tedi:col :width="5">
-                <tedi:form-field>
-                    <x-slot:label>
-                        <tedi:form.label :for="$state['label']">Label</tedi:form.label>
-                    </x-slot:label>
-                    <tedi:file-upload
-                        :input-id="$state['label']"
-                        name="file"
-                        :disabled="! empty($state['disabled'])"
-                        :error="($state['feedback'] ?? null) === 'error' ? 'Feedback text' : null"
-                        :success="($state['feedback'] ?? null) === 'valid' ? 'Feedback text' : null"
-                    />
-                </tedi:form-field>
-            </tedi:col>
-        </tedi:row>
+        <div class="story-property-table__value"><tedi:tag type="secondary">{{ $state['label'] }}</tedi:tag></div>
+        <div>
+            <tedi:form-field>
+                <x-slot:label><tedi:form.label :for="'state-'.$state['label']">Dokumendid</tedi:form.label></x-slot:label>
+                <tedi:file-upload
+                    :input-id="'state-'.$state['label']"
+                    name="file"
+                    :disabled="! empty($state['disabled'])"
+                    :error="($state['feedback'] ?? null) === 'error' ? 'Failiformaat ei vasta nõuetele' : null"
+                    :success="($state['feedback'] ?? null) === 'valid' ? 'Fail on üles laaditud' : null"
+                />
+            </tedi:form-field>
+        </div>
     @endforeach
-</tedi:row>
+@endcomponent
