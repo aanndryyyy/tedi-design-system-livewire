@@ -111,64 +111,7 @@ class LayoutComponentsTest extends TestCase
         $this->assertHasClass('no-print', Blade::render('<tedi:footer>x</tedi:footer>'), 'tedi-footer');
     }
 
-    public function test_footer_renders_container_and_center(): void
-    {
-        $html = Blade::render('<tedi:footer>Body</tedi:footer>');
-
-        $this->assertHasClass('tedi-footer', $html);
-        $this->assertHasClass('tedi-footer__container', $html, on: 'tedi-footer__container');
-        $this->assertHasClass('tedi-footer__center', $html, on: 'tedi-footer__center');
-    }
-
-    public function test_footer_body_class(): void
-    {
-        $html = Blade::render('<tedi:footer.body>Links</tedi:footer.body>');
-
-        $this->assertHasClass('tedi-footer-body', $html);
-    }
-
-    public function test_footer_bottom_class(): void
-    {
-        $html = Blade::render('<tedi:footer.bottom>Links</tedi:footer.bottom>');
-
-        $this->assertHasClass('tedi-footer-bottom', $html);
-    }
-
-    public function test_footer_side_placement_classes(): void
-    {
-        foreach (['start', 'end'] as $placement) {
-            $html = Blade::render("<tedi:footer.side placement=\"{$placement}\">Logo</tedi:footer.side>");
-            $this->assertHasClass('tedi-footer-side--'.$placement, $html);
-        }
-    }
-
-    public function test_footer_side_position_classes(): void
-    {
-        // "center" is the base rule's default justify-content; Angular's own
-        // host binding pushes `--vertical-center` too, but the vendored SCSS
-        // never styles it (verified against dist/tedi.css), so this port skips
-        // it — only start/end get the vertical modifier. See side.blade.php.
-        foreach (['start', 'end'] as $position) {
-            $html = Blade::render("<tedi:footer.side position=\"{$position}\">Logo</tedi:footer.side>");
-            $this->assertHasClass('tedi-footer-side--vertical-'.$position, $html);
-        }
-
-        $center = Blade::render('<tedi:footer.side position="center">Logo</tedi:footer.side>');
-        $this->assertMissingClass('tedi-footer-side--vertical-center', $center, on: 'tedi-footer-side');
-    }
-
-    public function test_footer_section_base_and_collapse(): void
-    {
-        $html = Blade::render('<tedi:footer.section heading="Heading" icon="account_circle">Links</tedi:footer.section>');
-        $this->assertHasClass('tedi-footer-section', $html);
-        $this->assertHasClass('tedi-footer-section__icon', $html, on: 'tedi-footer-section__icon');
-        $this->assertMissingClass('tedi-footer-section--collapse', $html, on: 'tedi-footer-section');
-
-        $collapsible = Blade::render('<tedi:footer.section heading="Heading" :collapse="true">Links</tedi:footer.section>');
-        $this->assertHasClass('tedi-footer-section--collapse', $collapsible);
-        $this->assertHasClass('tedi-footer-section__button', $collapsible, on: 'tedi-footer-section__button');
-        $this->assertHasClass('tedi-footer-section__content-wrapper--collapsed', $collapsible, on: 'tedi-footer-section__content-wrapper--collapsed');
-    }
+    // The footer's own tests live in FooterComponentsTest.
 
     // -- header -------------------------------------------------------------
 

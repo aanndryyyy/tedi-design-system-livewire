@@ -53,35 +53,59 @@
 
 <div class="gx-sec">
     <h2>Footer</h2>
-    <p>Port of <code>layout/footer</code>. Named slots <code>start</code> / <code>end</code> / <code>bottom</code> map to Angular's <code>[tedi-footer-start]</code> / <code>[tedi-footer-end]</code> / <code>tedi-footer-bottom</code> projections. <code>mobileLayout</code> (BreakpointService) is not ported.</p>
+    <p>Port of <code>layout/footer</code> (Angular 11). Body and sides go in the default slot (a side's <code>placement</code> orders it); the named slot <code>bottom</code> maps to Angular's <code>tedi-footer-bottom</code> projection. The mobile layout (below <code>mobileBreakpoint</code>) is resolved client-side; the server renders the desktop layout.</p>
 
     <div class="gx-case">
         <div class="gx-case__label">body with sections, side logo, and bottom row</div>
         <div class="gx-case__demo" style="width:100%;background:#1c1c28">
-            <tedi:footer>
+            <tedi:footer max-width="1280">
+                <tedi:footer.side placement="start" position="start">Logo</tedi:footer.side>
                 <tedi:footer.body>
                     <tedi:footer.section heading="Product" icon="account_circle">
-                        <a href="#" class="tedi-link tedi-link--inverted">Features</a>
-                        <a href="#" class="tedi-link tedi-link--inverted">Pricing</a>
+                        <tedi:footer.list navigation-label="Product">
+                            <tedi:footer.list-item><a href="#" class="tedi-link tedi-link--inverted">Features</a></tedi:footer.list-item>
+                            <tedi:footer.list-item><a href="#" class="tedi-link tedi-link--inverted">Pricing</a></tedi:footer.list-item>
+                        </tedi:footer.list>
                     </tedi:footer.section>
-                    <tedi:footer.section heading="Company" icon="business">
-                        <a href="#" class="tedi-link tedi-link--inverted">About</a>
-                        <a href="#" class="tedi-link tedi-link--inverted">Careers</a>
+                    <tedi:footer.section heading="Company" icon="business" heading-level="h3">
+                        <tedi:footer.list aria-label="Company">
+                            <tedi:footer.list-item><a href="#" class="tedi-link tedi-link--inverted">About</a></tedi:footer.list-item>
+                            <tedi:footer.list-item><a href="#" class="tedi-link tedi-link--inverted">Careers</a></tedi:footer.list-item>
+                        </tedi:footer.list>
                     </tedi:footer.section>
-                    <tedi:footer.section heading="Collapsible" :collapse="true">
+                    <tedi:footer.section heading="Collapsible" :collapsible="true" :default-open="true">
                         <a href="#" class="tedi-link tedi-link--inverted">Docs</a>
                         <a href="#" class="tedi-link tedi-link--inverted">Support</a>
                     </tedi:footer.section>
                 </tedi:footer.body>
 
-                <x-slot:end>
-                    <tedi:footer.side placement="end" position="center">Logo</tedi:footer.side>
-                </x-slot:end>
+                <tedi:footer.side placement="end" position="end">Logo</tedi:footer.side>
+
+                <x-slot:bottom>
+                    <tedi:footer.bottom :separator="true">
+                        <a href="#" class="tedi-link tedi-link--inverted">Privacy</a>
+                        <a href="#" class="tedi-link tedi-link--inverted">Terms</a>
+                    </tedi:footer.bottom>
+                </x-slot:bottom>
+            </tedi:footer>
+        </div>
+    </div>
+
+    <div class="gx-case">
+        <div class="gx-case__label">body columns (tedi-footer-body--grid) and a separated list in the bottom strip</div>
+        <div class="gx-case__demo" style="width:100%;background:#1c1c28">
+            <tedi:footer mobile-breakpoint="md">
+                <tedi:footer.body :columns="2">
+                    <tedi:footer.section heading="One">x</tedi:footer.section>
+                    <tedi:footer.section heading="Two">y</tedi:footer.section>
+                </tedi:footer.body>
 
                 <x-slot:bottom>
                     <tedi:footer.bottom>
-                        <a href="#" class="tedi-link tedi-link--inverted">Privacy</a>
-                        <a href="#" class="tedi-link tedi-link--inverted">Terms</a>
+                        <tedi:footer.list :separator="true">
+                            <tedi:footer.list-item><a href="#" class="tedi-link tedi-link--inverted">Facebook</a></tedi:footer.list-item>
+                            <tedi:footer.list-item><a href="#" class="tedi-link tedi-link--inverted">LinkedIn</a></tedi:footer.list-item>
+                        </tedi:footer.list>
                     </tedi:footer.bottom>
                 </x-slot:bottom>
             </tedi:footer>

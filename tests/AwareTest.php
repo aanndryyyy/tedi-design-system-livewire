@@ -1179,4 +1179,29 @@ class AwareTest extends TestCase
         $this->assertStringContainsString('Sulge', $pane);
         $this->assertStringNotContainsString('resultCountLabel(count)', $pane);
     }
+
+    // -- footer -> footer.bottom @aware(['maxWidth']) ------------------------
+
+    private function footerBottomInner(string $footerAttributes): string
+    {
+        $html = Blade::render(
+            '<tedi:footer '.$footerAttributes.'><x-slot:bottom><tedi:footer.bottom>b</tedi:footer.bottom></x-slot:bottom></tedi:footer>'
+        );
+
+        $from = strpos($html, '<tedi-footer-bottom');
+
+        return preg_replace('/\s+/', ' ', substr($html, $from));
+    }
+
+    public function test_footer_bottom_fallback_matches_the_footer_default_when_omitted(): void
+    {
+        $this->assertSame($this->footerBottomInner(':max-width="null"'), $this->footerBottomInner(''));
+        $this->assertStringNotContainsString('max-width', $this->footerBottomInner(''));
+    }
+
+    public function test_footer_bottom_reads_the_explicit_footer_max_width(): void
+    {
+        $this->assertStringContainsString('style="max-width: 1280px"', $this->footerBottomInner(':max-width="1280"'));
+        $this->assertStringContainsString('style="max-width: 80rem"', $this->footerBottomInner('max-width="80rem"'));
+    }
 }

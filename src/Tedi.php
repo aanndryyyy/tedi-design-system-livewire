@@ -231,6 +231,28 @@ class Tedi
     }
 
     /**
+     * Resolve tedi:footer's `maxWidth` to a CSS length.
+     *
+     * Port of `maxWidthValue` in angular/src/tedi/components/layout/footer/footer.component.ts:
+     * null and '' mean no cap, numbers and number-only strings are pixels, any
+     * other string is used as a CSS length. Unlike maxWidth() above there are
+     * no breakpoint names. It lives here because tedi:footer and
+     * tedi:footer.bottom both need the same answer for the same input.
+     */
+    public static function footerMaxWidth(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (is_int($value) || is_float($value) || preg_match('/^\d+(\.\d+)?$/', (string) $value)) {
+            return $value.'px';
+        }
+
+        return (string) $value;
+    }
+
+    /**
      * tedi:category-search's labels: upstream's English defaults
      * (category-search.tsx `defaultLabels`) with the consumer's overrides.
      *

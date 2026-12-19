@@ -182,7 +182,7 @@ summary:
 | Component | Divergence |
 |---|---|
 | `card`, `accordion`, `row`/`col`, `link`, `progress-bar`, `text-group`, `header.*`, `footer.*` | Breakpoint props accepted in Angular are absent; base props only |
-| `footer`, `footer.body`, `footer.side`, `footer.bottom` | `mobileLayout` not ported, so the `--mobile` variants never apply |
+| `footer`, `footer.*` | The mobile layout below `mobile-breakpoint` (the `--mobile` classes, collapsible sections as accordions, `--compact`, the grid off) and a section's `icon-breakpoint` are resolved in the browser by `tediFooter`; without JS, and for parts outside a `tedi:footer`, the desktop layout renders. A collapsible section renders its slot once, inside wrappers that take the accordion's classes only on mobile. The `separator` dots of `footer.bottom` and `footer.list` need JS (`tediFooterBottom`, `tediFooterList`). The `xs`…`xxl` inputs of `footer.body` and `footer.side` are not ported |
 | `header.profile` | Wired to `<tedi:popover>`, but the branch is chosen by `size` server-side, not by the viewport: `size="small"` renders the mobile button + modal, anything else the popover. `showPopover` stays inert |
 | `header.role` | Wired to `<tedi:popover>`; the mobile (`*hideAt('lg')`) accordion branch is not ported, so the desktop branch renders at every width. Search filters client-side with `x-show`, so hidden entries keep their DOM position and the item separators follow the written order |
 | `header.search` | Angular's breakpoint-driven mobile state becomes the explicit `mobile` prop |
@@ -687,7 +687,7 @@ React. As of Angular 10.0.0-rc.21 that covers every directory under
 | `helpers/option-content` | `<tedi:option-content>`, `<tedi:option-content-label>`, `<tedi:option-content-meta>` |
 | `helpers/separator` | `<tedi:separator>` |
 | `helpers/timeline` | `<tedi:timeline>`, `<tedi:timeline-item>` |
-| `layout/footer` | `<tedi:footer>` + `.body`, `.section`, `.side`, `.bottom` |
+| `layout/footer` | `<tedi:footer>` + `.body`, `.section`, `.side`, `.bottom`, `.list`, `.list-item` |
 | `layout/header` | `<tedi:header>` + `.top`, `.bottom`, `.content`, `.logo`, `.login`, `.logout`, `.profile`, `.role`, `.search`, `.language`, `.actions`, `.toggle`, `.mobile-button` |
 | `layout/sidenav` | `<tedi:sidenav>` + `.item`, `.toggle`, `.overlay`, `.group-title`, `.dropdown`, `.dropdown-group`, `.dropdown-item` |
 | `layout/skip-links` | `<tedi:skip-links>`, `<tedi:skip-link>` |
@@ -1120,7 +1120,7 @@ the community `radio` / `checkbox` stories, which belong to components the
 
 ### Angular stories with no Blade equivalent
 
-803 stories across 112 components are ported. Some Angular stories exist purely
+809 stories across 112 components are ported. Some Angular stories exist purely
 to demonstrate behaviour this package documents as not ported (see the
 divergences table above). Those are deliberately absent rather than faked:
 
@@ -1134,7 +1134,7 @@ divergences table above). Those are deliberately absent rather than faked:
 | `FileDropzone` Docs page: the "Validation: keeping rejected files" and "With Reactive Forms" descriptions | Document the Angular form value and reactive forms. Replaced by notes describing the server-state equivalent |
 | Community `TextEditor` Docs page: the install paragraph and the "Error" description | The install paragraph tells Angular apps to install `ngx-quill` / `quill` and forward Quill's stylesheets; here Quill ships with the package and loads on demand. The Error description says the state follows a touched control; here it is explicit (`invalid`). Both replaced by notes |
 | `FileUpload` Docs page: the "Controlled Clearing" description | Documents Angular's two-way `[(files)]` binding, and says a one-way binding never reaches the field again — untrue for `:files`, which re-renders on every request. Replaced by a note |
-| `Card`: BreakpointProps · `TextGroup`, `ProgressBar`: Responsive · `Pagination`: ResponsiveAlign, ResponsiveVisibility · `TableCard`: WithResponsiveLayout | Breakpoint props |
+| `Card`: BreakpointProps · `Footer`: WithResponsivePlacement · `TextGroup`, `ProgressBar`: Responsive · `Pagination`: ResponsiveAlign, ResponsiveVisibility · `TableCard`: WithResponsiveLayout | Breakpoint props |
 | `Skeleton`: Responsive, Accessibility · `Truncate`: ResponsiveMaxLength | Breakpoint props; Accessibility is a playground that mounts/unmounts skeletons on a timer |
 | `ProgressBar`: Animated, Announced · `InputGroup`: StartDynamic, EndDynamic, AllControls · `Attachment`: LabeledActions | Runtime state / `output()` events |
 | `Header`: LoggedInWithSidenav | Composes `header` and `sidenav`, which are ported separately; the combined story is not |

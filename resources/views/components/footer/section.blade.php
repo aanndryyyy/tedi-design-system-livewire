@@ -1,75 +1,124 @@
 {{--
     TEDI Footer Section.
     Port of angular/src/tedi/components/layout/footer/footer-section/footer-section.component.{ts,html}
+    (Angular 11: #841 collapsible sections and heading levels, #961 the
+    toggle inside the heading).
 
-    Divergences (CONVENTIONS.md §7 — breakpoint state is not ported):
-    - `hideIcon` (`isBelowBreakpoint('lg')`) is dropped, so `icon` always renders
-      when given.
-    - `applyCollapse` was `collapse() && mobileLayout()`; without `mobileLayout`
-      it collapses to just `collapse`, i.e. the section is always collapsible
-      when `collapse` is true, not only below the `sm` breakpoint.
-    - `tedi-footer-section__container--mobile` is never emitted.
-    - Angular's non-collapsed heading renders
-      `<strong tedi-text class="tedi-footer-section__heading" color="white">`,
-      but `tedi-footer-section__heading` has no rule anywhere in the vendored
-      SCSS (verified against dist/tedi.css) — it's a dead class upstream, same
-      category as progress-bar's `--value-bottom`. Not emitted here; the
-      heading's look comes entirely from `tedi-text--white` plus its bold
-      `<strong>` tag.
+    ROOT ELEMENT. The Angular selector is the element `tedi-footer-section`
+    (CONVENTIONS.md §4); the class rule sets `display`.
 
-    The collapse toggle is inert without JS (like accordion/tabs — CONVENTIONS.md
-    §8), so minimal Alpine drives `open`/`aria-expanded`/the chevron icon on top
-    of markup and classes that match Angular exactly.
+    MOBILE (see footer.blade.php). Upstream's `isMobile` and the derived
+    `applyCollapse` (`(collapsible || collapse) && isMobile`) are resolved in
+    the browser off the enclosing `tediFooter` scope, so the server renders
+    the desktop section and the bound classes / `x-show`s switch it:
+
+    - `tedi-footer-section--mobile`, and `--collapsible` when it is an
+      accordion, are bound.
+    - A collapsible section renders the slot ONCE. Upstream switches between
+      two templates that share one `<ng-template>` of content; a second copy
+      of the slot here would duplicate ids, Livewire bindings and links. So
+      the content sits inside the accordion's elements in both layouts: on
+      desktop they carry no class (the custom element is blockified by the
+      flex column around it) and the content lays out as upstream's desktop
+      section; on mobile they get upstream's `tedi-collapse` class lists,
+      bound, with the section's own open state (`tediFooterSectionOpen`,
+      seeded from `defaultOpen`). The accordion's heading and toggle button
+      are server-rendered with their real class lists and `x-show`n; the
+      desktop heading is `x-show`n the other way.
+    - The icon is hidden below `iconBreakpoint` (upstream's `hideIcon`), off
+      the footer scope's current breakpoint.
+
+    Outside a tedi:footer there is no scope, so the section stays in its
+    desktop layout and always shows the icon.
+
+    `data-tedi-footer-collapsible` is this port's marker for
+    tedi:footer.body's `--compact` binding; upstream reads its content
+    children instead.
+
+    `collapse` is upstream's deprecated alias of `collapsible`. Before
+    Angular 11 the port made such a section collapsible at every width; it
+    is now an accordion only below the footer's mobileBreakpoint, as upstream.
 --}}
 @props([
-    /** Material Symbols icon name rendered before the heading. */
-    'icon' => null,
+    /** Section heading; on mobile also the accordion toggle's label. */
     'heading' => null,
-    /** Enables the collapse toggle (only meaningful on narrow layouts in Angular). */
+    /** h2|h3|h4|h5|h6 — semantic level of the heading (desktop and the mobile toggle). The look does not change. */
+    'headingLevel' => 'h2',
+    /** Material Symbols icon shown in a tinted circle beside the heading. */
+    'icon' => null,
+    /** Turns the section into an accordion below the footer's mobileBreakpoint. */
+    'collapsible' => false,
+    /** Deprecated: use collapsible. */
     'collapse' => false,
+    /** Opens the accordion initially. */
+    'defaultOpen' => false,
+    /** xs|sm|md|lg|xl|xxl — the icon is hidden below this breakpoint. */
+    'iconBreakpoint' => 'lg',
 ])
 
-<div
-    @if ($collapse) x-data="{ open: false }" @endif
-    {{ $attributes->class([
-        'tedi-footer-section',
-        'tedi-footer-section--collapse' => $collapse,
-    ]) }}
+@php
+    $headingTag = in_array($headingLevel, ['h3', 'h4', 'h5', 'h6'], true) ? $headingLevel : 'h2';
+    $canCollapse = (bool) $collapsible || (bool) $collapse;
+    $iconBreakpointIndex = array_search($iconBreakpoint, ['xs', 'sm', 'md', 'lg', 'xl', 'xxl'], true);
+    $contentId = \Tedi\Livewire\Tedi::id('collapse-content');
+    $mobile = '$data.tediFooterMobile === true';
+@endphp
+
+<tedi-footer-section
+    {{ $attributes->class(['tedi-footer-section']) }}
+    @if ($canCollapse)
+        data-tedi-footer-collapsible
+        x-data="{ tediFooterSectionOpen: {{ $defaultOpen ? 'true' : 'false' }} }"
+        x-bind:class="{ 'tedi-footer-section--mobile': {{ $mobile }}, 'tedi-footer-section--collapsible': {{ $mobile }} }"
+    @else
+        x-bind:class="{ 'tedi-footer-section--mobile': {{ $mobile }} }"
+    @endif
 >
     @if ($icon)
-        <tedi:icon class="tedi-footer-section__icon" :name="$icon" color="white" />
+        <tedi:icon
+            class="tedi-footer-section__icon"
+            :name="$icon"
+            color="white"
+            :x-show="$iconBreakpointIndex ? '! ($data.tediFooterBreakpoint < '.$iconBreakpointIndex.')' : null"
+        />
     @endif
 
     <div class="tedi-footer-section__container">
-        @if ($collapse)
-            <button
-                type="button"
-                class="tedi-footer-section__button"
-                aria-expanded="false"
-                x-on:click="open = ! open"
-                x-bind:aria-expanded="open.toString()"
-            >
-                {{ $heading }}
-                <tedi:icon
-                    class="collapse__icon"
-                    color="white"
-                    name="expand_more"
-                    x-text="open ? 'expand_less' : 'expand_more'"
-                />
-            </button>
-        @else
-            <tedi:text as="strong" color="white">
-                {{ $heading }}
-            </tedi:text>
-        @endif
+        @if ($canCollapse)
+            <tedi:text :as="$headingTag" class="tedi-footer-section__heading" color="white" x-show="! ({{ $mobile }})">{{ $heading }}</tedi:text>
 
-        <div
-            class="tedi-footer-section__content-wrapper{{ $collapse ? ' tedi-footer-section__content-wrapper--collapsed' : '' }}"
-            @if ($collapse) x-bind:class="{ 'tedi-footer-section__content-wrapper--collapsed': ! open }" @endif
-        >
+            <tedi-collapse x-bind:class="{
+                'tedi-collapse': {{ $mobile }},
+                'tedi-footer-section__collapse': {{ $mobile }},
+                'tedi-collapse--inverted': {{ $mobile }},
+                'tedi-collapse--open': {{ $mobile }} && tediFooterSectionOpen,
+            }">
+                <{{ $headingTag }} class="tedi-collapse__heading" x-show="{{ $mobile }}" style="display: none">
+                    <tedi:collapse-button
+                        state="tediFooterSectionOpen"
+                        :open="(bool) $defaultOpen"
+                        :open-text="$heading"
+                        :close-text="$heading"
+                        :inverted="true"
+                        :underline="false"
+                        :aria-controls="$contentId"
+                    />
+                </{{ $headingTag }}>
+
+                <div id="{{ $contentId }}" x-bind:class="{ 'tedi-collapse__content': {{ $mobile }} }">
+                    <div x-bind:class="{ 'tedi-collapse__extender': {{ $mobile }} }">
+                        <div class="tedi-footer-section__content">
+                            {{ $slot }}
+                        </div>
+                    </div>
+                </div>
+            </tedi-collapse>
+        @else
+            <tedi:text :as="$headingTag" class="tedi-footer-section__heading" color="white">{{ $heading }}</tedi:text>
+
             <div class="tedi-footer-section__content">
                 {{ $slot }}
             </div>
-        </div>
+        @endif
     </div>
-</div>
+</tedi-footer-section>

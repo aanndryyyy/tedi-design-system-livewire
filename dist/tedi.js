@@ -1181,6 +1181,150 @@
   }
   var timeField = dateField;
 
+  // resources/js/src/footer.js
+  var NAMES = Object.keys(BREAKPOINTS);
+  function onMorphed(root, callback) {
+    const livewire = window.Livewire;
+    if (!livewire || typeof livewire.hook !== "function") return () => {
+    };
+    const off = livewire.hook("morphed", ({ el }) => {
+      if (el && root && el.contains(root)) callback();
+    });
+    return () => typeof off === "function" && off();
+  }
+  function currentIndex(queries) {
+    let index = 0;
+    queries.forEach((query, i) => {
+      if (query.matches) index = i;
+    });
+    return index;
+  }
+  function footer({ mobileBreakpoint = "sm" } = {}) {
+    const queries = NAMES.map((name) => window.matchMedia(`(min-width: ${BREAKPOINTS[name]}rem)`));
+    const target = NAMES.indexOf(mobileBreakpoint);
+    const mobileAt = (index2) => target !== -1 && index2 < target;
+    const index = currentIndex(queries);
+    let onChange = null;
+    return {
+      tediFooterBreakpoint: index,
+      tediFooterMobile: mobileAt(index),
+      init() {
+        onChange = () => {
+          const now = currentIndex(queries);
+          this.tediFooterBreakpoint = now;
+          this.tediFooterMobile = mobileAt(now);
+        };
+        queries.forEach((query) => query.addEventListener("change", onChange));
+      },
+      destroy() {
+        queries.forEach((query) => query.removeEventListener("change", onChange));
+      }
+    };
+  }
+  var DOT_CLASS = "tedi-footer-bottom__dot";
+  var VISIBLE_DOT_CLASS = "tedi-footer-bottom__dot--visible";
+  function footerBottom() {
+    let inner = null;
+    let mutationObserver = null;
+    let resizeObserver = null;
+    let offMorph = null;
+    function positionDots(items, dots) {
+      const bounds = inner.getBoundingClientRect();
+      const rects = items.map((item) => item.getBoundingClientRect());
+      dots.forEach((dot, index) => {
+        const before = rects[index];
+        const after = rects[index + 1];
+        const centerY = before.top + before.height / 2;
+        if (!before.height || !after.height || Math.abs(centerY - after.top - after.height / 2) >= 1) {
+          dot.classList.remove(VISIBLE_DOT_CLASS);
+          return;
+        }
+        const [left, right] = before.left < after.left ? [before, after] : [after, before];
+        const centerX = (left.right + right.left) / 2;
+        dot.style.left = `${centerX - bounds.left}px`;
+        dot.style.top = `${centerY - bounds.top}px`;
+        dot.classList.add(VISIBLE_DOT_CLASS);
+      });
+    }
+    function syncDots() {
+      mutationObserver == null ? void 0 : mutationObserver.disconnect();
+      resizeObserver == null ? void 0 : resizeObserver.disconnect();
+      inner.querySelectorAll(`:scope > .${DOT_CLASS}`).forEach((dot) => dot.remove());
+      const items = Array.from(inner.children);
+      const dots = items.slice(0, -1).map((item) => {
+        const dot = document.createElement("span");
+        dot.classList.add(DOT_CLASS);
+        dot.setAttribute("aria-hidden", "true");
+        inner.insertBefore(dot, item.nextSibling);
+        return dot;
+      });
+      if (dots.length) {
+        const update = () => positionDots(items, dots);
+        update();
+        if (typeof ResizeObserver !== "undefined") {
+          resizeObserver = new ResizeObserver(update);
+          resizeObserver.observe(inner);
+          items.forEach((item) => resizeObserver.observe(item));
+        }
+      }
+      mutationObserver != null ? mutationObserver : mutationObserver = new MutationObserver(syncDots);
+      mutationObserver.observe(inner, { childList: true });
+    }
+    return {
+      init() {
+        inner = this.$el;
+        syncDots();
+        offMorph = onMorphed(inner, syncDots);
+      },
+      destroy() {
+        mutationObserver == null ? void 0 : mutationObserver.disconnect();
+        resizeObserver == null ? void 0 : resizeObserver.disconnect();
+        offMorph == null ? void 0 : offMorph();
+      }
+    };
+  }
+  var FOLLOWED_CLASS = "tedi-footer-list__item--followed";
+  function footerList() {
+    let list = null;
+    let resizeObserver = null;
+    let mutationObserver = null;
+    let offMorph = null;
+    function update() {
+      const items = Array.from(list.children);
+      const centers = items.map((item) => {
+        const rect = item.getBoundingClientRect();
+        return rect.top + rect.height / 2;
+      });
+      items.forEach((item, index) => {
+        const followed = index < items.length - 1 && Math.abs(centers[index] - centers[index + 1]) < 1;
+        item.classList.toggle(FOLLOWED_CLASS, followed);
+      });
+    }
+    function observe() {
+      resizeObserver == null ? void 0 : resizeObserver.disconnect();
+      update();
+      if (typeof ResizeObserver !== "undefined") {
+        resizeObserver = new ResizeObserver(update);
+        resizeObserver.observe(list);
+        Array.from(list.children).forEach((item) => resizeObserver.observe(item));
+      }
+    }
+    return {
+      init() {
+        list = this.$el;
+        observe();
+        mutationObserver = new MutationObserver(observe);
+        mutationObserver.observe(list, { childList: true });
+        offMorph = onMorphed(list, update);
+      },
+      destroy() {
+        resizeObserver == null ? void 0 : resizeObserver.disconnect();
+        mutationObserver == null ? void 0 : mutationObserver.disconnect();
+        offMorph == null ? void 0 : offMorph();
+      }
+    };
+  }
+
   // resources/js/src/position.js
   var SIDES = ["top", "bottom", "left", "right"];
   var OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" };
@@ -5997,8 +6141,8 @@
         if (!next || !this.$root.contains(next)) this.closePanel();
       },
       onKeydown: function(event) {
-        var footer = this.$refs.footer;
-        if (footer && footer.contains(event.target)) {
+        var footer2 = this.$refs.footer;
+        if (footer2 && footer2.contains(event.target)) {
           this._onFooterKeydown(event);
           return;
         }
@@ -6125,8 +6269,8 @@
         }
       },
       _footerFocusables: function() {
-        var footer = this.$refs.footer;
-        return footer ? getFocusableElements2(footer) : [];
+        var footer2 = this.$refs.footer;
+        return footer2 ? getFocusableElements2(footer2) : [];
       },
       /** Upstream's focusAfterField(). */
       _focusAfterField: function() {
@@ -8406,6 +8550,9 @@
     Alpine.data("tediRating", rating);
     Alpine.data("tediDateField", dateField);
     Alpine.data("tediTimeField", timeField);
+    Alpine.data("tediFooter", footer);
+    Alpine.data("tediFooterBottom", footerBottom);
+    Alpine.data("tediFooterList", footerList);
     Alpine.data("tediFieldOverlay", fieldOverlay);
     Alpine.data("tediPagination", pagination);
     Alpine.data("tediToastContainer", toastContainer);

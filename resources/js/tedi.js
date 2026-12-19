@@ -33,6 +33,7 @@
  *   src/sheet.js              tediSheet — the bottom sheet: open/close, focus, drag and snap points
  *   src/process-timeline.js   tediProcessTimeline — horizontal process timeline falls back to vertical when it overflows
  *   src/rating.js             tediRating — the rating's hover preview and live selected/caption state
+ *   src/footer.js             tediFooter, tediFooterBottom, tediFooterList — the footer's mobile layout below its breakpoint, the bottom strip's and the list's separator dots
  *   src/date-field.js         tediDateField, tediTimeField — resolve a breakpoint-name date-field / time-field `modal` (popover vs modal)
  *   src/field-overlay.js      tediFieldOverlay — CDK connected-position placement (flip, fallback, hideOnScroll), Escape and outside-press dismissal for the date-field / time-field panel
  *   src/picker-events.js      no Alpine: the calendar / date-field / time-picker / time-field controls' DOM events (select, prev / next, view change, open / close, clear), one delegated document listener
@@ -66,6 +67,7 @@ import { breakpoint } from './src/breakpoint.js';
 import { carousel } from './src/carousel.js';
 import { categorySearch, categorySearchCategory } from './src/category-search.js';
 import { dateField, timeField } from './src/date-field.js';
+import { footer, footerBottom, footerList } from './src/footer.js';
 import { fieldOverlay } from './src/field-overlay.js';
 import { installPickerEvents } from './src/picker-events.js';
 import { dockPanel, dockPanelSheet } from './src/dock-panel.js';
@@ -129,6 +131,9 @@ function register(Alpine) {
     Alpine.data('tediRating', rating);
     Alpine.data('tediDateField', dateField);
     Alpine.data('tediTimeField', timeField);
+    Alpine.data('tediFooter', footer);
+    Alpine.data('tediFooterBottom', footerBottom);
+    Alpine.data('tediFooterList', footerList);
     Alpine.data('tediFieldOverlay', fieldOverlay);
     Alpine.data('tediPagination', pagination);
     Alpine.data('tediToastContainer', toastContainer);
