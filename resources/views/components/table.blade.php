@@ -39,15 +39,15 @@
         values inside the popover are the consumer's (`wire:model` /
         `x-model`), so resetting them on open is a `wire:click` on the trigger
         through the column's `filterTriggerAttributes`.
-      • the small-viewport **filter modal** (`TableFilterModalComponent`) and
-        its two inputs, `filterModalBreakpoint` and `filterModalFullscreen`
-        (deliberately not declared, §7.1). Showing the same filter in a modal
-        below a breakpoint would mean rendering the consumer's filter body
-        twice (duplicate ids and duplicate `wire:model` controls) or moving
-        one subtree between the popover and the modal at runtime, which a
-        Livewire morph undoes; and `tedi:modal` has no `fullscreen`, since
-        upstream's lives only in the unported `ModalService`. Below `sm` the
-        popover is used, positioned with `preventOverflow` as upstream's is.
+      • the small-viewport **filter sheet** (a `tedi-sheet` since Angular 11,
+        #977; a `TableFilterModalComponent` modal before) and its two inputs,
+        `filterModalBreakpoint` and `filterModalFullscreen` (deliberately not
+        declared, §7.1). Showing the same filter in a sheet below a
+        breakpoint would mean rendering the consumer's filter body twice
+        (duplicate ids and duplicate `wire:model` controls) or moving one
+        subtree between the popover and the sheet at runtime, which a
+        Livewire morph undoes. Below `sm` the popover is used, positioned with
+        `preventOverflow` as upstream's is.
       • `aria-rowcount` / `aria-rowindex`: both are derived from the paginated
         row model (`ariaRowIndexingEnabled = paginationEnabled && !interactive`,
         page offsets, total row count) which lives in the engine.

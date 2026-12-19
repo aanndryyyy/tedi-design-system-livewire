@@ -34,14 +34,11 @@
     navigate. A per-step `disabled` always wins. Picking the step that is
     already active only closes the list — upstream's `goTo` returns early on it.
 
-    THE STEP LIST. Upstream renders it in `SheetModal`, an internal, unexported
-    bottom-sheet variant of its React `Modal` that it describes as temporary
-    until its users "migrate to the public compound `Sheet`". This package's
-    modal is Angular's, which has no bottom-sheet layout, so the list is
-    rendered in `tedi:sheet` — the public compound sheet, ported from
-    Angular's own sheet since Angular 10.0.0 — with a default header carrying
-    the title and close button. `sheet-modal.module.scss` is
-    therefore not vendored. The list itself is `tedi:vertical-stepper`.
+    THE STEP LIST. Upstream renders it in the public compound `Sheet` (React
+    22, #1057; before that in the internal Modal-backed `SheetModal`): a
+    default header with the title and a close button, the list in the body,
+    and the sheet's drag handle. Here that is `tedi:sheet`, ported from
+    Angular's sheet. The list itself is `tedi:vertical-stepper`.
     Within it a step with sub-steps keeps its title as the expand toggle (the
     Angular item has one control there, not two), so on such a step picking
     the title expands it rather than navigating.
@@ -256,7 +253,7 @@
     @endif
 
     @if ($showStepList)
-        <tedi:sheet-content :show-handle="false">
+        <tedi:sheet-content>
             <tedi:sheet-header :title="$labelModalHeading" variant="default" close-button />
             <tedi:sheet-body>
                 <tedi:vertical-stepper :aria-label="$labelModalHeading">
