@@ -230,6 +230,17 @@ class MapComponentsTest extends TestCase
 
     // -- Map button ---------------------------------------------------------------
 
+    public function test_map_button_loading_description_follows_the_consumers_own_ids(): void
+    {
+        $html = Blade::render('<tedi:map-button is-loading aria-describedby="hint">Text</tedi:map-button>');
+
+        $this->assertMatchesRegularExpression('/aria-describedby="hint tedi-map-button-loading-[0-9a-f]+"/', $this->tag($html, 'tedi-map-button--default'));
+
+        $idle = Blade::render('<tedi:map-button aria-describedby="hint">Text</tedi:map-button>');
+        $this->assertStringContainsString('aria-describedby="hint"', $idle);
+        $this->assertStringNotContainsString('Loading', $idle);
+    }
+
     public function test_map_button_markup_matches_upstream(): void
     {
         $html = Blade::render('<tedi:map-button id="b1" class="mine">Text</tedi:map-button>');
@@ -295,8 +306,15 @@ class MapComponentsTest extends TestCase
 
         $button = $this->tag($html, 'tedi-map-button--default');
         $this->assertStringContainsString('aria-disabled="true"', $button);
-        $this->assertStringContainsString('aria-busy="true"', $button);
+        // React 22 (#1110): no aria-busy; described by the loading label instead.
+        $this->assertStringNotContainsString('aria-busy', $button);
+        $this->assertMatchesRegularExpression('/aria-describedby="(tedi-map-button-loading-[0-9a-f]+)"/', $button);
+        preg_match('/aria-describedby="([^"]+)"/', $button, $m);
+        $this->assertStringContainsString('<span id="'.$m[1].'" aria-hidden="true" class="sr-only">Loading</span>', $html);
         $this->assertStringContainsString('x-on:click.capture="$event.stopImmediatePropagation(); $event.preventDefault()"', $button);
+        $this->assertStringContainsString('x-on:auxclick.capture="$event.stopImmediatePropagation(); $event.preventDefault()"', $button);
+        // The spinner is decorative.
+        $this->assertStringContainsString('aria-hidden="true"', $this->tag($html, 'tedi-spinner'));
         $this->assertStringContainsString('wire:click="save"', $button);
         // CSS Modules drop `--loading`: the module has no rule for it.
         $this->assertMissingClass('tedi-map-button--loading', $html, 'tedi-map-button');

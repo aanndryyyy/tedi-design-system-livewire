@@ -282,4 +282,5 @@ return [
     "leftPanelOpen" => "Ava paneel",
     "leftPanelClose" => "Sulge paneel",
     "baseMapSelection.transparency" => "Nähtavus",
+    "button.loading" => "Laadimine",
 ];

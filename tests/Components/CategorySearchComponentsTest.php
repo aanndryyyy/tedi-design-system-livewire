@@ -167,6 +167,17 @@ class CategorySearchComponentsTest extends TestCase
         $this->assertGreaterThan(strpos($after, '<input name="name">'), strpos($after, '<p>Message</p>'));
     }
 
+    /** React 22 (#1110, #1265): no aria-busy; aria-disabled and a loading description while validating. */
+    public function test_search_button_loading_state_is_described_not_busy(): void
+    {
+        $html = $this->render();
+
+        $this->assertMatchesRegularExpression('#<button[^>]*type="submit"[^>]*x-bind:aria-disabled="validatingFilters \? \'true\' : null"#s', $html);
+        $this->assertStringNotContainsString('aria-busy', $html);
+        $this->assertSame(1, preg_match('#x-bind:aria-describedby="validatingFilters \? \'(tedi-category-search-loading-[0-9a-f]+)\' : null"#', $html, $m));
+        $this->assertStringContainsString('<template x-if="validatingFilters"><span id="'.$m[1].'" aria-hidden="true" class="sr-only">Loading</span></template>', $html);
+    }
+
     public function test_text_category_has_no_form(): void
     {
         $html = Blade::render('<tedi:category-search :categories="[[\'id\' => \'a\', \'label\' => \'A\']]"><tedi:category-search-category category="a"><x-slot:results>R</x-slot:results></tedi:category-search-category></tedi:category-search>');

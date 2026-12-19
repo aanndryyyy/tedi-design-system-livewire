@@ -61,6 +61,7 @@
     $resolvedLabels = \Tedi\Livewire\Tedi::categorySearchLabels($labels);
     $buttonSize = $size === 'small' ? 'small' : 'default';
     $idJs = \Illuminate\Support\Js::from($categoryId);
+    $loadingDescriptionId = \Tedi\Livewire\Tedi::id('tedi-category-search-loading');
 @endphp
 
 <div
@@ -94,19 +95,23 @@
                 <tedi:button variant="secondary" :size="$buttonSize" :disabled="$disabled" x-on:click="clearSearch()">{{ $resolvedLabels['clear'] }}</tedi:button>
                 {{-- React's isLoading Button while validateFilters is pending:
                      still focusable and submittable (submitFilters swallows the
-                     submit), aria-disabled and aria-busy, the label hidden behind
-                     an 18px spinner. tedi:button has no loading state, so its
+                     submit), aria-disabled, the label hidden behind an 18px
+                     spinner and, since React 22 (#1110), no aria-busy but a
+                     description: the visually hidden `button.loading` text.
+                     The assertive announcement on the switch into loading is
+                     not ported. tedi:button has no loading state, so its
                      disabled colours are applied inline. --}}
                 <tedi:button
                     type="submit"
                     :size="$buttonSize"
                     :disabled="$disabled"
                     x-bind:aria-disabled="validatingFilters ? 'true' : null"
-                    x-bind:aria-busy="validatingFilters ? 'true' : null"
+                    x-bind:aria-describedby="validatingFilters ? '{{ $loadingDescriptionId }}' : null"
                     x-bind:style="validatingFilters ? 'position: relative; color: var(--button-main-disabled-general-text); background: var(--button-main-disabled-general-background); border-color: var(--button-main-disabled-general-border)' : ''"
                 >
                     <span x-bind:style="validatingFilters ? 'visibility: hidden' : ''">{{ $resolvedLabels['search'] }}</span>
                     <tedi:spinner :size="18" x-show="validatingFilters" style="display: none; position: absolute; inset: 0; margin: auto; stroke: currentcolor" />
+                    <template x-if="validatingFilters"><span id="{{ $loadingDescriptionId }}" aria-hidden="true" class="sr-only">{{ __('tedi::tedi.button.loading') }}</span></template>
                 </tedi:button>
             </div>
         </form>

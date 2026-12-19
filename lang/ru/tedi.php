@@ -282,4 +282,5 @@ return [
     "leftPanelOpen" => "Открыть панель",
     "leftPanelClose" => "Закрыть панель",
     "baseMapSelection.transparency" => "Видимость",
+    "button.loading" => "Загрузка",
 ];
