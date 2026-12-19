@@ -44,14 +44,16 @@ class Tedi
     /**
      * Formats a byte count the way the language writes it — `"0,9 MB"` in
      * Estonian, `"0,9 МБ"` in Russian, `"0.9 MB"` in English. Port of
-     * angular/src/tedi/utils/file.util.ts `formatFileSize()` (Angular 10.0.0).
+     * angular/src/tedi/utils/file.util.ts `formatFileSize()` (Angular 11.0.0).
      *
      * Upstream calls `Intl.NumberFormat(lang, { style: 'unit', … })`. That is
      * restated here for the three languages TEDI ships, so the package does not
      * need ext-intl: the same unit labels, decimal separator, digit grouping
-     * (Estonian groups from five digits) and at most one fraction digit, with
-     * bytes in the narrow form (`100B` in English). Magnitudes stay binary, so a
-     * kilobyte is 1024 bytes while the unit reads `kB`.
+     * (Estonian groups from five digits) and at most one fraction digit, units
+     * up to TB, with bytes in the narrow form. Angular 11 puts a no-break space
+     * before every unit, so English bytes read `512 B` rather than Intl's
+     * `512B`. Magnitudes stay binary, so a kilobyte is 1024 bytes while the
+     * unit reads `kB`.
      *
      * `$locale` defaults to the app locale; anything other than en / et / ru
      * falls back to Estonian, as the translation service does upstream.
@@ -70,13 +72,14 @@ class Tedi
             $bytes < 1024 => [$bytes, 0],
             $bytes < 1024 ** 2 => [$bytes / 1024, 1],
             $bytes < 1024 ** 3 => [$bytes / 1024 ** 2, 2],
-            default => [$bytes / 1024 ** 3, 3],
+            $bytes < 1024 ** 4 => [$bytes / 1024 ** 3, 3],
+            default => [$bytes / 1024 ** 4, 4],
         };
 
         $units = [
-            'en' => ['B', 'kB', 'MB', 'GB'],
-            'et' => ['B', 'kB', 'MB', 'GB'],
-            'ru' => ['Б', 'кБ', 'МБ', 'ГБ'],
+            'en' => ['B', 'kB', 'MB', 'GB', 'TB'],
+            'et' => ['B', 'kB', 'MB', 'GB', 'TB'],
+            'ru' => ['Б', 'кБ', 'МБ', 'ГБ', 'ТБ'],
         ][$lang];
         [$decimal, $group, $minGrouping] = [
             'en' => ['.', ',', 4],
@@ -90,8 +93,9 @@ class Tedi
         $integer = strlen((string) $whole) >= $minGrouping ? number_format($whole, 0, '', $group) : (string) $whole;
         $number = $integer.($fraction ? $decimal.$fraction : '');
 
-        // Narrow bytes: no space in English, a plain space elsewhere.
-        $separator = $unit === 0 && $lang === 'en' ? '' : ' ';
+        // Intl's space everywhere, except narrow English bytes, which Intl
+        // writes without one and upstream joins with a no-break space.
+        $separator = $unit === 0 && $lang === 'en' ? "\u{00A0}" : ' ';
 
         return $number.$separator.$units[$unit];
     }

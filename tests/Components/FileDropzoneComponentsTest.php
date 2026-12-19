@@ -336,9 +336,61 @@ class FileDropzoneComponentsTest extends TestCase
         $this->assertSame(2, preg_match_all('/<tedi-icon[^>]*>close</s', $html));
         $this->assertSame(2, preg_match_all('/<tedi-icon[^>]*>delete</s', $html));
 
-        // Only an explicit false marks a file rejected.
+        // An explicit false marks a file rejected; `isValid => true` alone does not.
         $valid = $this->render(":files=\"[['name' => 'a.pdf', 'isValid' => true]]\"");
         $this->assertStringNotContainsString('tedi-attachment--error', $valid);
+    }
+
+    /** isRejectedFile() (Angular 11): a file that only carries an `error` is rejected too. */
+    public function test_a_file_with_only_an_error_is_rejected(): void
+    {
+        $html = $this->withPrototypes(":files=\"[['name' => 'a.pdf'], ['name' => 'b.pdf', 'error' => 'Üleslaadimine ebaõnnestus']]\"");
+
+        preg_match_all('#<span class="tedi-attachment__title">([^<]+)</span>#', $html, $m);
+        $this->assertSame(['b.pdf', 'a.pdf'], array_slice($m[1], 0, 2));
+        $this->assertSame(1, $this->clientState($html)['invalidCount']);
+        // The prototype template holds a rejected row of its own; count outside it.
+        $rows = preg_replace('#\s*<template x-ref="prototypes".*?</template>#s', '', $html);
+        $this->assertSame(1, substr_count($rows, 'tedi-attachment tedi-attachment--error'));
+    }
+
+    /** zoneClass (Angular 11): classes for the drop zone alone. */
+    public function test_zone_class_lands_on_the_zone_only(): void
+    {
+        $html = $this->render('zone-class="kitsas" error="Viga" :files="'.self::TWO.'"');
+
+        $this->assertSame(
+            ['tedi-file-dropzone__zone', 'kitsas', 'tedi-file-dropzone__zone--invalid'],
+            $this->classesOf($html, 'tedi-file-dropzone__zone'),
+        );
+        $this->assertSame(1, substr_count($html, 'kitsas'));
+    }
+
+    /** upload-results.ts: the labels the client announces upload results with, and what it follows files by. */
+    public function test_upload_result_labels_and_tracked_files(): void
+    {
+        $html = $this->withPrototypes(":files=\"[['id' => 'x1', 'name' => 'a.pdf', 'size' => 10, 'isLoading' => true], ['name' => 'b.pdf', 'error' => 'Viga']]\"");
+        $config = $this->alpineConfig($html);
+
+        $this->assertSame(trans_choice('tedi::tedi.file-upload.uploaded', 1, ['files' => ':files', 'count' => ':count']), $config['labels']['uploaded']);
+        $this->assertSame(trans_choice('tedi::tedi.file-upload.uploaded', 2, ['files' => ':files', 'count' => ':count']), $config['labels']['uploadedPlural']);
+        $this->assertSame(__('tedi::tedi.file-upload.upload-failed', ['file' => ':file']), $config['labels']['uploadFailed']);
+
+        $this->assertSame([
+            ['id' => 'x1', 'name' => 'a.pdf', 'size' => 10, 'isLoading' => true],
+            ['name' => 'b.pdf', 'isLoading' => false, 'error' => 'Viga'],
+        ], $this->clientState($html)['files']);
+    }
+
+    /** The dev-mode asterisk warning runs only for a required zone, and only with app.debug. */
+    public function test_required_warning_follows_app_debug(): void
+    {
+        config(['app.debug' => true]);
+        $this->assertTrue($this->alpineConfig($this->render('required'))['warnRequired']);
+        $this->assertFalse($this->alpineConfig($this->render())['warnRequired']);
+
+        config(['app.debug' => false]);
+        $this->assertFalse($this->alpineConfig($this->render('required'))['warnRequired']);
     }
 
     public function test_file_size_shows_only_with_show_file_size(): void

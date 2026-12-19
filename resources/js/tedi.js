@@ -47,6 +47,7 @@
  *   src/skip-links.js         tediSkipLinks — focus the element a skip link names, closing an open mobile sidenav
  *   src/file-dropzone.js      tediFileDropzone — the TEDI-Ready dropzone's selection pipeline (duplicates, accept / maxSize / validator, rejected files), drag and drop, label naming, announcements and focus after removal
  *   src/file-selection.js     the pure helpers file-upload and file-dropzone share (accept matching, rejection summary, input files)
+ *   src/upload-results.js     no Alpine: file-upload's and file-dropzone's upload-result messages (uploaded / failed) from two looks at the server's list
  *   src/inline-edit.js        tediInlineEdit — enter, commit and cancel an inline edit: keys, focus-out, revert, focus return
  *   src/scroll-spy.js         tediScrollSpy — which section is being read (a TOC's activeId) and scrollToSection(id)
  *   src/text-editor.js        tediTextEditor — the text editor's LOADER only: imports dist/tedi-text-editor.js

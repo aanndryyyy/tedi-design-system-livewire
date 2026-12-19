@@ -3732,6 +3732,68 @@
     }
   }
 
+  // resources/js/src/upload-results.js
+  var countBy = (items) => {
+    var _a2;
+    const counts = /* @__PURE__ */ new Map();
+    for (const item of items) counts.set(item, ((_a2 = counts.get(item)) != null ? _a2 : 0) + 1);
+    return counts;
+  };
+  var detailKeyOf = (file) => `${file.name}/${file.size}/${file.lastModified}`;
+  var uploadKeysOf = (files) => {
+    const named = files.filter((file) => file.id == null && file.name != null);
+    const names = countBy(named.map((file) => file.name));
+    const details = countBy(named.map(detailKeyOf));
+    return files.map((file) => {
+      if (file.id != null) return [`id:${file.id}`];
+      if (file.name == null) return [];
+      const keys = [];
+      if (details.get(detailKeyOf(file)) === 1) keys.push(`detail:${detailKeyOf(file)}`);
+      if (names.get(file.name) === 1) keys.push(`name:${file.name}`);
+      return keys;
+    });
+  };
+  var uploadStateOf = (file) => ({
+    loading: !!file.isLoading,
+    invalid: file.isValid === false || !!file.error
+  });
+  var uploadChange = (before, now) => {
+    if (!before || now.loading) return void 0;
+    if (now.invalid && (before.loading || !before.invalid)) return "failed";
+    if (!now.invalid && before.loading) return "uploaded";
+    return void 0;
+  };
+  function uploadResultsMessage(seen, files, labels) {
+    const uploaded = [];
+    const failed = [];
+    const next = /* @__PURE__ */ new Map();
+    const keys = uploadKeysOf(files);
+    files.forEach((file, index) => {
+      var _a2;
+      const fileKeys = keys[index];
+      const now = uploadStateOf(file);
+      const quoted = `'${(_a2 = file.name) != null ? _a2 : ""}'`;
+      const before = fileKeys.map((key) => seen.get(key)).find(Boolean);
+      const change = uploadChange(before, now);
+      if (change === "failed") {
+        failed.push(
+          [(labels.uploadFailed || "").replace(":file", quoted), file.error ? String(file.error).replace(/[\s.]+$/, "") : ""].filter(Boolean).join(". ")
+        );
+      } else if (change === "uploaded") {
+        uploaded.push(quoted);
+      }
+      fileKeys.forEach((key) => next.set(key, now));
+    });
+    seen.clear();
+    next.forEach((state, key) => seen.set(key, state));
+    if (uploaded.length) {
+      const one = labels.uploaded || "";
+      const other = labels.uploadedPlural || one;
+      failed.push((uploaded.length === 1 ? one : other).replace(":files", uploaded.join(", ")).replace(":count", String(uploaded.length)));
+    }
+    return failed.join(". ") || void 0;
+  }
+
   // resources/js/src/file-upload.js
   var CLIENT = "data-tedi-file-upload-client";
   function fileUpload(config = {}) {
@@ -3746,6 +3808,9 @@
     } = config;
     const acceptTokens2 = acceptTokens(accept);
     const keepsRejected = !!keepRejectedFiles && !!multiple;
+    const uploadStates = /* @__PURE__ */ new Map();
+    let pendingSelection = null;
+    let pendingResults = [];
     return {
       _addTimeout: null,
       _offMorph: null,
@@ -3767,6 +3832,7 @@
         const input = this.$refs.input;
         this._held = input ? Array.from(input.files || []) : [];
         this._serverCount = this._state().count;
+        this._trackUploads();
         this._listen(this._root, "click", (event) => {
           if (event.target === this.$refs.input) this._held = Array.from(event.target.files || []);
         });
@@ -3804,7 +3870,7 @@
         if (!input || event.target !== input) return;
         const selected = Array.from(input.files || []);
         if (!selected.length) return;
-        const listed = new Set([...this._held, ...this._rejected.map((entry) => entry.file)].map(fileIdentity));
+        const listed = new Set(multiple ? [...this._held, ...this._rejected.map((entry) => entry.file)].map(fileIdentity) : []);
         const duplicates = [];
         const fresh = [];
         for (const file of selected) (listed.has(fileIdentity(file)) ? duplicates : fresh).push(file);
@@ -3843,8 +3909,27 @@
         }
         this.apply();
         clearTimeout(this._addTimeout);
-        const message = messages.join(". ");
-        this._addTimeout = setTimeout(() => announce(message, "assertive"), ADD_ANNOUNCE_DELAY);
+        pendingSelection = messages.join(". ");
+        this._addTimeout = setTimeout(() => this._announce(pendingSelection), ADD_ANNOUNCE_DELAY);
+      },
+      /**
+       * Every announcement goes out here: the text, then any upload results
+       * queued behind a selection message. A removal supersedes a pending
+       * selection message; the results queued behind it are still read.
+       */
+      _announce(text) {
+        const message = [text, ...pendingResults].filter(Boolean).join(". ");
+        clearTimeout(this._addTimeout);
+        pendingSelection = null;
+        pendingResults = [];
+        if (message) announce(message, "polite");
+      },
+      /** upload-results.js against the server's list; announced or queued. */
+      _trackUploads() {
+        const message = uploadResultsMessage(uploadStates, this._state().files, labels);
+        if (!message) return;
+        if (pendingSelection === null) this._announce(message);
+        else pendingResults.push(message);
       },
       /** isAcceptedType() + the size check (file-selection.js). */
       _reasons(file) {
@@ -3909,8 +3994,7 @@
         if (!this._rejected.length && !this._state().invalidCount) this._selectionError = null;
       },
       _afterUserRemoval(message) {
-        clearTimeout(this._addTimeout);
-        announce(message, "polite");
+        this._announce(message);
         this.$nextTick(() => {
           var _a2;
           return (_a2 = this.$refs.add) == null ? void 0 : _a2.focus();
@@ -3929,15 +4013,16 @@
         this._ownRemoval = false;
         this.applyLabel();
         this.apply();
+        this._trackUploads();
       },
       /** The server render's state, refreshed by every morph. */
       _state() {
         var _a2;
         const raw = (_a2 = this.$refs.prototypes) == null ? void 0 : _a2.dataset.state;
         try {
-          return __spreadValues({ count: 0, invalidCount: 0, describedBy: [] }, raw ? JSON.parse(raw) : {});
+          return __spreadValues({ count: 0, invalidCount: 0, describedBy: [], files: [] }, raw ? JSON.parse(raw) : {});
         } catch (error) {
-          return { count: 0, invalidCount: 0, describedBy: [] };
+          return { count: 0, invalidCount: 0, describedBy: [], files: [] };
         }
       },
       _prototype(name) {
@@ -4003,6 +4088,7 @@
         const success = document.getElementById(`${inputId}-success`);
         if (success && root.contains(success)) success.hidden = !!clientError;
         const invalid = !!state.invalid || !!clientError;
+        this._setOrRemove(this.$refs.add, "aria-invalid", invalid ? "true" : null);
         if (field && field.classList.contains("tedi-field-surface")) {
           field.classList.toggle("tedi-field-surface--invalid", invalid);
           field.classList.toggle("tedi-field-surface--valid", !invalid && !!state.valid);
@@ -6984,10 +7070,11 @@
   var FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
   function withFreeNames(listedNames, incoming, extensions) {
     const taken = new Set(listedNames.map((name) => name.toLowerCase()));
-    return incoming.map((file) => {
+    const copies = /* @__PURE__ */ new Map();
+    incoming.forEach((file) => {
       if (!taken.has(file.name.toLowerCase())) {
         taken.add(file.name.toLowerCase());
-        return file;
+        return;
       }
       const lower = file.name.toLowerCase();
       const configured = extensions.filter((candidate) => lower.endsWith(candidate)).sort((a, b) => b.length - a.length)[0];
@@ -7004,12 +7091,14 @@
       const renamed = new File([file], name, { type: file.type, lastModified: file.lastModified });
       if (file.webkitRelativePath) {
         Object.defineProperty(renamed, "webkitRelativePath", {
-          value: file.webkitRelativePath.replace(/[^/]+$/, name),
+          // A callback, so a `$` in the name is not read as a replacement pattern.
+          value: file.webkitRelativePath.replace(/[^/]+$/, () => name),
           configurable: true
         });
       }
-      return renamed;
+      copies.set(file, renamed);
     });
+    return copies;
   }
   var hasFiles = (event) => {
     var _a2;
@@ -7025,11 +7114,17 @@
       duplicates = "skip",
       validator = null,
       required = false,
+      warnRequired = false,
       labels = {}
     } = config;
     const acceptTokens2 = acceptTokens(accept);
     const extensions = acceptTokens2.filter((token) => token.startsWith("."));
     const keepsRejected = !!keepRejectedFiles && !!multiple;
+    const duplicateStrategy = !multiple && duplicates === "rename" ? "skip" : duplicates;
+    const uploadStates = /* @__PURE__ */ new Map();
+    let pendingSelection = null;
+    let pendingResults = [];
+    let warnedWithoutAsterisk = false;
     return {
       dragDepth: 0,
       _addTimeout: null,
@@ -7051,6 +7146,7 @@
         const input = this.$refs.input;
         this._held = input ? Array.from(input.files || []) : [];
         this._serverCount = this._state().count;
+        this._trackUploads();
         this._listen(this._root, "click", (event) => {
           if (event.target === this.$refs.input && !this._livewireAppends()) this._held = Array.from(event.target.files || []);
         });
@@ -7124,21 +7220,29 @@
       },
       // -- the pipeline -------------------------------------------------------
       handleSelection(event) {
+        var _a2;
         const input = this.$refs.input;
         if (!input || event.target !== input) return;
         const selected = Array.from(input.files || []);
         if (!selected.length) return;
         const { duplicates: skipped, fresh } = this._resolveDuplicates(selected);
+        const checked = fresh.map((file) => {
+          const reasons = rejectionReasons(file, acceptTokens2, maxSize);
+          const message = runValidator(this._root, validator, file, "tedi:file-dropzone");
+          return { file, reasons, message, isValid: !reasons.length && !message };
+        });
+        const freeNames = duplicateStrategy === "rename" ? withFreeNames(
+          this._listedNames(),
+          checked.filter((entry) => entry.isValid || keepsRejected).map((entry) => entry.file),
+          extensions
+        ) : null;
         const rejections = [];
         const accepted = [];
         const rejected = [];
-        for (const file of fresh) {
-          const rejection2 = {
-            name: file.name,
-            reasons: rejectionReasons(file, acceptTokens2, maxSize),
-            message: runValidator(this._root, validator, file, "tedi:file-dropzone")
-          };
-          if (!rejection2.reasons.length && !rejection2.message) {
+        for (const { file: picked, reasons, message, isValid } of checked) {
+          const file = (_a2 = freeNames == null ? void 0 : freeNames.get(picked)) != null ? _a2 : picked;
+          const rejection2 = { name: file.name, reasons, message };
+          if (isValid) {
             accepted.push(file);
           } else {
             rejections.push(rejection2);
@@ -7149,7 +7253,7 @@
         const trimmed = !multiple && accepted.length > 1 ? single : null;
         if (accepted.length) {
           this._held = multiple ? [...this._retained(accepted), ...accepted] : [single];
-          if (multiple && duplicates === "replace") this._rejected = this._retainedRejected(accepted);
+          if (multiple && duplicateStrategy === "replace") this._rejected = this._retainedRejected(accepted);
           setInputFiles(input, multiple && this._livewireAppends() ? accepted : this._held);
         } else {
           setInputFiles(input, this._held);
@@ -7173,8 +7277,23 @@
         }
         this.apply();
         clearTimeout(this._addTimeout);
-        const message = messages.join(". ");
-        this._addTimeout = setTimeout(() => announce(message, "assertive"), ADD_ANNOUNCE_DELAY);
+        pendingSelection = messages.join(". ");
+        this._addTimeout = setTimeout(() => this._announce(pendingSelection), ADD_ANNOUNCE_DELAY);
+      },
+      /** Every announcement: the text, then the upload results queued behind a selection message. */
+      _announce(text) {
+        const message = [text, ...pendingResults].filter(Boolean).join(". ");
+        clearTimeout(this._addTimeout);
+        pendingSelection = null;
+        pendingResults = [];
+        if (message) announce(message, "polite");
+      },
+      /** upload-results.js against the server's list; announced or queued. */
+      _trackUploads() {
+        const message = uploadResultsMessage(uploadStates, this._state().files, labels);
+        if (!message) return;
+        if (pendingSelection === null) this._announce(message);
+        else pendingResults.push(message);
       },
       /** Whether Livewire's `wire:model` binds the input (and so appends uploads). */
       _livewireAppends() {
@@ -7193,10 +7312,7 @@
         return [...this._state().names, ...this._held.map((file) => file.name), ...this._rejected.map((entry) => entry.file.name)];
       },
       _resolveDuplicates(selected) {
-        if (duplicates === "rename") {
-          return { duplicates: [], fresh: withFreeNames(this._listedNames(), selected, extensions) };
-        }
-        if (duplicates === "replace") return { duplicates: [], fresh: selected };
+        if (duplicateStrategy !== "skip") return { duplicates: [], fresh: selected };
         const listed = new Set([...this._held, ...this._rejected.map((entry) => entry.file)].map((file) => fileIdentityWithPath(file)));
         return {
           duplicates: selected.filter((file) => listed.has(fileIdentityWithPath(file))),
@@ -7205,7 +7321,7 @@
       },
       /** `retained()`: with `replace`, only a file that passed displaces its namesake. */
       _retained(accepted) {
-        if (duplicates !== "replace") return this._held;
+        if (duplicateStrategy !== "replace") return this._held;
         const displaced = new Set(accepted.map((file) => file.name.toLowerCase()));
         return this._held.filter((file) => !displaced.has(file.name.toLowerCase()));
       },
@@ -7252,8 +7368,7 @@
         if (serverCount <= 0 && !this._rejected.length) this._selectionError = null;
       },
       _announceRemoval(name) {
-        clearTimeout(this._addTimeout);
-        announce((labels.removed || "").replace(":file", name || ""), "polite");
+        this._announce((labels.removed || "").replace(":file", name || ""));
       },
       _rows() {
         return Array.from(this._root.querySelectorAll(".tedi-file-dropzone__file"));
@@ -7294,6 +7409,7 @@
         this._ownRemoval = false;
         this.applyLabel();
         this.apply();
+        this._trackUploads();
         if (this._pendingFocus !== null) {
           const index = this._pendingFocus;
           this._pendingFocus = null;
@@ -7303,7 +7419,7 @@
       /** The server render's state, refreshed by every morph. */
       _state() {
         var _a2;
-        const fallback = { count: 0, invalidCount: 0, names: [], describedBy: [] };
+        const fallback = { count: 0, invalidCount: 0, names: [], files: [], describedBy: [] };
         const raw = (_a2 = this.$refs.prototypes) == null ? void 0 : _a2.dataset.state;
         try {
           return __spreadValues(__spreadValues({}, fallback), raw ? JSON.parse(raw) : {});
@@ -7405,6 +7521,17 @@
         this._label = label || null;
         const ids = label ? [label.id, `${inputId}-instructions`, required ? `${inputId}-required` : null].filter(Boolean) : [];
         this._setOrRemove(this.$refs.zone, "aria-labelledby", ids.join(" ") || null);
+        this._warnWithoutAsterisk(label);
+      },
+      // Required fields are marked with an asterisk everywhere, and here only
+      // the label can carry it. A label that is not a `tedi:form.label` is
+      // left to draw its own. Upstream warns in dev mode; here, when the
+      // server rendered with `app.debug`.
+      _warnWithoutAsterisk(label) {
+        const hasAsterisk = !!label && (!label.classList.contains("tedi-label") || !!label.querySelector(".tedi-label--required"));
+        if (!warnRequired || warnedWithoutAsterisk || !required || hasAsterisk) return;
+        warnedWithoutAsterisk = true;
+        console.warn("[tedi:file-dropzone] `required` needs a visible `tedi:form.label` marked `required`, which carries the asterisk.");
       },
       _listen(target, type, handler) {
         target.addEventListener(type, handler, true);

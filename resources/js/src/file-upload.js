@@ -1,6 +1,7 @@
 // File upload — the client half of `tedi:file-upload`.
 //
-// Port of angular/src/tedi/components/form/file-upload/file-upload.component.ts.
+// Port of angular/src/tedi/components/form/file-upload/file-upload.component.ts
+// and upload-results.ts (Angular 11.0.0).
 // The file LIST stays server state: `files` is rendered by Blade, and a
 // Livewire `wire:model` on the native input uploads what the input holds (or a
 // native form submit sends it). What runs here is everything upstream does
@@ -11,8 +12,10 @@
 //     listener runs before any listener on the input itself, whatever the
 //     registration order, so the files are filtered before Livewire's
 //     `wire:model` handler (or a consumer's `x-on:change`) reads them:
-//       * duplicates — a file whose name, size and mtime match one the field
-//         already holds — are skipped (upstream's `fileIdentity`);
+//       * in a multiple field, duplicates — a file whose name, size and mtime
+//         match one the field already holds — are skipped (upstream's
+//         `fileIdentity`). A single-file field takes the same file again, so
+//         a failed upload can be retried (Angular 11);
 //       * each fresh file is checked against `accept` (extension, exact MIME
 //         type or `type/*`, as the browser reads it), `maxSize` and the
 //         optional `validator`, and every rule it breaks is recorded;
@@ -40,11 +43,19 @@
 //     `error` (". "), turns the surface invalid, hides the success text, and
 //     joins the add button's `aria-describedby`, as upstream's `errorText()`.
 //   - Announcements, through the root-level regions of `announcer.js`
-//     (upstream's ToastAnnouncerService): a selection announces its rejection
-//     summary, the skipped duplicates and the files added — assertive and 300ms
-//     late (ADD_ANNOUNCE_DELAY), because closing the file dialog leaves the
-//     screen reader busy; the clear button and a tag's remove button announce
-//     politely and move focus to the add button.
+//     (upstream's ToastAnnouncerService), all polite: a selection announces its
+//     rejection summary, the skipped duplicates and the files added, 300ms late
+//     (ADD_ANNOUNCE_DELAY), because a message inserted while the file dialog
+//     closes is lost; the clear button and a tag's remove button announce at
+//     once and move focus to the add button, superseding a pending selection
+//     message.
+//   - UPLOAD RESULTS (upload-results.js): the server's file list is compared
+//     with the last one seen on every Livewire morph, and a file whose
+//     `isLoading` cleared is announced as uploaded, or as failed when it is
+//     invalid by then (or turned invalid). A result that arrives while a
+//     selection message is still waiting out the dialog is queued behind it,
+//     apart from it, so a newer selection or a removal replaces the selection
+//     text only.
 //   - openPicker() and the label lookup (upstream's `afterRenderEffect`): the
 //     `label` whose `for` is the input id gets an id when it has none, and
 //     names the add button and, read-only, the list.
@@ -77,7 +88,8 @@
 //   labels           — the translated strings, placeholders left in. Each
 //                      count-worded message has a one-file form and an
 //                      `…Plural` one: added, extensionRejected, sizeRejected,
-//                      duplicatesSkipped; plus removed, cleared.
+//                      duplicatesSkipped, uploaded; plus removed, cleared,
+//                      uploadFailed.
 
 import { announce, ensureRegions } from './announcer.js';
 import {
@@ -91,6 +103,7 @@ import {
     runValidator,
     setInputFiles,
 } from './file-selection.js';
+import { uploadResultsMessage } from './upload-results.js';
 
 /** Marks the nodes this behaviour inserted, so `apply()` can find them again. */
 const CLIENT = 'data-tedi-file-upload-client';
@@ -110,6 +123,12 @@ export function fileUpload(config = {}) {
 
     // A single-file field cannot keep a rejected file: see the header.
     const keepsRejected = !!keepRejectedFiles && !!multiple;
+
+    // Upstream's `uploadStates`, `pendingSelection` and `pendingResults`.
+    // In the closure: they are no Alpine state (CONVENTIONS.md §8).
+    const uploadStates = new Map();
+    let pendingSelection = null;
+    let pendingResults = [];
 
     return {
         _addTimeout: null,
@@ -134,6 +153,7 @@ export function fileUpload(config = {}) {
             const input = this.$refs.input;
             this._held = input ? Array.from(input.files || []) : [];
             this._serverCount = this._state().count;
+            this._trackUploads();
 
             this._listen(this._root, 'click', (event) => {
                 if (event.target === this.$refs.input) this._held = Array.from(event.target.files || []);
@@ -181,7 +201,10 @@ export function fileUpload(config = {}) {
             const selected = Array.from(input.files || []);
             if (!selected.length) return;
 
-            const listed = new Set([...this._held, ...this._rejected.map((entry) => entry.file)].map(identity));
+            // A single-file field swaps its file for the one picked, the same
+            // file included, so a failed upload can be retried. Only a list
+            // skips repeats.
+            const listed = new Set(multiple ? [...this._held, ...this._rejected.map((entry) => entry.file)].map(identity) : []);
             const duplicates = [];
             const fresh = [];
             for (const file of selected) (listed.has(identity(file)) ? duplicates : fresh).push(file);
@@ -229,9 +252,35 @@ export function fileUpload(config = {}) {
 
             this.apply();
 
+            // Delayed, because a message inserted while the file dialog closes
+            // is lost in the transition. Polite, so it does not cut off the
+            // name of the control that receives focus.
             clearTimeout(this._addTimeout);
-            const message = messages.join('. ');
-            this._addTimeout = setTimeout(() => announce(message, 'assertive'), ADD_ANNOUNCE_DELAY);
+            pendingSelection = messages.join('. ');
+            this._addTimeout = setTimeout(() => this._announce(pendingSelection), ADD_ANNOUNCE_DELAY);
+        },
+
+        /**
+         * Every announcement goes out here: the text, then any upload results
+         * queued behind a selection message. A removal supersedes a pending
+         * selection message; the results queued behind it are still read.
+         */
+        _announce(text) {
+            const message = [text, ...pendingResults].filter(Boolean).join('. ');
+
+            clearTimeout(this._addTimeout);
+            pendingSelection = null;
+            pendingResults = [];
+            if (message) announce(message, 'polite');
+        },
+
+        /** upload-results.js against the server's list; announced or queued. */
+        _trackUploads() {
+            const message = uploadResultsMessage(uploadStates, this._state().files, labels);
+            if (!message) return;
+
+            if (pendingSelection === null) this._announce(message);
+            else pendingResults.push(message);
         },
 
         /** isAcceptedType() + the size check (file-selection.js). */
@@ -309,8 +358,7 @@ export function fileUpload(config = {}) {
         },
 
         _afterUserRemoval(message) {
-            clearTimeout(this._addTimeout);
-            announce(message, 'polite');
+            this._announce(message);
             this.$nextTick(() => this.$refs.add?.focus());
         },
 
@@ -330,15 +378,16 @@ export function fileUpload(config = {}) {
 
             this.applyLabel();
             this.apply();
+            this._trackUploads();
         },
 
         /** The server render's state, refreshed by every morph. */
         _state() {
             const raw = this.$refs.prototypes?.dataset.state;
             try {
-                return { count: 0, invalidCount: 0, describedBy: [], ...(raw ? JSON.parse(raw) : {}) };
+                return { count: 0, invalidCount: 0, describedBy: [], files: [], ...(raw ? JSON.parse(raw) : {}) };
             } catch (error) {
-                return { count: 0, invalidCount: 0, describedBy: [] };
+                return { count: 0, invalidCount: 0, describedBy: [], files: [] };
             }
         },
 
@@ -416,8 +465,10 @@ export function fileUpload(config = {}) {
             const success = document.getElementById(`${inputId}-success`);
             if (success && root.contains(success)) success.hidden = !!clientError;
 
-            // The surface's state modifiers, when the field paints it.
+            // The surface's state modifiers, when the field paints it, and the
+            // add button's `aria-invalid` (Angular 11).
             const invalid = !!state.invalid || !!clientError;
+            this._setOrRemove(this.$refs.add, 'aria-invalid', invalid ? 'true' : null);
             if (field && field.classList.contains('tedi-field-surface')) {
                 field.classList.toggle('tedi-field-surface--invalid', invalid);
                 field.classList.toggle('tedi-field-surface--valid', !invalid && !!state.valid);

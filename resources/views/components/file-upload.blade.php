@@ -1,8 +1,8 @@
 {{--
     TEDI File Upload — DOCUMENTED SUBSET.
     Port of angular/src/tedi/components/form/file-upload/
-    {file-upload.component.ts,html}, file-upload.types.ts and
-    utils/file.util.ts (Angular 10).
+    {file-upload.component.ts,html}, file-upload.types.ts, upload-results.ts
+    and utils/file.util.ts (Angular 11.0.0).
 
     Angular's selector is the element `tedi-file-upload`, so per CONVENTIONS.md
     §4 the root is that literal element, carrying the host classes:
@@ -31,6 +31,10 @@
 
     `isValid => false` renders the danger tag and the screen-reader
     "(Invalid file)" note; `isLoading` the tag spinner, with no remove button.
+    Clearing `isLoading` on a later render announces the file as uploaded, or
+    as failed when it is invalid by then (`isValid => false` or an `error`);
+    files are followed by `id`, else by `name` (with `size` and
+    `lastModified` when names repeat), so give them one of those.
     `removeAttributes` is this port's: it is forwarded to that file's tag
     remove button, and `clear-attributes` to the clear button (the
     `$attributes->only([])->merge()` idiom, CONVENTIONS.md §6), because
@@ -39,7 +43,9 @@
 
     THE SELECTION PIPELINE RUNS ON THE CLIENT (`tediFileUpload`,
     resources/js/src/file-upload.js), before Livewire sees the files: a
-    capture-phase `change` listener on the root skips duplicates, checks
+    capture-phase `change` listener on the root skips duplicates (in a
+    multiple field; a single-file field takes the same file again, for a
+    retry), checks
     `accept` / `max-size` / `validator`, and rewrites `input.files` to the
     accepted files — appended to the previous selection when `multiple`, so
     Livewire uploads the whole list (re-uploading the earlier files), and a
@@ -73,7 +79,10 @@
     upstream's announcements — the rejections, skipped duplicates and
     `file-upload.added` on a selection, `file-upload.cleared` and
     `file-upload.removed` on the clear and remove buttons, which also move
-    focus to the add button. Upstream clears `input.value` after each
+    focus to the add button, and the upload results above — all polite.
+    The clear button says "Remove" ("Eemalda"); while files show as tags,
+    each with a remove button of its own, its accessible name is
+    `file-upload.remove-all` (Angular 11). Upstream clears `input.value` after each
     selection; here the input is the value (`wire:model` and a native submit
     both read it), so only the clear button resets it.
 
@@ -213,7 +222,9 @@
     )));
 
     $failedLabel = __('tedi::tedi.file-upload.failed');
-    $clearLabel = __('tedi::tedi.clear');
+    $removeLabel = __('tedi::tedi.remove');
+    // Each tag has a remove button of its own, so the clear button says it takes all.
+    $clearLabel = $showTags ? __('tedi::tedi.file-upload.remove-all') : $removeLabel;
 
     // Our handler and a consumer's `x-on:click` / `@click` both run: merging
     // them as-is would let the consumer's replace ours (an attribute bag keeps
@@ -237,6 +248,7 @@
     [$extensionRejected, $extensionRejectedPlural] = $choice('extension-rejected');
     [$sizeRejected, $sizeRejectedPlural] = $choice('size-rejected');
     [$duplicatesSkipped, $duplicatesSkippedPlural] = $choice('duplicates-skipped');
+    [$uploaded, $uploadedPlural] = $choice('uploaded');
 
     $alpine = \Illuminate\Support\Js::from([
         'inputId' => $inputId,
@@ -256,6 +268,9 @@
             'duplicatesSkippedPlural' => $duplicatesSkippedPlural,
             'removed' => __('tedi::tedi.file-upload.removed'),
             'cleared' => __('tedi::tedi.file-upload.cleared'),
+            'uploaded' => $uploaded,
+            'uploadedPlural' => $uploadedPlural,
+            'uploadFailed' => __('tedi::tedi.file-upload.upload-failed', ['file' => ':file']),
         ],
     ]);
 
@@ -265,6 +280,16 @@
     $clientState = json_encode([
         'count' => $fileCount,
         'invalidCount' => count(array_filter($files, fn ($file) => ($file['isValid'] ?? null) === false)),
+        // What upload-results.js follows the files by, and their upload state.
+        'files' => array_map(fn ($file) => array_filter([
+            'id' => $file['id'] ?? null,
+            'name' => isset($file['name']) ? (string) $file['name'] : null,
+            'size' => $file['size'] ?? null,
+            'lastModified' => $file['lastModified'] ?? null,
+            'isLoading' => (bool) ($file['isLoading'] ?? false),
+            'isValid' => $file['isValid'] ?? null,
+            'error' => filled($file['error'] ?? null) ? (string) $file['error'] : null,
+        ], fn ($value) => $value !== null), $files),
         'error' => $errorText,
         'success' => $successText !== null,
         'hint' => $hintText !== null,
@@ -289,8 +314,9 @@
                 variant="neutral"
                 icon-start="close"
                 class="tedi-file-upload__clear"
+                :aria-label="$clearLabel"
                 {{ $attributes->only([])->merge($clearButtonAttributes) }}
-            >{{ $clearLabel }}</tedi:button>
+            >{{ $removeLabel }}</tedi:button>
         @else
             <tedi:closing-button
                 size="small"
@@ -367,6 +393,7 @@
                 :size="$stacked ? 'default' : 'small'"
                 icon-start="file_upload"
                 :disabled="$disabled"
+                :aria-invalid="$invalid ? 'true' : null"
                 :aria-describedby="$describedBy !== [] ? implode(' ', $describedBy) : null"
                 x-ref="add"
                 x-on:click="openPicker()"
