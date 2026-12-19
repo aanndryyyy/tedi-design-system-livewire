@@ -78,7 +78,7 @@
     $selected = (bool) $selected || (bool) $isActive;
     $hasSubmenu = $hasSubmenu ?? ($key !== null || isset($submenu));
     $key = $hasSubmenu ? ($key ?? \Tedi\Livewire\Tedi::id('item')) : $key;
-    $jsKey = \Illuminate\Support\Js::from($key);
+    $jsKey = \Illuminate\Support\Js::from((string) $key);
     $panelKey = $panelId.'-'.$key;
     $isInline = $submenuFit === 'content' && $hasSubmenu && isset($submenu);
 

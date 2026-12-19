@@ -173,8 +173,8 @@ class SidenavComponentsTest extends TestCase
 
     public function test_collapse_button_needs_collapsible_desktop(): void
     {
-        $this->assertStringNotContainsString('tedi-sidenav__collapse', Blade::render('<tedi:sidenav>x</tedi:sidenav>'));
-        $this->assertStringNotContainsString('tedi-sidenav__collapse', Blade::render('<tedi:sidenav collapsible mobile>x</tedi:sidenav>'));
+        $this->assertMissingClass('tedi-sidenav__collapse', Blade::render('<tedi:sidenav>x</tedi:sidenav>'), 'tedi-sidenav__collapse');
+        $this->assertMissingClass('tedi-sidenav__collapse', Blade::render('<tedi:sidenav collapsible mobile>x</tedi:sidenav>'), 'tedi-sidenav__collapse');
     }
 
     public function test_floating_collapse_hides_behind_a_header_while_expanded(): void
@@ -183,7 +183,7 @@ class SidenavComponentsTest extends TestCase
 
         $html = Blade::render('<tedi:sidenav collapsible>'.$header.'</tedi:sidenav>');
         $this->assertMatchesRegularExpression('/<tedi-tooltip\s+x-show="\(! true \|\| tediSidenavCollapsed\)[^"]*" style="display: none"/', $html);
-        $this->assertStringContainsString('tedi-sidenav-header__collapse', $html);
+        $this->assertHasClass('tedi-sidenav-header__collapse', $html, 'tedi-sidenav-header__collapse');
 
         $html = Blade::render('<tedi:sidenav collapsible default-collapsed>'.$header.'</tedi:sidenav>');
         $this->assertDoesNotMatchRegularExpression('/<tedi-tooltip\s+x-show="\(! true[^"]*" style="display: none"/', $html);

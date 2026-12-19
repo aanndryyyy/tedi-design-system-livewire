@@ -37,7 +37,7 @@
     id="{{ $panelId }}-{{ $for }}"
     {{ $attributes->class(['tedi-top-nav__submenu']) }}
     data-top-nav-panel="{{ $for }}"
-    x-show="isOpen({{ \Illuminate\Support\Js::from($for) }})"
+    x-show="isOpen({{ \Illuminate\Support\Js::from((string) $for) }})"
     @unless ($open) x-cloak @endunless
 >
     <div class="tedi-top-nav__submenu-inner" @style(['max-width: '.$resolvedMaxWidth => $resolvedMaxWidth !== null])>

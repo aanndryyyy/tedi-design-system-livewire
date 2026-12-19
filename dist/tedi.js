@@ -4166,7 +4166,7 @@
       const change = uploadChange(before, now);
       if (change === "failed") {
         failed.push(
-          [(labels.uploadFailed || "").replace(":file", quoted), file.error ? String(file.error).replace(/[\s.]+$/, "") : ""].filter(Boolean).join(". ")
+          [(labels.uploadFailed || "").replace(":file", () => quoted), file.error ? String(file.error).replace(/[\s.]+$/, "") : ""].filter(Boolean).join(". ")
         );
       } else if (change === "uploaded") {
         uploaded.push(quoted);
@@ -4178,7 +4178,7 @@
     if (uploaded.length) {
       const one = labels.uploaded || "";
       const other = labels.uploadedPlural || one;
-      failed.push((uploaded.length === 1 ? one : other).replace(":files", uploaded.join(", ")).replace(":count", String(uploaded.length)));
+      failed.push((uploaded.length === 1 ? one : other).replace(":files", () => uploaded.join(", ")).replace(":count", String(uploaded.length)));
     }
     return failed.join(". ") || void 0;
   }

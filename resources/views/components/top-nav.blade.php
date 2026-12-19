@@ -81,7 +81,7 @@
         'tedi-top-nav--text-small' => $textSize === 'small',
         'tedi-top-nav--submenu-text-small' => $submenuTextSize === 'small',
     ]) }}
-    x-data="tediTopNav({{ \Illuminate\Support\Js::from(['openKey' => $openKey, 'submenuFit' => $submenuFit]) }})"
+    x-data="tediTopNav({{ \Illuminate\Support\Js::from(['openKey' => $openKey === null ? null : (string) $openKey, 'submenuFit' => $submenuFit]) }})"
 >
     <nav
         class="tedi-top-nav__nav"

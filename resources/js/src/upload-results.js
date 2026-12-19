@@ -77,7 +77,7 @@ export function uploadResultsMessage(seen, files, labels) {
 
         if (change === 'failed') {
             failed.push(
-                [(labels.uploadFailed || '').replace(':file', quoted), file.error ? String(file.error).replace(/[\s.]+$/, '') : '']
+                [(labels.uploadFailed || '').replace(':file', () => quoted), file.error ? String(file.error).replace(/[\s.]+$/, '') : '']
                     .filter(Boolean)
                     .join('. '),
             );
@@ -94,7 +94,7 @@ export function uploadResultsMessage(seen, files, labels) {
     if (uploaded.length) {
         const one = labels.uploaded || '';
         const other = labels.uploadedPlural || one;
-        failed.push((uploaded.length === 1 ? one : other).replace(':files', uploaded.join(', ')).replace(':count', String(uploaded.length)));
+        failed.push((uploaded.length === 1 ? one : other).replace(':files', () => uploaded.join(', ')).replace(':count', String(uploaded.length)));
     }
 
     return failed.join('. ') || undefined;
