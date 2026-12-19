@@ -1,0 +1,1 @@
+The 3rd level's parent ("Tervise ajalugu" → "Haiguslugu") has its own page; it decides how the 3rd level opens. On desktop it stays a link and a separate › button opens the 3rd level in a secondary sidenav; on mobile the whole row drills into its own view, with the parent link as the first row.

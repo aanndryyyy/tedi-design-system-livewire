@@ -1,0 +1,1 @@
+The 3rd level's parent ("Tervise ajalugu" → "Haiguslugu") is a group title; it decides how the 3rd level opens. On desktop the whole row opens it in a secondary sidenav beside the nav; on mobile it drills into its own view.
