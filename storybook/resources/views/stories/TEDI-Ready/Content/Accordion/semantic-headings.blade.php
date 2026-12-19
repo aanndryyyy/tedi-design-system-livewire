@@ -1,6 +1,6 @@
 @storybook([
     'name' => 'Semantic Headings',
-    'order' => 9,
+    'order' => 10,
     'status' => 'stable',
     'args' => [],
     'argTypes' => [],

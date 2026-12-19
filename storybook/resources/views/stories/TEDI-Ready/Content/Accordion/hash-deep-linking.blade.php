@@ -1,6 +1,6 @@
 @storybook([
     'name' => 'Hash Deep Linking',
-    'order' => 8,
+    'order' => 9,
     'status' => 'stable',
     'args' => [],
     'argTypes' => [],
