@@ -1204,4 +1204,20 @@ class AwareTest extends TestCase
         $this->assertStringContainsString('style="max-width: 1280px"', $this->footerBottomInner(':max-width="1280"'));
         $this->assertStringContainsString('style="max-width: 80rem"', $this->footerBottomInner('max-width="80rem"'));
     }
+
+    /** `behavior` (Angular 11): the item's `@aware` fallback equals the group's `toggle` default. */
+    public function test_button_group_button_reads_the_groups_behavior(): void
+    {
+        $item = '<tedi:button-group-button value="a" label="A" :selected="true" />';
+
+        $tabs = Blade::render('<tedi:button-group behavior="tabs">'.$item.'</tedi:button-group>');
+        $this->assertStringContainsString('role="tab"', $tabs);
+        $this->assertStringContainsString('aria-selected="true"', $tabs);
+
+        foreach (['<tedi:button-group>'.$item.'</tedi:button-group>', '<tedi:button-group behavior="toggle">'.$item.'</tedi:button-group>'] as $template) {
+            $html = Blade::render($template);
+            $this->assertStringNotContainsString('role="tab"', $html);
+            $this->assertStringContainsString('aria-pressed="true"', $html);
+        }
+    }
 }

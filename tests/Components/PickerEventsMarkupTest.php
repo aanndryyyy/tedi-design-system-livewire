@@ -218,47 +218,55 @@ class PickerEventsMarkupTest extends TestCase
 
     // -- date-time-field ---------------------------------------------------------
 
-    public function test_date_time_field_time_pickers_show_the_values_time(): void
+    public function test_date_time_field_time_pickers_show_the_drafts_time(): void
     {
         $single = Blade::render('<tedi:date-time-field :open="true" value="2026-01-01 10:45" />');
         $this->assertStringContainsString('data-value="10:45"', $single);
 
+        // timeOf(): no date, or a date still waiting for its time, is no time (Angular 11).
         $none = Blade::render('<tedi:date-time-field :open="true" />');
-        // getTimeOf(undefined) is 00:00.
-        $this->assertStringContainsString('data-value="00:00"', $none);
+        $this->assertStringContainsString('data-value=""', $none);
+        $this->assertStringContainsString('data-value=""', Blade::render('<tedi:date-time-field :open="true" value="2026-01-01 10:45" draft="2026-01-03" />'));
 
         $range = Blade::render('<tedi:date-time-field :open="true" mode="range" :value="[\'from\' => \'2026-01-01 09:15\', \'to\' => \'2026-01-05 18:30\']" />');
-        $this->assertMatchesRegularExpression('/data-time-kind="from".*?data-value="09:15"/s', $range);
-        $this->assertMatchesRegularExpression('/data-time-kind="to".*?data-value="18:30"/s', $range);
+        $this->assertMatchesRegularExpression('/<div[^>]*data-value="09:15"[^>]*data-time-kind="from"/s', $range);
+        $this->assertMatchesRegularExpression('/<div[^>]*data-value="18:30"[^>]*data-time-kind="to"/s', $range);
     }
 
     public function test_date_time_field_available_times_render_the_slot_grid(): void
     {
-        $html = Blade::render('<tedi:date-time-field :open="true" time-variant="grid" :available-times="[\'09:00\', \'09:30\']" />');
+        $html = Blade::render('<tedi:date-time-field :open="true" :available-times="[\'09:00\', \'09:30\']" />');
         $this->assertSame(2, substr_count($html, 'type="radio"'));
         $this->assertStringContainsString('tedi-radio-card--hide-indicator', $html);
 
-        // Multi-step: radio cards with their dot, as upstream's `radio` grid variant.
+        // Multi-step: radio cards with their dot, upstream's `radio` grid variant.
         $multi = Blade::render('<tedi:date-time-field :open="true" layout="multi-step" step="time" :available-times="[\'09:00\']" />');
         $this->assertStringNotContainsString('tedi-radio-card--hide-indicator', $multi);
 
-        // No times: the wheel, as upstream falls back to.
-        $this->assertStringContainsString('data-unit="hour"', Blade::render('<tedi:date-time-field :open="true" time-variant="grid" :available-times="[]" />'));
+        // `[]` offers no times (Angular): the slot grid's empty message, not the wheel.
+        $empty = Blade::render('<tedi:date-time-field :open="true" :available-times="[]" />');
+        $this->assertStringNotContainsString('data-unit="hour"', $empty);
+        $this->assertStringContainsString('tedi-time-picker__empty', $empty);
     }
 
-    public function test_date_time_field_step_links_and_popup_overlay(): void
+    public function test_date_time_field_step_buttons_and_overlay(): void
     {
-        $date = Blade::render('<tedi:date-time-field :open="true" layout="multi-step" />');
+        $date = Blade::render('<tedi:date-time-field :open="true" layout="multi-step" value="2026-01-01 10:00" />');
         $this->assertMatchesRegularExpression('/<button[^>]*data-date-time-field-step="time"/s', $date);
         $time = Blade::render('<tedi:date-time-field :open="true" layout="multi-step" step="time" value="2026-01-01 10:00" />');
         $this->assertMatchesRegularExpression('/<button[^>]*data-date-time-field-step="date"/s', $time);
 
-        $popup = $this->element('/<div class="tedi-date-time-field__popup"[^>]*>/s', $date);
-        $this->assertStringContainsString('x-show="! fieldOverlayHidden"', $popup);
-        $this->assertStringContainsString('tedi-date-time-field-close', html_entity_decode($popup));
+        $overlay = $this->element('/<div class="tedi-date-time-field__overlay"[^>]*>/s', $date);
+        $this->assertStringContainsString('x-show="! fieldOverlayHidden"', $overlay);
+        $this->assertStringContainsString('tedi-date-time-field-close', html_entity_decode($overlay));
+        $this->assertStringContainsString('"maxHeight":true', html_entity_decode(str_replace('\\u0022', '"', $overlay)));
 
         $grid = Blade::render('<tedi:date-time-field :open="true" view="months" current-month="2030-05-01" />');
         $this->assertStringContainsString('tedi-calendar-month-grid', $grid);
+
+        $switch = Blade::render('<tedi:date-time-field :open="true" mode="range" range-time-layout="button-group" :available-times="[\'09:00\']" />');
+        $this->assertMatchesRegularExpression('/<button[^>]*data-date-time-field-range-end="from"/s', $switch);
+        $this->assertMatchesRegularExpression('/<button[^>]*data-date-time-field-range-end="to"/s', $switch);
     }
 
     /** The events are installed by the bundle itself, once, with no Alpine scope. */
@@ -270,7 +278,7 @@ class PickerEventsMarkupTest extends TestCase
             'tedi-calendar-select', 'tedi-calendar-prev', 'tedi-calendar-next', 'tedi-calendar-view-change',
             'tedi-date-field-open', 'tedi-date-field-close', 'tedi-date-field-clear', 'tedi-date-field-tag-remove', 'tedi-date-field-input',
             'tedi-time-picker-select', 'tedi-time-field-open', 'tedi-time-field-close', 'tedi-time-field-clear',
-            'tedi-date-time-field-open', 'tedi-date-time-field-close', 'tedi-date-time-field-clear', 'tedi-date-time-field-step', 'tedi-date-time-field-input',
+            'tedi-date-time-field-open', 'tedi-date-time-field-close', 'tedi-date-time-field-clear', 'tedi-date-time-field-step', 'tedi-date-time-field-range-end', 'tedi-date-time-field-input',
             'tedi-date-picker-open', 'tedi-date-picker-close', 'tedi-date-picker-select', 'tedi-date-picker-clear', 'tedi-date-picker-navigate', 'tedi-date-picker-input',
         ] as $event) {
             $this->assertStringContainsString($event, $js, $event);

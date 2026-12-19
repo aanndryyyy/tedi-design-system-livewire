@@ -87,15 +87,6 @@
 <tedi:multi-value-field name="v" :values="['A']" disabled />
 <tedi:multi-value-field name="v" label="Väärtused" label-modifiers="nowrap" :values="['A']" show-clear-on-interaction />
 
-{{-- Form / DateTimeField — all four panel layouts --}}
-<tedi:date-time-field :open="true" display="01.01.2026 10:00" />
-<tedi:date-time-field :open="true" mode="range" />
-<tedi:date-time-field :open="true" layout="multi-step" />
-<tedi:date-time-field :open="true" layout="multi-step" step="time" value="2026-01-01 10:00" />
-<tedi:date-time-field :open="true" :available-times="['09:00', '09:30']" time-variant="grid" />
-<tedi:date-time-field />
-<tedi:date-time-field display="01.01.2026 10:00" :clearable="false" />
-
 {{-- Navigation / CardStepper (react/src/tedi/components/navigation/card-stepper) --}}
 @php
     $cardSteps = [

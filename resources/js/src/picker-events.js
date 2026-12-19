@@ -38,10 +38,16 @@
 //   tedi-date-field-input      the typed text, on `change`. detail { value }.
 //
 //   tedi-time-picker-select    an hour, a minute, a slot or a list item.
-//                              detail { value: 'HH:mm', committed }:
-//                              upstream's selectHour() / selectMinute() /
-//                              selectSlot(); `committed` is its
-//                              `selectionCommitted` (a minute, slot or item).
+//                              detail { value: 'HH:mm', committed, byPointer,
+//                              confirmed }: upstream's selectHour() /
+//                              selectMinute() / selectSlot(); `committed` is
+//                              its `selectionCommitted` (a minute, slot or
+//                              item). For a slot, `byPointer` says the pick
+//                              was a pointer press (a press on the slot that
+//                              is already selected picks it again), and
+//                              `confirmed` that it was Enter / Space on the
+//                              slot — the date-time field's SlotPickSource /
+//                              reclickedSlot() / confirmedSlot().
 //   tedi-time-field-open /     the clock icon, or the input with
 //   tedi-time-field-close      `picker-trigger="input"`, as the date field's.
 //   tedi-time-field-clear      the clear button.
@@ -49,8 +55,11 @@
 //   tedi-date-time-field-open / the calendar icon of tedi:date-time-field,
 //   -close / -clear            and its clear button (Escape and an outside
 //                              press close through tediFieldOverlay).
-//   tedi-date-time-field-step  the multi-step "Select time" / "Back" links.
-//                              detail { step: 'time' | 'date' }.
+//   tedi-date-time-field-step  the multi-step "Select time" / Next and Back
+//                              buttons. detail { step: 'time' | 'date',
+//                              width }: `width` is the panel's width in px
+//                              when moving to the time step (dateStepWidth).
+//   tedi-date-time-field-range-end  a range switch tab. detail { end }.
 //   tedi-date-time-field-input the typed text, on `change`.
 //
 //   tedi-date-picker-open /    the deprecated tedi:date-picker's toggle (and
@@ -274,8 +283,7 @@ function panelShown(root, selector) {
 
 function onDateFieldClick(event) {
     var root = event.target.closest('.tedi-date-field');
-    // `tedi:date-time-field` wraps its date input in the same shell.
-    if (!root || root.closest('.tedi-date-time-field__container')) return;
+    if (!root) return;
 
     var icon = event.target.closest('.tedi-date-input__icon');
     var input = event.target.closest('.tedi-date-input__input');
@@ -308,7 +316,7 @@ function onDateFieldClick(event) {
 function onDateFieldChange(event) {
     var input = event.target.closest && event.target.closest('.tedi-date-input__input');
     var root = input && input.closest('.tedi-date-field');
-    if (!root || root.closest('.tedi-date-time-field__container')) return;
+    if (!root) return;
 
     dispatch(input, 'tedi-date-field-input', { value: input.value });
 }
@@ -316,14 +324,14 @@ function onDateFieldChange(event) {
 // ---- Date time field --------------------------------------------------------
 
 function onDateTimeFieldClick(event) {
-    var root = event.target.closest('.tedi-date-time-field__container');
+    var root = event.target.closest('tedi-date-time-field');
     if (!root) return;
 
-    // handleIconClick(): toggles the popup.
+    // handleIconClick(): toggles the popover; the modal only opens from here.
     var icon = event.target.closest('.tedi-date-input__icon');
     if (icon) {
         if (inactive(icon)) return;
-        if (panelShown(root, '.tedi-date-time-field__popup')) {
+        if (panelShown(root, '.tedi-date-time-field__overlay')) {
             dispatch(icon, 'tedi-date-time-field-close', { reason: 'button' });
         } else {
             dispatch(icon, 'tedi-date-time-field-open', { trigger: 'button' });
@@ -337,16 +345,55 @@ function onDateTimeFieldClick(event) {
         return;
     }
 
-    // The multi-step layout's "Select time" / "Back" links: setStep().
+    // goToTimeStep() / goToDateStep(): the step's trigger is gone after the
+    // swap, so focus moves into the new step — the time picker (else the
+    // range tab, a slot, the Back button), or the calendar's active day.
     var step = event.target.closest('[data-date-time-field-step]');
     if (step && root.contains(step)) {
-        dispatch(step, 'tedi-date-time-field-step', { step: step.getAttribute('data-date-time-field-step') });
+        if (inactive(step)) return;
+        var next = step.getAttribute('data-date-time-field-step');
+        var panel = step.closest('.tedi-date-time-field__overlay, .tedi-modal-content, .tedi-date-time-field-modal');
+        var content = panel && panel.classList.contains('tedi-date-time-field__overlay')
+            ? panel
+            : root.querySelector('.tedi-date-time-field-modal__content');
+        dispatch(step, 'tedi-date-time-field-step', {
+            step: next,
+            width: next === 'time' && content ? content.offsetWidth + 'px' : null,
+        });
+        refocusAfterRender(root, function () {
+            var scope = root.querySelector('.tedi-date-time-field__overlay:not([style*="display: none"])')
+                || root.querySelector('.tedi-date-time-field-modal');
+            if (!scope) return null;
+
+            // focusTimeStep(): the picker's active item first, then
+            // focusTimeStepFallback()'s order — first match wins, in order.
+            var order = next === 'time'
+                ? ['.tedi-time-picker input:checked', '.tedi-time-picker input:not([disabled])', '.tedi-time-picker [data-unit="hour"]', '[role="tab"][aria-selected="true"]', '.tedi-date-time-field__time-back', '.tedi-date-time-field-modal__back']
+                : ['[role="grid"] [tabindex="0"]', '[role="grid"] button:not([disabled])'];
+            for (var i = 0; i < order.length; i++) {
+                var found = scope.querySelector(order[i]);
+                if (found) return found;
+            }
+
+            return null;
+        });
+        return;
+    }
+
+    // The range switch's tabs: [(active)]="activeRangeEnd".
+    var tab = event.target.closest('[data-date-time-field-range-end]');
+    if (tab && root.contains(tab)) {
+        var end = tab.getAttribute('data-date-time-field-range-end');
+        dispatch(tab, 'tedi-date-time-field-range-end', { end: end });
+        refocusAfterRender(root, function () {
+            return root.querySelector('[data-date-time-field-range-end="' + end + '"]');
+        });
     }
 }
 
 function onDateTimeFieldChange(event) {
     var input = event.target.closest && event.target.closest('.tedi-date-input__input');
-    var root = input && input.closest('.tedi-date-time-field__container');
+    var root = input && input.closest('tedi-date-time-field');
     if (!root) return;
 
     dispatch(input, 'tedi-date-time-field-input', { value: input.value });
@@ -458,11 +505,54 @@ function onTimePickerClick(event) {
         // selectHour(): keep the minute, else :00.
         dispatch(item, 'tedi-time-picker-select', { value: text + ':' + (current ? current[2] : '00'), committed: false });
     } else {
-        // selectMinute(): with no value, the hour the wheel is parked on (12).
-        dispatch(item, 'tedi-time-picker-select', { value: (current ? current[1] : '12') + ':' + text, committed: true });
+        // selectMinute(): with no value, the hour the wheel is parked on
+        // (12, or the allowed hour nearest to it with `min-time` / `max-time`).
+        var parked = root.querySelector('[data-unit="hour"] .tedi-time-picker__item--selected');
+        dispatch(item, 'tedi-time-picker-select', { value: (current ? current[1] : (parked ? parked.textContent.trim() : '12')) + ':' + text, committed: true });
     }
 
     if (minutes) minutes.focus({ preventScroll: true });
+}
+
+// SlotPickSource: radio arrow keys select as they move, so only a pointer
+// press counts as a decision (WCAG 3.2.2). The press is remembered on
+// `pointerdown` and read once by the `change` (or, for the slot that is
+// already selected, which fires no `change`, by the `click`) after it.
+var slotPointer = null;
+
+function onSlotPointerdown(event) {
+    var card = event.target instanceof Element && event.target.closest('.tedi-time-picker__grid label, .tedi-time-picker__grid input[type="radio"]');
+    var radio = card && (card.matches('input') ? card : card.querySelector('input[type="radio"]'));
+    slotPointer = radio ? { radio: radio, wasChecked: radio.checked } : null;
+}
+
+function takeSlotPointer(radio) {
+    var byPointer = !!slotPointer && slotPointer.radio === radio;
+    slotPointer = null;
+
+    return byPointer;
+}
+
+// reclickedSlot(): a press on the selected slot fires no `change`.
+function onSlotClick(event) {
+    var radio = event.target;
+    if (!(radio instanceof Element) || !radio.matches('.tedi-time-picker__grid input[type="radio"]')) return;
+    if (!slotPointer || slotPointer.radio !== radio || !slotPointer.wasChecked) return;
+    var root = radio.closest('.tedi-time-picker');
+    if (!root || root.classList.contains('tedi-time-picker--disabled') || radio.disabled) return;
+    slotPointer = null;
+    dispatch(radio, 'tedi-time-picker-select', { value: radio.value, committed: true, byPointer: true, confirmed: false });
+}
+
+// confirmedSlot(): Enter or Space on a slot radio confirms it.
+function onSlotKeydown(event) {
+    slotPointer = null;
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    var radio = event.target;
+    if (!(radio instanceof Element) || !radio.matches('.tedi-time-picker__grid input[type="radio"]') || radio.disabled) return;
+    var root = radio.closest('.tedi-time-picker');
+    if (!root || root.classList.contains('tedi-time-picker--disabled') || !radio.value) return;
+    dispatch(radio, 'tedi-time-picker-select', { value: radio.value, committed: true, byPointer: false, confirmed: true });
 }
 
 function onTimePickerChange(event) {
@@ -474,7 +564,7 @@ function onTimePickerChange(event) {
 
     // selectSlot()
     var value = radio.value;
-    dispatch(radio, 'tedi-time-picker-select', { value: value, committed: true });
+    dispatch(radio, 'tedi-time-picker-select', { value: value, committed: true, byPointer: takeSlotPointer(radio), confirmed: false });
     refocusAfterRender(root, function () {
         return Array.prototype.filter.call(root.querySelectorAll('input[type="radio"]'), function (r) {
             return r.value === value;
@@ -538,9 +628,12 @@ export function installPickerEvents() {
         onTimeFieldClick(event);
         onDateTimeFieldClick(event);
         onDatePickerClick(event);
+        onSlotClick(event);
     });
 
     document.addEventListener('keydown', onDatePickerKeydown);
+    document.addEventListener('keydown', onSlotKeydown, true);
+    document.addEventListener('pointerdown', onSlotPointerdown, true);
 
     document.addEventListener('change', function (event) {
         if (!(event.target instanceof Element)) return;

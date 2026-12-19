@@ -1532,6 +1532,10 @@
         panel.style.top = "0px";
         panel.style.right = "auto";
         panel.style.bottom = "auto";
+        if (cfg.maxHeight) {
+          var hostRect = (host || anchor).getBoundingClientRect();
+          panel.style.maxHeight = Math.max(window.innerHeight - hostRect.bottom - 8, hostRect.top - 8) + "px";
+        }
         var triggerRect = anchor.getBoundingClientRect();
         var panelRect = panel.getBoundingClientRect();
         var panelStyle = window.getComputedStyle(panel);
@@ -1710,7 +1714,7 @@
   }
   function onDateFieldClick(event) {
     var root = event.target.closest(".tedi-date-field");
-    if (!root || root.closest(".tedi-date-time-field__container")) return;
+    if (!root) return;
     var icon = event.target.closest(".tedi-date-input__icon");
     var input = event.target.closest(".tedi-date-input__input");
     var trigger = icon ? "button" : input && root.getAttribute("data-calendar-trigger") === "input" ? "input" : null;
@@ -1736,16 +1740,16 @@
   function onDateFieldChange(event) {
     var input = event.target.closest && event.target.closest(".tedi-date-input__input");
     var root = input && input.closest(".tedi-date-field");
-    if (!root || root.closest(".tedi-date-time-field__container")) return;
+    if (!root) return;
     dispatch(input, "tedi-date-field-input", { value: input.value });
   }
   function onDateTimeFieldClick(event) {
-    var root = event.target.closest(".tedi-date-time-field__container");
+    var root = event.target.closest("tedi-date-time-field");
     if (!root) return;
     var icon = event.target.closest(".tedi-date-input__icon");
     if (icon) {
       if (inactive(icon)) return;
-      if (panelShown(root, ".tedi-date-time-field__popup")) {
+      if (panelShown(root, ".tedi-date-time-field__overlay")) {
         dispatch(icon, "tedi-date-time-field-close", { reason: "button" });
       } else {
         dispatch(icon, "tedi-date-time-field-open", { trigger: "button" });
@@ -1759,12 +1763,38 @@
     }
     var step = event.target.closest("[data-date-time-field-step]");
     if (step && root.contains(step)) {
-      dispatch(step, "tedi-date-time-field-step", { step: step.getAttribute("data-date-time-field-step") });
+      if (inactive(step)) return;
+      var next = step.getAttribute("data-date-time-field-step");
+      var panel = step.closest(".tedi-date-time-field__overlay, .tedi-modal-content, .tedi-date-time-field-modal");
+      var content = panel && panel.classList.contains("tedi-date-time-field__overlay") ? panel : root.querySelector(".tedi-date-time-field-modal__content");
+      dispatch(step, "tedi-date-time-field-step", {
+        step: next,
+        width: next === "time" && content ? content.offsetWidth + "px" : null
+      });
+      refocusAfterRender(root, function() {
+        var scope = root.querySelector('.tedi-date-time-field__overlay:not([style*="display: none"])') || root.querySelector(".tedi-date-time-field-modal");
+        if (!scope) return null;
+        var order = next === "time" ? [".tedi-time-picker input:checked", ".tedi-time-picker input:not([disabled])", '.tedi-time-picker [data-unit="hour"]', '[role="tab"][aria-selected="true"]', ".tedi-date-time-field__time-back", ".tedi-date-time-field-modal__back"] : ['[role="grid"] [tabindex="0"]', '[role="grid"] button:not([disabled])'];
+        for (var i = 0; i < order.length; i++) {
+          var found = scope.querySelector(order[i]);
+          if (found) return found;
+        }
+        return null;
+      });
+      return;
+    }
+    var tab = event.target.closest("[data-date-time-field-range-end]");
+    if (tab && root.contains(tab)) {
+      var end = tab.getAttribute("data-date-time-field-range-end");
+      dispatch(tab, "tedi-date-time-field-range-end", { end });
+      refocusAfterRender(root, function() {
+        return root.querySelector('[data-date-time-field-range-end="' + end + '"]');
+      });
     }
   }
   function onDateTimeFieldChange(event) {
     var input = event.target.closest && event.target.closest(".tedi-date-input__input");
-    var root = input && input.closest(".tedi-date-time-field__container");
+    var root = input && input.closest("tedi-date-time-field");
     if (!root) return;
     dispatch(input, "tedi-date-time-field-input", { value: input.value });
   }
@@ -1839,9 +1869,39 @@
     if (column.getAttribute("data-unit") === "hour") {
       dispatch(item, "tedi-time-picker-select", { value: text + ":" + (current2 ? current2[2] : "00"), committed: false });
     } else {
-      dispatch(item, "tedi-time-picker-select", { value: (current2 ? current2[1] : "12") + ":" + text, committed: true });
+      var parked = root.querySelector('[data-unit="hour"] .tedi-time-picker__item--selected');
+      dispatch(item, "tedi-time-picker-select", { value: (current2 ? current2[1] : parked ? parked.textContent.trim() : "12") + ":" + text, committed: true });
     }
     if (minutes) minutes.focus({ preventScroll: true });
+  }
+  var slotPointer = null;
+  function onSlotPointerdown(event) {
+    var card = event.target instanceof Element && event.target.closest('.tedi-time-picker__grid label, .tedi-time-picker__grid input[type="radio"]');
+    var radio = card && (card.matches("input") ? card : card.querySelector('input[type="radio"]'));
+    slotPointer = radio ? { radio, wasChecked: radio.checked } : null;
+  }
+  function takeSlotPointer(radio) {
+    var byPointer = !!slotPointer && slotPointer.radio === radio;
+    slotPointer = null;
+    return byPointer;
+  }
+  function onSlotClick(event) {
+    var radio = event.target;
+    if (!(radio instanceof Element) || !radio.matches('.tedi-time-picker__grid input[type="radio"]')) return;
+    if (!slotPointer || slotPointer.radio !== radio || !slotPointer.wasChecked) return;
+    var root = radio.closest(".tedi-time-picker");
+    if (!root || root.classList.contains("tedi-time-picker--disabled") || radio.disabled) return;
+    slotPointer = null;
+    dispatch(radio, "tedi-time-picker-select", { value: radio.value, committed: true, byPointer: true, confirmed: false });
+  }
+  function onSlotKeydown(event) {
+    slotPointer = null;
+    if (event.key !== "Enter" && event.key !== " ") return;
+    var radio = event.target;
+    if (!(radio instanceof Element) || !radio.matches('.tedi-time-picker__grid input[type="radio"]') || radio.disabled) return;
+    var root = radio.closest(".tedi-time-picker");
+    if (!root || root.classList.contains("tedi-time-picker--disabled") || !radio.value) return;
+    dispatch(radio, "tedi-time-picker-select", { value: radio.value, committed: true, byPointer: false, confirmed: true });
   }
   function onTimePickerChange(event) {
     var radio = event.target;
@@ -1849,7 +1909,7 @@
     var root = radio.closest(".tedi-time-picker");
     if (!root || root.classList.contains("tedi-time-picker--disabled")) return;
     var value = radio.value;
-    dispatch(radio, "tedi-time-picker-select", { value, committed: true });
+    dispatch(radio, "tedi-time-picker-select", { value, committed: true, byPointer: takeSlotPointer(radio), confirmed: false });
     refocusAfterRender(root, function() {
       return Array.prototype.filter.call(root.querySelectorAll('input[type="radio"]'), function(r) {
         return r.value === value;
@@ -1897,8 +1957,11 @@
       onTimeFieldClick(event);
       onDateTimeFieldClick(event);
       onDatePickerClick(event);
+      onSlotClick(event);
     });
     document.addEventListener("keydown", onDatePickerKeydown);
+    document.addEventListener("keydown", onSlotKeydown, true);
+    document.addEventListener("pointerdown", onSlotPointerdown, true);
     document.addEventListener("change", function(event) {
       if (!(event.target instanceof Element)) return;
       onDateFieldChange(event);

@@ -265,6 +265,73 @@ block already *is* the primary appearance).
 
 ## Upgrading
 
+### Breaking changes in the Angular 11.0.0 date-time-field port
+
+**`date-time-field`** is now ported from Angular 11's own TEDI-Ready
+component instead of React's. Markup that passes `value`, `display`,
+`mode`, `layout`, `open`, `step`, `placeholder`, `required`, `read-only`,
+`clearable`, `min-year` / `max-year`, `month-year-select-type`,
+`show-outside-days`, `first-day-of-week`, `disabled-days`, `current-month`,
+`view` and `year-page-start` still renders, but:
+
+- **The markup and classes are Angular's.** The root is
+  `<tedi-date-time-field class="tedi-date-time-field">`, itself the field
+  surface (`tedi-field-surface*`, `--small` / `--large`), with the
+  `tedi-date-input` directly inside. Gone: `tedi-date-time-field__container`,
+  the inner `tedi-date-field tedi-field-surface` shell,
+  `__textfield`, `__popup` (now `__overlay`, `role="dialog"` named "Choose
+  date and time"), `__calendar`, `__calendar--split`, `__split-time-header`,
+  `__split-time-body`, `__split-separator-line`, `__range-separator-line`,
+  `__range-time`, `__time-picker`, `__time-picker--wheel` and `__time-body`.
+  New: `__range--single-month`, `__range-time-header(--centered)`,
+  `__range-date`, `__time-step--wide`, `__time-header--range`, `__time-back`,
+  the `tedi:date-time-field-range-switch` and `tedi-date-time-field-modal`.
+  The React stylesheet (`date-time-field.module.scss`) is replaced by
+  Angular's. CSS or tests that target the old classes need updating.
+- **The icon button loses `aria-haspopup="dialog"` / `aria-controls`**
+  (React's); it keeps `aria-expanded`. An `aria-describedby` on the tag now
+  goes to the `<input>`.
+- **The step buttons** ("Select time", "Back") are small neutral
+  `tedi:button`s (`data-date-time-field-step` kept) instead of `tedi:link`s,
+  and "Select time" is disabled until the dates are picked.
+- **`available-times`** defaults to `null` (the wheel). An empty array now
+  means "no times" (the slot grid's empty message), as upstream; it used to
+  fall back to the wheel. It also takes a callable of the day ('Y-m-d').
+  **`time-variant` is removed**: slots are always the radio-card grid, in
+  `time-grid-variant` `button` (default) or `radio` (default in
+  `multi-step`); upstream has no dropdown variant here.
+- **A value without a time** ('Y-m-d') is an end whose time is still to be
+  picked: its time picker shows no selection (`tedi-time-picker--empty`)
+  where it used to show 00:00. New state props: `draft` (what the picker
+  shows; defaults to `value`), `borrowed-dates`, `active-range-end` and
+  `step-width`.
+- **`display`** defaults to the value formatted as `dd.mm.yyyy HH:mm` (a
+  range joined with " – ") instead of an empty string.
+- **Range mode shows one month** unless you pass `:number-of-months="2"`
+  (Angular's `xs` value; React's port always showed two). The range's input
+  is read-only, as upstream.
+- **Renamed, old names still accepted:** `disabled` → `input-disabled`,
+  `step-minutes` → `minute-step`.
+- **Events:** the range switch adds `tedi-date-time-field-range-end`
+  (`detail.end`), the modal adds `tedi-date-time-field-confirm` (and closes
+  with `tedi-modal-close`), `tedi-date-time-field-step` carries
+  `detail.width`, and `tedi-time-picker-select` carries `byPointer` /
+  `confirmed` for slot picks. The handlers that turn them into the next state
+  are the owner's; see `storybook/resources/views/livewire/date-time-field-state.blade.php`.
+- New props: `name`, `size`, `invalid`, `time-grid-variant`,
+  `slot-columns`, `range-time-layout`, `range-time-auto-switch`,
+  `auto-advance-to-time`, `time-heading`, `select-time-label`,
+  `back-label`, `min-date`, `max-date`, `disable-past`, `disable-future`,
+  `available-days`, `unavailable-days`, `selection-level`,
+  `show-week-numbers`, `number-of-months`, `modal`, `fullscreen` (inert).
+
+**`time-picker`** emits `tedi-time-picker--scroll` / `--slots`, `--empty`
+(no value) and `tedi-time-picker__slot` on each slot card, which TEDI now
+styles; the slots grid's inline style sets `--tedi-time-picker-grid-columns`
+instead of `grid-template-columns`. New `min-time` / `max-time` props. With
+no value and a minute click, `tedi-time-picker-select` uses the hour the
+wheel is parked on.
+
 ### Breaking changes in the field overlays and modals
 
 - **`time-field`**: `modal` defaults to `md`, as upstream. Below `md` an open
@@ -744,7 +811,7 @@ back in through `:columns` / `:rows` (see the divergences table above).
 | `<tedi:scroll-fade>` | Static markup | Scroll-driven fade state |
 | `<tedi:table>` | The full markup: toolbar, sortable headers, column filter popovers with their footer actions, control columns, expandable and clickable rows, column menu | The `@tanstack/angular-table` engine — sorting/filtering/selection/expansion state, virtualisation, drag reorder, column resizing, persistence — and the small-viewport filter sheet |
 | `<tedi:calendar>`, `<tedi:calendar-header>`, `<tedi:date-picker-header>` | The month/year pickers as `<tedi:dropdown>` listboxes — selected and disabled options, keyboard, focus return — and, on `tedi:calendar`, a DOM event for every control: day / month / year selection, prev / next, the grid-mode labels and the drill-down | Moving or selecting on the client: Blade renders once, so the owner re-renders with the new state (see the Storybook's Livewire owners). Keyboard navigation inside the grids; the range hover preview |
-| `<tedi:time-picker>` | All three variants' markup, and a `tedi-time-picker-select` event for every pick | The variant host classes, which TEDI ships no rules for; selecting by scrolling or with the keyboard |
+| `<tedi:time-picker>` | All three variants' markup, `min-time` / `max-time` (disabled rows, slots and items; the parked wheel inside the bounds), and a `tedi-time-picker-select` event for every pick | The `--dropdown` host class, which TEDI ships no rule for; selecting by scrolling or with the keyboard; clamping a wheel pick into the bounds (the owner's) |
 | `<tedi:date-field>`, `<tedi:time-field>` | Input, tags, trigger, and the panel under an `open` prop, placed by upstream's CDK position lists (flip, fallback, reposition on scroll, `date-field`'s `hideOnScroll`); both modal branches (`modal`, `draft`; `date-field`'s `calendar-full-width`); DOM events for open, close (icon, Escape, outside press), clear, tag removal, typing and picks, and upstream's focus moves | Holding the open state and the value on the client — the owner sets `open` / `value` from the events — and `fullscreen` (inert: upstream styles it only on the `ModalService` pane) |
 | `<tedi:file-upload>` | The full markup and ARIA, a native `<input type="file">` that `wire:model` binds, the file list rendered from `:files` (`isValid`, `isLoading`), the restrictions hint, error / success / hint texts, the form-field context, and Alpine for the picker, label naming, announcements and the client-side selection pipeline: appending, `accept` / `max-size` / `validator` checks, duplicate skipping, `keep-rejected-files` and the rejection summary | The ControlValueAccessor (`rejectedFiles` error, touched / dirty) and the `fileRemove` / `filesChange` outputs; `keep-rejected-files` in a single-file field; `validator` as a function (it is a JS expression). The below-`md` switch is the explicit `stacked` prop |
 | `<tedi:file-dropzone>` | The TEDI-Ready dropzone: the full markup and ARIA (a `role="button"` zone named by its label, instructions and `required` note), a native `<input type="file">` that `wire:model` binds, the file list rendered from `:files` (rejected first, `size` with `show-file-size`, `file-template` rows), error / success / hint texts, and Alpine for the picker, keyboard, drag and drop, label naming, announcements, focus after a removal and the client-side selection pipeline: `duplicates`, `accept` / `max-size` / `validator` checks, appending, the single-file trim, `keep-rejected-files` and the rejection summary | The ControlValueAccessor (`rejectedFiles` error, touched) and the `fileRemove` / `filesChange` outputs; `keep-rejected-files` in a single-file zone; `validator` as a function (it is a JS expression); a `file-template` for the rejected rows the client adds |
@@ -753,6 +820,7 @@ back in through `:columns` / `:rows` (see the divergences table above).
 | `<tedi:text-editor>` | The Quill 2 editor with upstream's toolbar, labels, Tab handling, states and ARIA, custom `modules`, the value as Quill HTML through `wire:model` / `x-model`, and the live character counter in a form field | The `ControlValueAccessor` (touched / dirty, `reset()`, `focus()`, reactive-forms validity); Quill handlers or binding functions in `modules`; automatic feedback-text ids in `aria-describedby` |
 | `<tedi:sheet>` | Open/close, backdrop and Escape dismissal, focus (`cdkFocusInitial`, Tab cycling, return), scroll lock, collapse, drag and snap points (`snapPointChange` as `tedi-sheet:snap-point-change`), the header and footer layouts, the visually hidden dismiss buttons, multi-sheet navigation in a `<tedi:sheet-group>` (arrows, position, docked layouts, the trigger's `toggle`) | The CDK overlay (the sheet is rendered in place, fixed); detaching while closed (always behaves as `keepMounted`); the breakpoint form of `radius`; the `openChange` / `collapsedChange` outputs (use the Alpine `open` / `collapsed`). Header and footer projection is by named slot (`start`, `end`, `actions`, `content`) and by the `tedi-sheet-footer-end` attribute; the trigger is a wrapper whose first child gets the ARIA; a group's header layouts are rearranged client-side, so a Livewire morph of an open grouped header resets it to the plain layout until the group next changes |
 | `<tedi:table-card>` | Every input of the card and its parts: both layouts, alignment, columns and `col-span`, label size and width, padding, row gap; the header (title, subtitle, heading level, title modifiers, end slot), selection with the title as the checkbox label, collapse (Alpine, with upstream's click guard), groups with their own layout and actions, the summary and the footer. `<tedi:table-card-stack>` joins direct child cards into one outlined block (Angular 11). React's `rows`, `summary` array, `default-open` and `default-selected` still work, deprecated | Breakpoint props (`[md]="{ columns: 2 }"`); `open` / `selected` set only the initial state (no two-way binding); the dev-mode warning for an unnamed collapsible card. The parts read the card's layout through `@aware`, so a part also finds a `padding` / `columns` / `label-size` written on an unrelated outer component when the card does not set one (an outer `<tedi:card :padding="0">`) — set it on the table card then; and inside another Blade component's own view, that component's same-named data wins even over the card's. `tedi-table-card-rows--vertical` is dropped (no rule) |
+| `<tedi:date-time-field>` | Every layout of Angular 11's component: single side-by-side, range stacked (one or two months) or behind start / end tabs (`range-time-layout="button-group"`, with the empty state until both dates are picked), the multi-step date and time steps, and the modal (side by side or stepped, Next / Back / Confirm, a breakpoint `modal` resolved in the browser); the wheel (bordered in range, the end's `min-time` on a shared day) or the slot grid (`button` / `radio`, `slot-columns`); range end summaries and labels with `--:--` for a time still to pick; the day constraints; the panel placed by `tediFieldOverlay` (end-aligned, flip, push, height bounded by the room around the field); focus moved into each new step; DOM events for every intent (see the component's header) | Controlled: `value`, `draft`, `borrowed-dates`, `open`, `step`, `active-range-end`, the calendar's month / view / year page are props the owner sets from the events, and upstream's draft handling (date-time-field.util.ts) is the owner's — Storybook's `date-time-field-state` is a complete PHP port. The native pickers (`use-native-picker`, `use-native-time-picker`, Angular's default native time input below `md`), breakpoint values of `layout` / `number-of-months`, `localeCode` / `formatDate`, JS-callable matchers, `fullscreen`, focus trapping and the live-region announcements are not ported |
 | `<tedi:table-of-contents>`, `<tedi:table-of-contents-collapsible>` | Every input, both variants, sticky geometry, numbering, the active trail, `scroll-active-into-view`, the bottom bar + `<tedi:sheet>` with its swipe-to-open and grow-from-the-bar animation, link close and `hide-on-scroll` | The CDK overlay container (the sheet is rendered in place, fixed) |
 
 ### From Angular's `community/` entry point
@@ -804,7 +872,7 @@ components are still **not ported**: `input` (superseded by
 ### Promoted to Angular `tedi/`
 
 These components used to come from Angular's `community/` entry point or from
-React. Angular 9 ships them in `tedi/` (`form/file-upload` and `content/table-card`: Angular 10), so they are now ported from there, and
+React. Angular 9 ships them in `tedi/` (`form/file-upload` and `content/table-card`: Angular 10; `form/date-time-field`: Angular 11), so they are now ported from there, and
 each changed API in the process (see
 [Breaking changes in this sync](#breaking-changes-in-this-sync)):
 
@@ -818,6 +886,7 @@ each changed API in the process (see
 | `directives/print` | `<tedi:print>` ⁹ | React |
 | `form/file-upload` | `<tedi:file-upload>` | React |
 | `content/table-card` | `<tedi:table-card>`, `<tedi:table-card-row>`, `<tedi:table-card-group>`, `<tedi:table-card-summary>`, `<tedi:table-card-actions>`, `<tedi:table-card-stack>` ⁷ ¹¹ | React |
+| `form/date-time-field` | `<tedi:date-time-field>`, `<tedi:date-time-field-range-switch>` ⁷ | React |
 
 ⁹ Emits core's own print utilities (`no-print`, `show-print`, `break-before-*`,
 `break-after-*`, `break-inside-*`), which are not `tedi-`-prefixed. That is
@@ -841,7 +910,7 @@ these styles were never part of the Angular build, **every `var(--…)` they use
 has to be checked against the installed `@tedi-design-system/core`** before the
 component can be ported at all.
 
-Thirty-five React-only components are ported:
+Thirty-four React-only components are ported:
 
 | React component | Blade tag |
 |---|---|
@@ -852,7 +921,6 @@ Thirty-five React-only components are ported:
 | `navigation/hash-trigger` | `<tedi:hash-trigger>` |
 | `layout/top-nav` | `<tedi:top-nav>`, `<tedi:top-nav-item>`, `<tedi:top-nav-submenu>`, `<tedi:top-nav-group>`, `<tedi:top-nav-subitem>`, `<tedi:top-nav-separator>` ⁸ |
 | `form/multi-value-field` | `<tedi:multi-value-field>` ⁸ ¹⁰ |
-| `form/date-time-field` | `<tedi:date-time-field>` ⁸ |
 | `navigation/card-stepper` | `<tedi:card-stepper>` ⁸ |
 | `community/dock-panel` | `<tedi:dock-panel>`, `<tedi:dock-panel-layout>` ⁸ |
 | `community/map-components/resizer` | `<tedi:resizer>` ⁸ |
@@ -944,7 +1012,6 @@ vendored verbatim and loaded only under the item's
 | `<tedi:affix>` | Both positions, the full offset scale, and `position: sticky` written inline | `react-sticky-box`'s container measurement, and the `relative` prop that adds the rendered header height to the offset |
 | `<tedi:top-nav>` | The whole desktop bar: items, separator, both submenu fits, the open/close and dismissal behaviour | The mobile drawer. Upstream rebuilds it by walking its children with `Children.map` and re-emitting them as sidenav data — pair `<tedi:sidenav>` with `<tedi:hide-at>` / `<tedi:show-at>` instead |
 | `<tedi:multi-value-field>` | Tags, overflow counter, clear control, icon trigger, and the JSON hidden input | The ResizeObserver that measures how many tags fit — pass `:visible-count` |
-| `<tedi:date-time-field>` | All four panel layouts (range, side-by-side, and both multi-step steps), composed from the existing calendar and time picker, whose `tedi-calendar-*` / `tedi-time-picker-select` events it inherits; its own `tedi-date-time-field-open` / `-close` / `-clear` / `-step` / `-input` events; the popup placed by `tediFieldOverlay` (floating-ui's `bottom-end` with flip and shift, 4px) and closed by Escape or an outside press; the time pickers showing the value's time (`00:00` without one), and `available-times` as a slot grid (radio cards in the multi-step layout), falling back to the wheel when empty, as upstream | The `datetime-local` native branch. Controlled: `open`, `value`, `step`, `current-month`, `view` and `year-page-start` are props the owner sets from the events. A range's first pick is `{ from }` (the calendar's Angular rule) where react-day-picker starts `{ from, to }` on the same day. `clearable` ported; popup ARIA on the icon button; the date-input is wrapped in a `tedi-date-field tedi-field-surface` shell, the only vendored rule that draws its border. `minYear`/`maxYear` bound the calendar's year dropdown. Not ported: `labelProps` |
 | `<tedi:card-stepper>` | The card, counter, progress, navigation and the step list (in `<tedi:sheet>`) | The `CardStepper.Step` children API (pass `:steps`); uncontrolled navigation — the active step is server state, changes arrive as `tedi:step-change` |
 | `<tedi:dock-panel>` | Docked panel, layout, collapse/restore, close, short title, dimensions (`max-width` / `max-height` included), resizing (`resizable`, `min-width` / `min-height`, the 8–92% default limits, clamping on workspace resize), the mobile Sheet presentation with content preserved, `minimize-counter`, and the three callbacks as `tedi:collapsed-change` / `tedi:close` / `tedi:presentation-change` DOM events | With `resizable`, the consumer's `style` stays on the panel (upstream moves `zIndex` / `--dock-panel-gap|rail-size|layer` to the resize layout), and without JS a resizable panel stays in its measurement state. Renders sibling elements rather than one root (upstream returns a fragment and its layout CSS selects the parts as direct children); the sheet is not portalled to `body`; `defaultCollapsed` is folded into the server-rendered `collapsed`; `labels` is a required array, as upstream |
 | `<tedi:resizer>` | Drag to resize width or height between limits, indicator and handle styles | Mouse only, as upstream; no events (upstream has no callbacks). Icons are `<span>`s with `tedi:icon`'s classes (the vendored CSS targets `> span`) |
@@ -1141,7 +1208,8 @@ divergences table above). Those are deliberately absent rather than faked:
 | `Card`: WithDottedSeparator, PrescriptionExample | A style this port doesn't emit |
 | `DatePicker`, `TimePicker`, `TimeField`, `DateField`, `Filter`: WithReactiveForms · `TextField`, `Textarea`: WithTemplateDrivenForms, WithReactiveForms | Angular reactive / template-driven forms — use `wire:model` instead |
 | `Search`: AutocompleteAsync, WithReactiveForms | The debounce and loading transition is consumer runtime (a Livewire round-trip); reactive forms: use `wire:model` |
-| `DateField`, `TimeField`: NativePicker · `DateField`: CustomFormatAndParse, CustomLocale | Breakpoint props (`useNativePicker`), JS format/parse callables, and `localeCode` |
+| `DateField`, `TimeField`: NativePicker · `DateField`: CustomFormatAndParse, CustomLocale · `DateTimeField`: Native | Breakpoint props (`useNativePicker`), JS format/parse callables, and `localeCode` |
+| `DateTimeField`: WithReactiveForms | Angular reactive forms — every `DateTimeField` story's Livewire owner holds the value instead |
 | Community `FileDropzone`: Replace | Exercises the `mode` input, part of the unported `FileService` file pipeline |
 | `DateField`, `TimeField`: OpenForVisualTest | Hidden upstream (`!dev`), visual-regression only, driven by a play function |
 | `Sheet`: OpenForVisualTest, OpenBrandForVisualTest, OpenSmallForVisualTest, OpenWithoutHandleForVisualTest, CollapsedForVisualTest, OpenSnapPointForVisualTest, OpenScrollableForVisualTest | Chromatic snapshot fixtures (`chromatic.disableSnapshot: false`), driven by a play function |
@@ -1170,8 +1238,6 @@ These React stories have no Blade equivalent:
 |---|---|
 | `HashTrigger`: TabsWithHashTrigger | Demonstrates the Tabs component selecting a tab from the URL hash, which this port's tabs do not do — `<tedi:hash-trigger>` emits a `tedi:hash-match` event to wire yourself |
 | `TopNav`: ControlledMobile | Forces the unported mobile drawer |
-| `DateTimeField`: Native | The `datetime-local` branch, chosen at runtime by breakpoint |
-| `DateTimeField`: Size, States, FieldOptions, PerDayTimeSlots, RangePredefinedTimeSlots, Controlled, YearGrid | Runtime selection state — each drives the picker through props this port hands to the consumer instead |
 | `CardStepper`: Interactive | The `CardStepper.Step` children API driven by React state |
 | Community `Card`: every story but With Notification (Default, DefaultHeader, WhiteHeader, MultipleContent, SplitCardBody, Borderless, WithoutBorderRadius, BorderColor, BorderLeftImportantActive, BorderTopPrimaryHighlight, Padding, BreakpointProps, EqualHeight, TimelineCard, TwoTonedCard) | They exercise the community card itself, a duplicate of `<tedi:card>`, whose own stories are under `TEDI-Ready/Content/Card` |
 

@@ -71,7 +71,8 @@
 @use 'components/form/date-field/date-field.component';
 @use 'components/form/date-field/date-input/date-input.component';
 @use 'components/form/date-picker/date-picker.component';
-@use 'components/form/date-time-field/date-time-field.module';
+@use 'components/form/date-time-field/date-time-field-range-switch/date-time-field-range-switch.component';
+@use 'components/form/date-time-field/date-time-field.component';
 @use 'components/form/feedback-text/feedback-text.component';
 // The deprecated community dropzone: both of its sheets, loaded scoped under
 // its root so they cannot restyle the TEDI-Ready one (see the glue file).
@@ -229,13 +230,16 @@
 @use 'components/overlay/dropdown/dropdown.component';
 @use 'components/overlay/info-tooltip/info-tooltip.component';
 @use 'components/overlay/modal/modal.component';
-// Out of alphabetical order on purpose: `.tedi-date-field-modal` and
-// `.tedi-time-picker-modal` reset `--_tedi-modal-body-padding` on the same
-// element `.tedi-modal--small` / `--default` sets it on, both one class, so
-// they have to come later in the cascade. Upstream gets the same result from its
+// Out of alphabetical order on purpose: `.tedi-date-field-modal`,
+// `.tedi-date-time-field-modal` and `.tedi-time-picker-modal` reset
+// `--_tedi-modal-body-padding` on the same element `.tedi-modal--small` /
+// `--default` sets it on, both one class, and the date-time-field modal overrides
+// `.tedi-modal .tedi-modal-content`'s overflow at the same specificity, so they
+// have to come later in the cascade. Upstream gets the same result from its
 // service-mode pane: the size class sits on an ancestor there, and the
 // component styles load after the modal's.
 @use 'components/form/date-field/date-field-modal/date-field-modal.component';
+@use 'components/form/date-time-field/date-time-field-modal/date-time-field-modal.component';
 @use 'components/form/time-field/time-picker-modal.component';
 @use 'components/overlay/popover/popover.component';
 @use 'components/overlay/sheet/sheet.component';

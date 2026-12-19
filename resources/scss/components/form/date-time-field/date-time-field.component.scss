@@ -1,0 +1,253 @@
+@use "@tedi-design-system/core/bootstrap-utility/breakpoints";
+@use "../field-surface-mixins" as field-surface;
+@use "date-time-field-mixins" as dtf;
+
+.tedi-date-time-field {
+  @include field-surface.tokens;
+
+  display: flex;
+  gap: var(--form-field-inner-spacing);
+  align-items: center;
+  min-width: 0;
+
+  &:not(.tedi-field-surface) {
+    flex: 1;
+  }
+
+  &:where(.tedi-field-surface) {
+    @include field-surface.surface;
+
+    width: 100%;
+  }
+
+  &.tedi-field-surface {
+    @include field-surface.surface-states(":focus-within", true);
+  }
+
+  &--small {
+    @include field-surface.size(small);
+  }
+
+  &--large {
+    @include field-surface.size(large);
+  }
+
+  // Keep the popover within the viewport on narrow screens. `max-height` is set
+  // in TS from the room around the trigger; `overflow-y: auto` lets tall content
+  // (e.g. many predefined slots stacked in range mode) scroll inside the popover.
+  // Only the height is bounded — never the width — so the calendar never
+  // re-measures narrower and wraps its months.
+  &__overlay {
+    max-width: calc(100vw - var(--layout-grid-gutters-08));
+    overflow-y: auto;
+    background: var(--card-background-primary);
+    border-radius: var(--card-radius-rounded);
+    box-shadow: 0 1px 5px 0 var(--tedi-alpha-20);
+  }
+
+  // Single side-by-side popover. Calendar and time picker sit in a row on wider
+  // viewports (as designed) and stack once the row no longer fits on a phone, so
+  // the time picker never spills off-screen.
+  &__split {
+    display: flex;
+    align-items: stretch;
+
+    @include breakpoints.media-breakpoint-down(sm) {
+      flex-direction: column;
+      align-items: center;
+    }
+  }
+
+  // Side-by-side layout: grow the scroll-wheel so its height lines up with the calendar
+  // grid beside it (taller than the picker's standalone default). The picker derives its
+  // fade band from this height, so only the height needs overriding.
+  &__split .tedi-time-picker--scroll {
+    --tedi-time-picker-columns-height: 17.5rem;
+  }
+
+  &__split-separator {
+    flex: 0 0 var(--tedi-borders-01);
+    align-self: stretch;
+    background: var(--general-border-primary);
+
+    // Once the panels stack, the vertical divider just adds a stray line.
+    @include breakpoints.media-breakpoint-down(sm) {
+      display: none;
+    }
+  }
+
+  // A fixed panel width (as designed) gives the slot grid a definite width to
+  // fit its columns into; once stacked it spans the calendar instead.
+  &__split > &__split-time {
+    width: var(--tedi-containers-03);
+
+    @include breakpoints.media-breakpoint-down(sm) {
+      align-self: stretch;
+      width: auto;
+    }
+  }
+
+  &__split-time {
+    @include dtf.time-panel;
+  }
+
+  &__overlay .tedi-time-picker--slots {
+    align-self: stretch;
+    width: auto;
+  }
+
+  &__overlay .tedi-time-picker__grid {
+    @include dtf.slot-grid;
+  }
+
+  &__native-time {
+    @include dtf.native-time;
+  }
+
+  &__split-heading {
+    @include dtf.time-heading;
+  }
+
+  &__range {
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__range-separator {
+    flex: 0 0 var(--tedi-borders-01);
+    background: var(--general-border-primary);
+  }
+
+  // One month leaves room for the times beside the calendar well before `md`
+  // (two 312px columns); below this width the row would overflow the popover.
+  &__range--single-month {
+    @media (width >= 656px) {
+      flex-direction: row;
+
+      .tedi-date-time-field__range-times {
+        flex: 0 0 var(--tedi-containers-03);
+        flex-direction: column;
+      }
+    }
+  }
+
+  // The two ends sit side-by-side beneath the calendar on wider viewports and
+  // stack (start over end) once they no longer fit, so neither picker spills off
+  // the popover.
+  &__range-times {
+    display: flex;
+    justify-content: center;
+
+    @include breakpoints.media-breakpoint-down(md) {
+      flex-direction: column;
+      align-items: center;
+    }
+  }
+
+  // Two time inputs fit side by side under the calendar even on a phone.
+  &__range-times--native {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  &__range-times .tedi-date-time-field__split-time {
+    flex: 1 1 0;
+    align-self: stretch;
+  }
+
+  &__range-times &__native-time {
+    max-width: none;
+  }
+
+  &__range-times .tedi-time-picker--scroll {
+    @include dtf.stacked-scroll-picker;
+  }
+
+  &__range-time-header {
+    @include dtf.range-time-header;
+  }
+
+  // Before a date is picked there is no date to sit opposite the heading.
+  &__range-time-header--centered {
+    justify-content: center;
+  }
+
+  &__range-time-header &__split-heading {
+    padding: 0;
+  }
+
+  // Echoes the start/end date beside each heading so it stays clear which
+  // calendar end the picker below drives.
+  &__range-date {
+    @include dtf.range-date;
+  }
+
+  &__time-step {
+    display: flex;
+    flex-direction: column;
+    min-width: var(--tedi-containers-03);
+  }
+
+  &__time-header {
+    display: flex;
+    gap: var(--layout-grid-gutters-04);
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--card-padding-md-default);
+  }
+
+  // The range headings below bring their own top spacing.
+  &__time-header--range {
+    padding-bottom: 0;
+  }
+
+  &__time-back {
+    display: inline-flex;
+    gap: var(--layout-grid-gutters-02);
+    align-items: center;
+  }
+
+  &__time-date {
+    font-size: var(--body-bold-size);
+    font-weight: var(--body-bold-weight);
+    line-height: var(--body-bold-line-height);
+    color: var(--general-text-primary);
+  }
+
+  &__time-step .tedi-date-time-field__range-times {
+    flex-direction: column;
+  }
+
+  // Two-month range: the ends sit side by side at the width the calendar step
+  // had, so the popover doesn't jump in size between the steps.
+  &__time-step--wide {
+    @include breakpoints.media-breakpoint-up(md) {
+      width: var(--_tedi-date-time-field-step-width);
+
+      .tedi-date-time-field__range-times {
+        flex-direction: row;
+        align-items: stretch;
+      }
+
+      .tedi-time-picker--scroll {
+        --tedi-time-picker-columns-height: calc(
+          var(--tedi-time-picker-item-height) * 5
+        );
+      }
+    }
+  }
+
+  &__time-step > .tedi-time-picker {
+    padding: 0 var(--card-padding-md-default) var(--card-padding-md-default);
+  }
+
+  // The wheel is narrower than the step; slot grids fill it.
+  &__time-step > .tedi-time-picker--scroll {
+    align-self: center;
+  }
+
+  &__select-time-wrapper {
+    display: flex;
+    justify-content: center;
+  }
+}
