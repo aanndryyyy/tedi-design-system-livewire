@@ -26,7 +26,6 @@
   // left-aligned strip above a table).
   &--align-left,
   &--align-right {
-
     .tedi-pagination__slot-start,
     .tedi-pagination__slot-end {
       flex: 0 0 auto;
@@ -80,7 +79,6 @@
   // placeholder would only add a phantom gap — collapse it instead.
   &--align-left,
   &--align-right {
-
     &.tedi-pagination--no-results .tedi-pagination__slot-start,
     &.tedi-pagination--no-page-size .tedi-pagination__slot-end {
       display: none;
@@ -158,8 +156,9 @@
     // the reserved arrow columns.
     @include breakpoints.media-breakpoint-down(md) {
       display: grid;
-      grid-template-columns:
-        var(--button-sm-icon-size) auto var(--button-sm-icon-size);
+      grid-template-columns: var(--button-sm-icon-size) auto var(
+          --button-sm-icon-size
+        );
     }
 
     // Stacked layout: the pager spans the full row, so the arrow columns flex
@@ -283,7 +282,8 @@
     align-items: center;
     justify-self: center;
     min-height: var(--form-field-height-sm);
-    padding: var(--form-field-padding-y-sm) var(--form-field-padding-x-md-default);
+    padding: var(--form-field-padding-y-sm)
+      var(--form-field-padding-x-md-default);
     color: var(--form-input-text-filled);
     cursor: pointer;
     background: var(--form-input-background-default);
@@ -368,7 +368,8 @@
     gap: var(--form-field-inner-spacing);
     align-items: center;
     min-height: var(--form-field-height-sm);
-    padding: var(--form-field-padding-y-sm) var(--form-field-padding-x-md-default);
+    padding: var(--form-field-padding-y-sm)
+      var(--form-field-padding-x-md-default);
     font-family: var(--family-default);
     font-size: var(--body-regular-size);
     font-weight: var(--body-regular-weight);
@@ -384,4 +385,11 @@
       outline-offset: var(--tedi-borders-01);
     }
   }
+}
+
+// The picker list scrolls inside its own virtual viewport, not the sheet body.
+.tedi-pagination__picker-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
