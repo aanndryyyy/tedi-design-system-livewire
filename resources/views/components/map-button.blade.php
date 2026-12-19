@@ -24,8 +24,7 @@
     and the click is swallowed in the capture phase (upstream's Button skips
     `onClick` while loading), through an `x-data` of its own unless the
     consumer wrote one. The spinner is `tedi:spinner`, size 16 in the
-    small button and 18 in the default one; the Angular spinner has no 18
-    preset, so that one sets `--tedi-spinner-size: 18` inline.
+    small button and 18 in the default one, as upstream.
 
     TOOLTIP. With `hide-label` and a tooltip text (`tooltip-content`, default
     the label), the button is wrapped in `tedi:tooltip` placed right, as
@@ -119,10 +118,9 @@
 @php ob_start(); @endphp
 @if ($isLoading)
     <tedi:spinner
-        :size="16"
+        :size="$size === 'small' ? 16 : 18"
         :label="__('tedi::tedi.spinner.loading')"
         class="tedi-map-button__icon"
-        :style="$size === 'small' ? null : '--tedi-spinner-size: 18'"
     />
 @elseif ($icon)
     <tedi:icon :name="$icon" :size="$resolvedIconSize" class="tedi-map-button__icon" />

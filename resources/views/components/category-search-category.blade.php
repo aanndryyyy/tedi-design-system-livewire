@@ -24,8 +24,8 @@
 
     Divergences: the fieldset's single column is `minmax(0, 1fr)` inline (see
     below); the Search button's loading state while validateFilters is pending
-    is drawn inline, since tedi:button has none; the loading spinner is a
-    48 spinner at React's 36 through `--tedi-spinner-size`; the error message
+    is drawn inline, since tedi:button has none; the loading spinner is
+    React's size 36; the error message
     is inserted with x-if so its `role="alert"` announces. validateFilters'
     result is not rendered for you, unlike React, which renders it in the fieldset: show
     `validation` in the `validation` slot, or nothing appears while the form
@@ -106,14 +106,14 @@
                     x-bind:style="validatingFilters ? 'position: relative; color: var(--button-main-disabled-general-text); background: var(--button-main-disabled-general-background); border-color: var(--button-main-disabled-general-border)' : ''"
                 >
                     <span x-bind:style="validatingFilters ? 'visibility: hidden' : ''">{{ $resolvedLabels['search'] }}</span>
-                    <tedi:spinner :size="16" x-show="validatingFilters" style="display: none; position: absolute; inset: 0; margin: auto; stroke: currentcolor; --tedi-spinner-size: 18" />
+                    <tedi:spinner :size="18" x-show="validatingFilters" style="display: none; position: absolute; inset: 0; margin: auto; stroke: currentcolor" />
                 </tedi:button>
             </div>
         </form>
     @endunless
 
     <div x-show="panelView === 'results'">
-        <tedi:spinner :size="48" :label="$resolvedLabels['loading']" class="tedi-category-search__loading" x-show="loading" style="display: none; --tedi-spinner-size: 36" />
+        <tedi:spinner :size="36" :label="$resolvedLabels['loading']" class="tedi-category-search__loading" x-show="loading" style="display: none" />
         {{-- Inserted, not shown: a live region announces content added to the page. --}}
         <template x-if="hasError"><p role="alert">{{ $resolvedLabels['searchError'] }}</p></template>
         <div aria-label="{{ $resolvedLabels['results'] }}" x-show="showResults" style="display: none">

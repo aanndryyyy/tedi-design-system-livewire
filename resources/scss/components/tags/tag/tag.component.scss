@@ -71,11 +71,6 @@
     display: flex;
     align-items: center;
     height: calc(var(--_line-height) + var(--tag-default-padding-y));
-
-    tedi-spinner {
-      --tedi-spinner-size: 12;
-      --tedi-spinner-stroke: 2;
-    }
   }
 
   &--closable:not(.tedi-tag--loading) {

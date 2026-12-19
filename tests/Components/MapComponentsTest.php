@@ -300,12 +300,11 @@ class MapComponentsTest extends TestCase
         $this->assertStringContainsString('wire:click="save"', $button);
         // CSS Modules drop `--loading`: the module has no rule for it.
         $this->assertMissingClass('tedi-map-button--loading', $html, 'tedi-map-button');
-        $this->assertSame(['tedi-spinner', 'tedi-spinner--size-16', 'tedi-spinner--color-primary', 'tedi-map-button__icon'], $this->classesOf($html, 'tedi-spinner'));
-        $this->assertStringContainsString('--tedi-spinner-size: 18', $this->tag($html, 'tedi-spinner'));
+        $this->assertSame(['tedi-spinner', 'tedi-spinner--size-18', 'tedi-spinner--color-primary', 'tedi-map-button__icon'], $this->classesOf($html, 'tedi-spinner'));
         $this->assertStringNotContainsString('<tedi-icon', $html);
 
         $small = Blade::render('<tedi:map-button size="small" is-loading>Text</tedi:map-button>');
-        $this->assertStringNotContainsString('--tedi-spinner-size', $small);
+        $this->assertSame(['tedi-spinner', 'tedi-spinner--size-16', 'tedi-spinner--color-primary', 'tedi-map-button__icon'], $this->classesOf($small, 'tedi-spinner'));
 
         // A consumer's own x-data is kept, not doubled.
         $scoped = Blade::render('<tedi:map-button is-loading x-data="{ n: 1 }">Text</tedi:map-button>');

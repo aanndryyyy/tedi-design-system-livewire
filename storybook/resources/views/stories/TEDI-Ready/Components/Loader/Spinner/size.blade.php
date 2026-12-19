@@ -20,7 +20,7 @@
 ])
 
 @php
-    $sizes = [10, 16, 48];
+    $sizes = [8, 10, 12, 16, 18, 24, 36, 48];
 @endphp
 
 <div style="display: flex; flex-direction: column;">
