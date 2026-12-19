@@ -8,18 +8,19 @@
     the host class (precedent: radio-card-group.blade.php). `.tedi-time-picker`
     sets `display: block`, so the swap is exact.
 
-    ⚠ ALL THREE VARIANT CLASSES ARE DROPPED — THIS IS NOT A BUG.
-    Angular's host block emits `tedi-time-picker--scroll`, `--slots` and
-    `--dropdown`. `grep -cE '\.tedi-time-picker--(scroll|slots|dropdown)([^-A-Za-z0-9_]|$)' dist/tedi.css`
-    returns 0 for all three: TEDI ships no rule for any of them. Per
-    CONVENTIONS.md §4 ("classes Angular emits but TEDI never styles" — the
-    stylesheet guardrail wins) they are dropped. `variant` still selects which
-    markup branch renders; the host element simply carries no variant class.
-    Only `--disabled` and `--bordered` survive. Restore all three if TEDI ever
-    ships rules for them.
+    VARIANT CLASSES. Angular's host block emits `tedi-time-picker--scroll`,
+    `--slots` and `--dropdown`. Since Angular 11 (#522) the date-time-field
+    stylesheet styles `--scroll` and `--slots`, and the time picker's own sheet
+    styles `tedi-time-picker__slot`, so those three are emitted. `--dropdown`
+    still has no rule anywhere and stays dropped (CONVENTIONS.md §4).
 
-    Also dropped for the same reason: `tedi-time-picker__slot`, which Angular
-    puts on each `slots`-variant <label tedi-radio-card> (grep 0).
+    `minTime` / `maxTime` and `--empty` (Angular 11, #522): times outside the
+    bounds are disabled (`__item--disabled` + `aria-disabled` on the wheel,
+    `__dropdown-item--disabled`, a disabled radio in the grid), and with no
+    value the wheel parks on 12:00 or the allowed time nearest to it
+    (`parkedTime()`). Upstream's clamping of a wheel pick back into the bounds
+    (`commitWheelValue()`) is the owner's: picker-events.js skips a click on a
+    disabled item.
 
     ⚠ `__item--selected` binds to the SCROLL INDEX, not to the value.
     Angular binds `[class.tedi-time-picker__item--selected]="highlightedHourIndex() === i"`,
@@ -49,7 +50,9 @@
       different row is selected.
     - The `slots` grid's inline style carries `display: grid` itself, as
       Angular's `gridStyle()` does since 8.1 (#609): the vendored
-      `.tedi-time-picker__grid` rule no longer sets it.
+      `.tedi-time-picker__grid` rule no longer sets it. Since Angular 11 the
+      column count is the `--tedi-time-picker-grid-columns` custom property,
+      which the vendored grid rule (and the date-time-field's slot grid) reads.
     - The inline `--tedi-time-picker-dropdown-min-width` custom property that
       Angular's time-field feeds from a JS width measurement is dropped; the
       vendored SCSS already falls back (`min-width: var(…, auto)`).
@@ -76,6 +79,10 @@
     'showSlotIndicator' => false,
     /** Minute step for the `scroll` variant — e.g. `5` renders `00, 05, 10…`. */
     'minuteStep' => 1,
+    /** Earliest selectable time (`HH:mm`); earlier times are disabled. */
+    'minTime' => null,
+    /** Latest selectable time (`HH:mm`); later times are disabled. */
+    'maxTime' => null,
     /** Disables interaction. */
     'disabled' => false,
     /** Render the picker with a surrounding border. */
@@ -102,9 +109,33 @@
     $selHour = $safe !== null ? (int) substr($safe, 0, 2) : null;
     $selMinute = $safe !== null ? (int) substr($safe, 3, 2) : null;
 
+    // bounds(): minTime / maxTime in minutes, open ends when unset or invalid.
+    $toMinutes = fn (string $time): int => ((int) substr($time, 0, 2)) * 60 + (int) substr($time, 3, 2);
+    $validTime = fn ($time): bool => is_string($time) && preg_match('/^([01]\d|2[0-3]):([0-5]\d)$/', trim($time)) === 1;
+    $boundMin = $validTime($minTime) ? $toMinutes(trim($minTime)) : 0;
+    $boundMax = $validTime($maxTime) ? $toMinutes(trim($maxTime)) : 24 * 60 - 1;
+    $isTimeDisabled = fn (string $time): bool => ! $validTime($time)
+        ? false
+        : ($toMinutes(trim($time)) < $boundMin || $toMinutes(trim($time)) > $boundMax);
+
+    // clampToWheel(12:00) → parkedTime(): where the wheel parks without a value.
+    $parked = 12 * 60;
+    if ($parked < $boundMin) {
+        $h = intdiv($boundMin, 60);
+        $m = (int) ceil(($boundMin % 60) / $minuteStep) * $minuteStep;
+        if ($m >= 60) {
+            $h++;
+            $m = 0;
+        }
+        $parked = ($h < 24 && $h * 60 + $m <= $boundMax) ? $h * 60 + $m : 12 * 60;
+    } elseif ($parked > $boundMax) {
+        $t = intdiv($boundMax, 60) * 60 + intdiv($boundMax % 60, $minuteStep) * $minuteStep;
+        $parked = $t >= $boundMin ? $t : 12 * 60;
+    }
+
     // selectedHourIndex() / selectedMinuteIndex(): where the wheel parks.
-    $hiHour = $selHour ?? 12;
-    $hiMinute = $selMinute === null ? 0 : intdiv($selMinute, $minuteStep);
+    $hiHour = $selHour ?? intdiv($parked, 60);
+    $hiMinute = intdiv($selMinute ?? $parked % 60, $minuteStep);
 
     $hours = [];
     for ($i = 0; $i < 24; $i++) {
@@ -116,16 +147,34 @@
         $minutes[] = str_pad((string) ($i * $minuteStep), 2, '0', STR_PAD_LEFT);
     }
 
-    // getDropdownTabIndex(): roving tabindex — the selected slot, or the first
-    // slot when nothing is selected, is the only one in the tab sequence.
+    // isHourDisabled() / isMinuteDisabled() (the minute in the parked hour).
+    $isHourDisabled = function (string $hour) use ($minutes, $boundMin, $boundMax): bool {
+        foreach ($minutes as $minute) {
+            $t = (int) $hour * 60 + (int) $minute;
+            if ($t >= $boundMin && $t <= $boundMax) {
+                return false;
+            }
+        }
+
+        return true;
+    };
+    $isMinuteDisabled = fn (string $minute): bool => $hiHour * 60 + (int) $minute < $boundMin || $hiHour * 60 + (int) $minute > $boundMax;
+
+    // getDropdownTabIndex(): roving tabindex — the selected slot when it is
+    // enabled, else the first enabled slot, is the only one in the tab sequence.
     $selectedSlotIndex = array_search((string) ($value ?? ''), $timeSlots, true);
-    $rovingIndex = $selectedSlotIndex === false ? 0 : $selectedSlotIndex;
+    $rovingIndex = $selectedSlotIndex !== false && ! $isTimeDisabled($timeSlots[$selectedSlotIndex])
+        ? $selectedSlotIndex
+        : array_key_first(array_filter($timeSlots, fn ($slot) => ! $isTimeDisabled((string) $slot)));
 @endphp
 
 <div {{ $attributes->class([
     'tedi-time-picker',
+    'tedi-time-picker--scroll' => $variant === 'scroll',
+    'tedi-time-picker--slots' => $variant === 'slots',
     'tedi-time-picker--disabled' => (bool) $disabled,
     'tedi-time-picker--bordered' => (bool) $border,
+    'tedi-time-picker--empty' => $safe === null,
 ])->merge([
     // The selection picker-events.js builds the next value from.
     'data-value' => $safe ?? '',
@@ -151,10 +200,12 @@
                         @class([
                             'tedi-time-picker__item',
                             'tedi-time-picker__item--selected' => $hiHour === $i,
+                            'tedi-time-picker__item--disabled' => $isHourDisabled($hour),
                         ])
                         role="option"
                         id="{{ $uid }}hour-{{ $i }}"
                         aria-selected="{{ $selHour === (int) $hour ? 'true' : 'false' }}"
+                        @if ($isHourDisabled($hour)) aria-disabled="true" @endif
                         tabindex="-1"
                         @disabled($disabled)
                     >{{ $hour }}</button>
@@ -180,10 +231,12 @@
                         @class([
                             'tedi-time-picker__item',
                             'tedi-time-picker__item--selected' => $hiMinute === $i,
+                            'tedi-time-picker__item--disabled' => $isMinuteDisabled($minute),
                         ])
                         role="option"
                         id="{{ $uid }}minute-{{ $i }}"
                         aria-selected="{{ $selMinute === (int) $minute ? 'true' : 'false' }}"
+                        @if ($isMinuteDisabled($minute)) aria-disabled="true" @endif
                         tabindex="-1"
                         @disabled($disabled)
                     >{{ $minute }}</button>
@@ -205,10 +258,11 @@
                         @class([
                             'tedi-time-picker__dropdown-item',
                             'tedi-time-picker__dropdown-item--selected' => $value === $slot,
+                            'tedi-time-picker__dropdown-item--disabled' => $isTimeDisabled((string) $slot),
                         ])
                         role="option"
                         aria-selected="{{ $value === $slot ? 'true' : 'false' }}"
-                        @if ($disabled) aria-disabled="true" @endif
+                        @if ($disabled || $isTimeDisabled((string) $slot)) aria-disabled="true" @endif
                         tabindex="{{ $disabled ? '-1' : ($rovingIndex === $i ? '0' : '-1') }}"
                     >{{ $slot }}</div>
                 @endforeach
@@ -221,10 +275,11 @@
             <tedi:radio-card-group
                 class="tedi-time-picker__grid"
                 role="radiogroup"
-                style="display: grid; grid-template-columns: repeat({{ $columns }}, 1fr)"
+                style="display: grid; --tedi-time-picker-grid-columns: {{ $columns }}"
             >
                 @foreach ($timeSlots as $i => $slot)
                     <tedi:radio-card
+                        class="tedi-time-picker__slot"
                         variant="secondary"
                         :show-indicator="(bool) $showSlotIndicator"
                         :for="$uid.'slot-'.$i"
@@ -234,7 +289,7 @@
                             :name="$name"
                             :value="$slot"
                             :checked="$value === $slot"
-                            :disabled="(bool) $disabled"
+                            :disabled="(bool) $disabled || $isTimeDisabled((string) $slot)"
                         />
                         {{ $slot }}
                     </tedi:radio-card>

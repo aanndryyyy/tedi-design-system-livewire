@@ -27,19 +27,54 @@ class TimeComponentsTest extends TestCase
     }
 
     /**
-     * CALENDAR-SPEC §0.3: all three variant modifiers are unstyled in
-     * dist/tedi.css and are therefore dropped (CONVENTIONS.md §4). `variant`
-     * still selects the markup branch — this is deliberate, not a bug.
+     * Angular's host emits `--scroll` / `--slots` / `--dropdown`. Since Angular
+     * 11 (#522) the date-time-field sheet styles `--scroll` and `--slots`, so
+     * those are emitted; `--dropdown` still has no rule and stays dropped
+     * (CONVENTIONS.md §4).
      */
-    public function test_time_picker_variant_classes_are_dropped(): void
+    public function test_time_picker_variant_classes(): void
     {
         foreach (['scroll', 'slots', 'dropdown'] as $variant) {
             $html = Blade::render('<tedi:time-picker variant="'.$variant.'" />');
 
-            $this->assertMissingClass('tedi-time-picker--scroll', $html, on: 'tedi-time-picker');
-            $this->assertMissingClass('tedi-time-picker--slots', $html, on: 'tedi-time-picker');
+            foreach (['scroll', 'slots'] as $styled) {
+                $variant === $styled
+                    ? $this->assertHasClass('tedi-time-picker--'.$styled, $html, on: 'tedi-time-picker')
+                    : $this->assertMissingClass('tedi-time-picker--'.$styled, $html, on: 'tedi-time-picker');
+            }
             $this->assertMissingClass('tedi-time-picker--dropdown', $html, on: 'tedi-time-picker');
         }
+    }
+
+    /** `[class.tedi-time-picker--empty]="!safeValue()"` (Angular 11, #522). */
+    public function test_time_picker_empty_class_follows_the_value(): void
+    {
+        $this->assertHasClass('tedi-time-picker--empty', Blade::render('<tedi:time-picker />'), on: 'tedi-time-picker');
+        $this->assertHasClass('tedi-time-picker--empty', Blade::render('<tedi:time-picker value="25:00" />'), on: 'tedi-time-picker');
+        $this->assertMissingClass('tedi-time-picker--empty', Blade::render('<tedi:time-picker value="10:30" />'), on: 'tedi-time-picker');
+    }
+
+    /** minTime / maxTime (Angular 11, #522): isHourDisabled / isMinuteDisabled / isTimeDisabled. */
+    public function test_time_picker_bounds_disable_items_outside_them(): void
+    {
+        $html = Blade::render('<tedi:time-picker min-time="10:30" max-time="11:15" :minute-step="15" />');
+
+        // Hours 10 and 11 hold an allowed minute; 9 and 12 do not.
+        $this->assertMatchesRegularExpression('/class="tedi-time-picker__item tedi-time-picker__item--disabled"[^>]*hour-9"[^>]*aria-disabled="true"/s', $html);
+        $this->assertMatchesRegularExpression('/class="tedi-time-picker__item"[^>]*hour-10"/s', $html);
+        // No value: parkedTime() clamps 12:00 to the last allowed wheel time, 11:15.
+        $this->assertMatchesRegularExpression('/class="tedi-time-picker__item tedi-time-picker__item--selected"[^>]*hour-11"/s', $html);
+        $this->assertMatchesRegularExpression('/class="tedi-time-picker__item tedi-time-picker__item--selected"[^>]*minute-1"/s', $html);
+        // Minutes in the parked hour 11: 00 and 15 allowed, 30 and 45 not.
+        $this->assertMatchesRegularExpression('/class="tedi-time-picker__item tedi-time-picker__item--disabled"[^>]*minute-2"/s', $html);
+
+        $slots = Blade::render('<tedi:time-picker variant="slots" min-time="10:00" :time-slots="[\'09:30\', \'10:00\']" />');
+        $this->assertMatchesRegularExpression('/value="09:30"[^>]*disabled|disabled[^>]*value="09:30"/', $slots);
+        $this->assertDoesNotMatchRegularExpression('/value="10:00"[^>]*disabled|disabled[^>]*value="10:00"/', $slots);
+
+        $dropdown = Blade::render('<tedi:time-picker variant="dropdown" min-time="10:00" :time-slots="[\'09:30\', \'10:00\']" />');
+        $this->assertMatchesRegularExpression('/tedi-time-picker__dropdown-item--disabled"[^>]*aria-disabled="true"[^>]*tabindex="-1"\s*>09:30/', $dropdown);
+        $this->assertMatchesRegularExpression('/class="tedi-time-picker__dropdown-item"[^>]*tabindex="0"\s*>10:00/', $dropdown);
     }
 
     public function test_time_picker_disabled_and_bordered_classes(): void
@@ -174,19 +209,19 @@ class TimeComponentsTest extends TestCase
 
         $this->assertHasClass('tedi-time-picker__grid', $html, on: 'tedi-radio-card-group');
         $this->assertStringContainsString('role="radiogroup"', $html);
-        $this->assertStringContainsString('style="display: grid; grid-template-columns: repeat(2, 1fr)', $html);
+        $this->assertStringContainsString('style="display: grid; --tedi-time-picker-grid-columns: 2;"', $html);
         $this->assertHasClass('tedi-radio-card--secondary', $html, on: 'tedi-radio-card');
         $this->assertSame(2, substr_count($html, 'type="radio"'));
         $this->assertStringContainsString('value="11:30"', $html);
         $this->assertStringContainsString('checked', $html);
     }
 
-    /** §0.3: `tedi-time-picker__slot` is unstyled in dist/tedi.css. */
-    public function test_time_picker_slot_class_is_dropped(): void
+    /** `tedi-time-picker__slot` is styled since Angular 11 (#522), so each card carries it. */
+    public function test_time_picker_slot_class_is_on_each_card(): void
     {
         $html = Blade::render('<tedi:time-picker variant="slots" :time-slots="[\'11:30\']" />');
 
-        $this->assertMissingClass('tedi-time-picker__slot', $html, on: 'tedi-radio-card');
+        $this->assertHasClass('tedi-time-picker__slot', $html, on: 'tedi-radio-card');
     }
 
     public function test_time_picker_slot_indicator_is_hidden_by_default(): void

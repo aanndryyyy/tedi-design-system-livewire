@@ -4,7 +4,14 @@
   --tedi-time-picker-item-height: var(--tedi-dimensions-16);
   --tedi-time-picker-columns-height: 12.5rem;
   --tedi-time-picker-width: var(--tedi-containers-01);
-  --_tedi-time-picker-snap-padding: calc((var(--tedi-time-picker-columns-height) - var(--tedi-time-picker-item-height)) / 2);
+  --_tedi-time-picker-snap-padding: calc(
+    (
+        var(--tedi-time-picker-columns-height) - var(
+            --tedi-time-picker-item-height
+          )
+      ) /
+      2
+  );
 
   display: block;
   width: fit-content;
@@ -46,11 +53,13 @@
     z-index: 3;
     pointer-events: none;
     content: "";
-    background: linear-gradient(to bottom,
-        var(--card-background-primary) 0%,
-        transparent 30%,
-        transparent 70%,
-        var(--card-background-primary) 100%);
+    background: linear-gradient(
+      to bottom,
+      var(--card-background-primary) 0%,
+      transparent 30%,
+      transparent 70%,
+      var(--card-background-primary) 100%
+    );
   }
 
   &::after {
@@ -64,6 +73,18 @@
     content: "";
     background: var(--form-datepicker-date-selected);
     transform: translateY(-50%);
+  }
+}
+
+// With no time picked there is no selection band until a column has keyboard
+// focus, where the band marks the row Enter would pick.
+.tedi-time-picker--empty .tedi-time-picker__columns:not(:has(:focus-visible)) {
+  &::after {
+    content: none;
+  }
+
+  .tedi-time-picker__item--selected {
+    color: inherit;
   }
 }
 
@@ -131,6 +152,11 @@
     box-shadow: none;
   }
 
+  &--disabled {
+    color: var(--form-input-text-disabled);
+    cursor: not-allowed;
+  }
+
   &--selected {
     z-index: 2;
     color: var(--form-datepicker-date-text-selected);
@@ -183,6 +209,12 @@
     }
   }
 
+  &--disabled,
+  &--disabled:hover {
+    color: var(--dropdown-item-disabled-text);
+    background: var(--dropdown-item-disabled-background);
+  }
+
   &--selected {
     color: var(--dropdown-item-active-text);
     background: var(--dropdown-item-active-background);
@@ -195,6 +227,11 @@
 }
 
 .tedi-time-picker__grid {
+  grid-template-columns: repeat(var(--tedi-time-picker-grid-columns), 1fr);
   gap: var(--layout-grid-gutters-08);
   padding: var(--card-padding-md-default);
+}
+
+.tedi-time-picker__grid .tedi-time-picker__slot {
+  align-items: center;
 }
