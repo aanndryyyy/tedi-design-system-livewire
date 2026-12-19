@@ -135,6 +135,12 @@
     'hidePrependWhenSelected' => true,
     /** Extra attributes for the dropdown's clear button, e.g. ['wire:click' => 'reset']. */
     'clearAttributes' => [],
+    /**
+     * Max height of the option list (or the custom content), which scrolls
+     * when taller. Numbers are px; a string is used as written. Defaults to
+     * the stylesheet's --form-select-area-max-height.
+     */
+    'maxHeight' => null,
 ])
 @aware([
     'disabled' => false,
@@ -151,6 +157,11 @@
             'disabled' => (bool) ($option['disabled'] ?? false),
         ];
     }
+
+    // resolvedMaxHeight() from filter.component.ts
+    $resolvedMaxHeight = ($maxHeight === null || $maxHeight === '')
+        ? null
+        : (is_int($maxHeight) || is_float($maxHeight) ? $maxHeight.'px' : (string) $maxHeight);
 
     $hasOptions = count($normalized) > 0;
     $hasCustomContent = isset($content) && $content->isNotEmpty();
@@ -271,7 +282,10 @@
                 <x-slot:before>
                     <div class="tedi-filter-dropdown" role="dialog" aria-label="{{ $text }}">
                         @if ($hasCustomContent)
-                            <div class="tedi-filter-dropdown__custom-content">{{ $content }}</div>
+                            <div @class([
+                                'tedi-filter-dropdown__custom-content',
+                                'tedi-filter-dropdown__custom-content--scrollable' => $resolvedMaxHeight !== null,
+                            ]) @if ($resolvedMaxHeight !== null) style="max-height: {{ $resolvedMaxHeight }}" @endif>{{ $content }}</div>
                         @else
                             @if ($showSearch)
                                 <div class="tedi-filter-dropdown__search">
@@ -319,6 +333,7 @@
 
                             <div
                                 class="tedi-filter-dropdown__options"
+                                @if ($resolvedMaxHeight !== null) style="max-height: {{ $resolvedMaxHeight }}" @endif
                                 role="listbox"
                                 @if ($isMultiSelect) aria-multiselectable="true" @endif
                                 aria-label="{{ $text }}"

@@ -1,6 +1,6 @@
 @storybook([
     'name' => 'Customize Content',
-    'order' => 5,
+    'order' => 6,
     'status' => 'stable',
     'args' => [],
     'argTypes' => [],

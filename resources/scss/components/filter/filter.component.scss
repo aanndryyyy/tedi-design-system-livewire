@@ -166,6 +166,11 @@
 
   &__custom-content {
     padding: var(--dropdown-item-padding-y) var(--dropdown-item-padding-x);
+
+    &--scrollable {
+      min-height: 0;
+      overflow-y: auto;
+    }
   }
 
   &__search {

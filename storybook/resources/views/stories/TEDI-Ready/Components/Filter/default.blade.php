@@ -19,6 +19,7 @@
         'selectAllLabel' => '',
         'clearLabel' => '',
         'preserveLabel' => false,
+        'maxHeight' => '',
         'disabled' => false,
     ],
     'argTypes' => [
@@ -159,6 +160,15 @@
                 'defaultValue' => ['summary' => 'false'],
             ],
         ],
+        'maxHeight' => [
+            'description' => 'Max height of the option list, which scrolls when taller. Numbers are px',
+            'control' => 'text',
+            'table' => [
+                'category' => 'inputs',
+                'type' => ['summary' => 'number | string | undefined'],
+                'defaultValue' => ['summary' => '--form-select-area-max-height'],
+            ],
+        ],
         'disabled' => [
             'description' => 'Whether the filter is disabled. Also inherited from a disabled filter group',
             'control' => 'boolean',
@@ -187,5 +197,6 @@
     :select-all-label="$selectAllLabel ?: null"
     :clear-label="$clearLabel ?: null"
     :preserve-label="(bool) $preserveLabel"
+    :max-height="$maxHeight === '' ? null : (is_numeric($maxHeight) ? (float) $maxHeight : $maxHeight)"
     :disabled="(bool) $disabled"
 />
