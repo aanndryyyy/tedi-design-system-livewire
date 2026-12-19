@@ -36,38 +36,6 @@
 {{-- Navigation / HashTrigger --}}
 <tedi:hash-trigger id="ptk-1">Peatükk</tedi:hash-trigger>
 
-{{-- Layout / TopNav — both fits, both item branches, active and disabled --}}
-<tedi:top-nav aria-label="Peamenüü" open-key="teenused">
-    <tedi:top-nav-item href="/">Avaleht</tedi:top-nav-item>
-    <tedi:top-nav-item href="/kontakt" is-active>Kontakt</tedi:top-nav-item>
-    <tedi:top-nav-item href="/arhiiv" disabled>Arhiiv</tedi:top-nav-item>
-    <tedi:top-nav-separator />
-    <tedi:top-nav-item key="teenused" icon="apps" is-active>Teenused</tedi:top-nav-item>
-    <tedi:top-nav-item key="abi" disabled>Abi</tedi:top-nav-item>
-
-    <x-slot:submenu>
-        <tedi:top-nav-submenu for="teenused">
-            <tedi:top-nav-group title="Registrid" icon="folder" heading-level="h2">
-                <tedi:top-nav-subitem href="/a" is-active>Äriregister</tedi:top-nav-subitem>
-                <tedi:top-nav-subitem href="/b">Kinnistusraamat</tedi:top-nav-subitem>
-            </tedi:top-nav-group>
-            <tedi:top-nav-group>
-                <tedi:top-nav-subitem href="/c">Ilma pealkirjata</tedi:top-nav-subitem>
-            </tedi:top-nav-group>
-        </tedi:top-nav-submenu>
-    </x-slot:submenu>
-</tedi:top-nav>
-
-<tedi:top-nav submenu-fit="content" aria-label="Sisumenüü" max-width="none">
-    <tedi:top-nav-item key="a">Avatav
-        <x-slot:submenu>
-            <tedi:top-nav-group title="Rühm">
-                <tedi:top-nav-subitem href="/x">X</tedi:top-nav-subitem>
-            </tedi:top-nav-group>
-        </x-slot:submenu>
-    </tedi:top-nav-item>
-</tedi:top-nav>
-
 {{-- Form / MultiValueField — both directions, both icon shapes --}}
 @foreach (['stack', 'row'] as $tagsDirection)
     @foreach (['primary', 'secondary', 'danger'] as $tagColor)

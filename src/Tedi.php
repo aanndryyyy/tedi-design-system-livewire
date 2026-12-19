@@ -196,17 +196,18 @@ class Tedi
     /**
      * Resolve a TEDI max-width value to a CSS length.
      *
-     * Port of resolveMaxWidth() in react/src/tedi/components/layout/top-nav/top-nav.tsx,
-     * against BREAKPOINT_WIDTHS. A breakpoint name becomes that breakpoint's
+     * Port of `resolvedMaxWidth()` in
+     * angular/src/tedi/components/layout/top-nav/top-nav.component.ts, against
+     * BREAKPOINTS (Angular 11.0.0). A breakpoint name becomes that breakpoint's
      * min-width, a bare number becomes px, anything else passes through, and
-     * 'none' / 0 / null mean "no constraint" and return null.
+     * 'none' / 0 / 'xs' / null mean "no constraint" and return null.
      *
      * It lives here rather than in a template because <tedi:top-nav> and
      * <tedi:top-nav-submenu> both need the same answer for the same input.
      */
     public static function maxWidth(mixed $value): ?string
     {
-        // BREAKPOINT_WIDTHS, react/src/tedi/helpers.
+        // BREAKPOINTS, angular/src/tedi/services/breakpoint/breakpoint.service.ts.
         $breakpoints = [
             'sm' => '36rem',
             'md' => '48rem',
@@ -215,7 +216,7 @@ class Tedi
             'xxl' => '87.5rem',
         ];
 
-        if ($value === null || $value === 'none' || $value === 0 || $value === '0') {
+        if ($value === null || $value === 'none' || $value === 'xs' || (is_numeric($value) && (float) $value === 0.0)) {
             return null;
         }
 

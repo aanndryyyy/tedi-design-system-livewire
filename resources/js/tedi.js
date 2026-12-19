@@ -62,6 +62,7 @@
  *   src/map-comparison.js     tediMapComparison — the community map comparison's divider: pointer drag and the md axis switch
  *   src/map-timeline.js       tediMapTimeline — the community map timeline's needle: track click and head drag
  *   src/map-directions.js     tediMapDirections — the community map directions: pointer and keyboard reordering, remove, swap, announcements
+ *   src/top-nav.js            tediTopNav — the top nav's open submenu, dismissal, Tab order through a full-width submenu and the content-width submenu's viewport fit
  */
 import { breakpoint } from './src/breakpoint.js';
 import { carousel } from './src/carousel.js';
@@ -107,6 +108,7 @@ import { baseMapSelection } from './src/base-map-selection.js';
 import { mapComparison } from './src/map-comparison.js';
 import { mapTimeline } from './src/map-timeline.js';
 import { mapDirections } from './src/map-directions.js';
+import { topNav } from './src/top-nav.js';
 
 function register(Alpine) {
     Alpine.data('tediBreakpoint', breakpoint);
@@ -160,6 +162,7 @@ function register(Alpine) {
     Alpine.data('tediMapComparison', mapComparison);
     Alpine.data('tediMapTimeline', mapTimeline);
     Alpine.data('tediMapDirections', mapDirections);
+    Alpine.data('tediTopNav', topNav);
 }
 
 installPickerEvents();

@@ -1,45 +1,41 @@
 {{--
     TEDI Top Nav Group.
-    Port of react/src/tedi/components/layout/top-nav/components/top-nav-group/top-nav-group.tsx
-    (CONVENTIONS.md §13).
+    Port of angular/src/tedi/components/layout/top-nav/top-nav-group/top-nav-group.component.ts
+    and its column in top-nav.component.html (Angular 11.0.0).
 
-    One column of a mega-menu: an optional heading, then a list of
-    `tedi:top-nav-subitem`s.
+    One column of a submenu: an optional title, then a list of
+    `tedi:top-nav-subitem`s labelled by it. Without `title` the group is a
+    plain list, and `icon` goes with the title.
 
-    The heading is omitted entirely when `title` is empty — upstream's `{title &&
-    …}` — which is how a single-column menu of bare links is built. The icon is
-    inside the heading, so it goes with it; upstream documents that explicitly
-    ("Ignored when `title` is omitted") and this reproduces it rather than
-    floating an orphan icon.
-
-    `heading-level` picks the tag only. There is no typography modifier class:
-    the group title's size and weight come from `.tedi-top-nav__group-title`,
-    so the level is free to be whatever keeps the host page's outline correct.
-
-    `icon` takes a Material Symbols name; upstream also accepts a full icon
-    props object, and renders at size 16 with `color="inherit"`, which is what
-    is fixed here (CONVENTIONS.md §5).
+    The title is a `<p>` with a generated id, as upstream. REACT-ONLY:
+    `heading-level` (h2–h6) renders it as that heading instead, for a page
+    whose outline needs one; the class is the same, so it looks the same.
 --}}
 @props([
-    /** Uppercase column heading. Omit for a headless column of links. */
+    /** Title above the links; without it the group is a plain list. */
     'title' => null,
-    /** h2|h3|h4|h5|h6 — the heading tag. */
-    'headingLevel' => 'h3',
-    /** Material Symbols name rendered before the title. */
+    /** Material Symbols name of the icon before the title. */
     'icon' => null,
+    /** React-only: h2|h3|h4|h5|h6 renders the title as that heading. Null: a `<p>`. */
+    'headingLevel' => null,
 ])
 
-<section {{ $attributes->class(['tedi-top-nav__group']) }}>
+@php
+    $titleTag = in_array($headingLevel, ['h2', 'h3', 'h4', 'h5', 'h6'], true) ? $headingLevel : 'p';
+    $titleId = filled($title) ? \Tedi\Livewire\Tedi::id('tedi-top-nav-group-title') : null;
+@endphp
+
+<div {{ $attributes->class(['tedi-top-nav__group']) }}>
     @if (filled($title))
-        <{{ $headingLevel }} class="tedi-top-nav__group-title">
-            @if ($icon)
-                <tedi:icon :name="$icon" class="tedi-top-nav__group-icon" color="inherit" :size="16" />
+        <{{ $titleTag }} class="tedi-top-nav__group-title" id="{{ $titleId }}">
+            @if (filled($icon))
+                <tedi:icon :name="$icon" class="tedi-top-nav__group-icon" :size="18" color="inherit" />
             @endif
             {{ $title }}
-        </{{ $headingLevel }}>
+        </{{ $titleTag }}>
     @endif
 
-    <ul class="tedi-top-nav__group-list">
+    <ul class="tedi-top-nav__group-list" @if ($titleId) aria-labelledby="{{ $titleId }}" @endif>
         {{ $slot }}
     </ul>
-</section>
+</div>

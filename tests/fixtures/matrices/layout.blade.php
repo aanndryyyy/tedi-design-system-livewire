@@ -227,3 +227,39 @@
         </div>
     </div>
 </div>
+
+{{-- Layout / TopNav (Angular 11) — both fits, every item branch, both text sizes, selected and disabled --}}
+@foreach (['default', 'small'] as $textSize)
+<tedi:top-nav aria-label="Peamenüü" open-key="teenused" :text-size="$textSize" :submenu-text-size="$textSize">
+    <tedi:top-nav-item href="/">Avaleht</tedi:top-nav-item>
+    <tedi:top-nav-item href="/kontakt" selected icon-left="home">Kontakt</tedi:top-nav-item>
+    <tedi:top-nav-item href="https://www.tedi.ee" target="_blank" icon-right="arrow_outward">Haridus</tedi:top-nav-item>
+    <tedi:top-nav-item href="/arhiiv" disabled>Arhiiv</tedi:top-nav-item>
+    <tedi:top-nav-item selected>Nupp</tedi:top-nav-item>
+    <tedi:top-nav-separator />
+    <tedi:top-nav-item key="teenused" icon-left="apps" selected>Teenused</tedi:top-nav-item>
+    <tedi:top-nav-item key="abi" disabled>Abi</tedi:top-nav-item>
+
+    <x-slot:submenu>
+        <tedi:top-nav-submenu for="teenused">
+            <tedi:top-nav-group title="Registrid" icon="folder">
+                <tedi:top-nav-subitem href="/a" selected>Äriregister</tedi:top-nav-subitem>
+                <tedi:top-nav-subitem href="/b">Kinnistusraamat</tedi:top-nav-subitem>
+            </tedi:top-nav-group>
+            <tedi:top-nav-group>
+                <tedi:top-nav-subitem>Nupp</tedi:top-nav-subitem>
+            </tedi:top-nav-group>
+        </tedi:top-nav-submenu>
+    </x-slot:submenu>
+</tedi:top-nav>
+@endforeach
+
+<tedi:top-nav submenu-fit="content" aria-label="Sisumenüü" max-width="none">
+    <tedi:top-nav-item key="a" selected>Avatav
+        <x-slot:submenu>
+            <tedi:top-nav-group title="Rühm">
+                <tedi:top-nav-subitem href="/x">X</tedi:top-nav-subitem>
+            </tedi:top-nav-group>
+        </x-slot:submenu>
+    </tedi:top-nav-item>
+</tedi:top-nav>

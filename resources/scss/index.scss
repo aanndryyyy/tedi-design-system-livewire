@@ -148,7 +148,7 @@
 @use 'components/layout/sidenav/sidenav-toggle/sidenav-toggle.component';
 @use 'components/layout/sidenav/sidenav.component';
 @use 'components/layout/skip-links/skip-links.component';
-@use 'components/layout/top-nav/top-nav.module';
+@use 'components/layout/top-nav/top-nav.component';
 // React community map components (CONVENTIONS.md §13, §13.8), vendored under
 // components/map-components/<React directory>. The tokens they read that core
 // does not define yet: map-component-tokens is the stand-in (see the file).

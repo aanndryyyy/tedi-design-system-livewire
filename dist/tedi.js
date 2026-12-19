@@ -8589,6 +8589,152 @@
     };
   }
 
+  // resources/js/src/top-nav.js
+  function topNav(config = {}) {
+    const { openKey = null, submenuFit = "full" } = config;
+    let root = null;
+    let pointerFocus = false;
+    const listeners = [];
+    const listen = (target, type, handler) => {
+      target.addEventListener(type, handler);
+      listeners.push([target, type, handler]);
+    };
+    const links = () => Array.from(root.querySelectorAll(".tedi-top-nav__link"));
+    return {
+      openKey,
+      init() {
+        root = this.$el;
+        if (this.openKey === null) {
+          const selected = root.querySelector(".tedi-top-nav__link[data-top-nav-selected][data-top-nav-key]");
+          if (selected) this.openKey = selected.dataset.topNavKey;
+        }
+        listen(document, "mousedown", (event) => {
+          if (this.openKey !== null && !event.composedPath().includes(root)) this.closeSubmenu();
+        });
+        listen(document, "keydown", (event) => this.handleEscape(event));
+        if (submenuFit === "content") {
+          const fit = () => this.fitInlineSubmenu();
+          listen(window, "resize", fit);
+          this.$watch("openKey", () => this.$nextTick(fit));
+          this.$nextTick(fit);
+        }
+      },
+      destroy() {
+        listeners.splice(0).forEach(([target, type, handler]) => target.removeEventListener(type, handler));
+      },
+      isOpen(key) {
+        return this.openKey === key;
+      },
+      toggleSubmenu(key) {
+        this.openKey = this.openKey === key ? null : key;
+      },
+      closeSubmenu() {
+        this.openKey = null;
+      },
+      /** A link of the bar leads away, so an open submenu closes with it. */
+      follow() {
+        if (this.openKey !== null) this.closeSubmenu();
+      },
+      /**
+       * Closes the submenu. Focus goes back to the submenu's button, as the
+       * subitem it was on is gone, unless a click handler has moved it
+       * elsewhere (into a dialog).
+       */
+      activateSubitem() {
+        const active2 = document.activeElement;
+        const inPanel = !!active2 && root.contains(active2) && !!active2.closest(".tedi-top-nav__submenu");
+        const button = root.querySelector('.tedi-top-nav__link[aria-expanded="true"]');
+        this.closeSubmenu();
+        if (inPanel) button == null ? void 0 : button.focus();
+      },
+      handleEscape(event) {
+        var _a2;
+        if (event.key !== "Escape" || event.defaultPrevented || this.openKey === null) return;
+        const active2 = document.activeElement;
+        if (active2 && active2 !== document.body && !root.contains(active2)) return;
+        (_a2 = root.querySelector('.tedi-top-nav__link[aria-expanded="true"]')) == null ? void 0 : _a2.focus();
+        this.closeSubmenu();
+      },
+      /**
+       * The open full-width submenu's parts in the order Tab should follow,
+       * or null when there is no such submenu to lead Tab through.
+       */
+      _fullSubmenuOrder() {
+        if (submenuFit !== "full" || this.openKey === null) return null;
+        const bar = links();
+        const button = bar.find((link) => link.getAttribute("aria-expanded") === "true");
+        const panel = button ? document.getElementById(button.getAttribute("aria-controls") || "") : null;
+        const subitems = panel ? Array.from(panel.querySelectorAll(".tedi-top-nav__subitem-link")) : [];
+        if (!button || !subitems.length) return null;
+        return {
+          button,
+          first: subitems[0],
+          last: subitems[subitems.length - 1],
+          next: bar[bar.indexOf(button) + 1],
+          lastInBar: bar[bar.length - 1]
+        };
+      },
+      handleTab(event) {
+        const order = event.key === "Tab" ? this._fullSubmenuOrder() : null;
+        if (!order) return;
+        const { button, first, last, next, lastInBar } = order;
+        const from = event.target;
+        if (!event.shiftKey && from === lastInBar && lastInBar !== button) {
+          last.focus();
+          return;
+        }
+        const forward = /* @__PURE__ */ new Map([
+          [button, first],
+          [last, next]
+        ]);
+        const backward = /* @__PURE__ */ new Map([
+          [first, button],
+          [next != null ? next : null, next ? last : void 0]
+        ]);
+        const target = (event.shiftKey ? backward : forward).get(from);
+        if (target) {
+          event.preventDefault();
+          target.focus();
+        }
+      },
+      pointerDown() {
+        pointerFocus = true;
+      },
+      pointerUp() {
+        pointerFocus = false;
+      },
+      handleFocusIn(event) {
+        const viaPointer = pointerFocus;
+        pointerFocus = false;
+        const order = viaPointer ? null : this._fullSubmenuOrder();
+        const from = event.relatedTarget;
+        if (order && event.target === order.last && order.lastInBar !== order.button && from instanceof Node && !root.contains(from)) {
+          order.lastInBar.focus();
+        }
+      },
+      handleFocusOut(event) {
+        var _a2, _b;
+        const next = event.relatedTarget;
+        if (submenuFit !== "content" || this.openKey === null || !(next instanceof Node)) return;
+        const item = (_b = (_a2 = event.target).closest) == null ? void 0 : _b.call(_a2, ".tedi-top-nav__item--has-inline-submenu");
+        if (item && !item.contains(next)) this.closeSubmenu();
+      },
+      fitInlineSubmenu() {
+        if (this.openKey === null) return;
+        const panel = Array.from(root.querySelectorAll(".tedi-top-nav__submenu--inline")).find(
+          (candidate) => candidate.dataset.topNavPanel === this.openKey
+        );
+        if (!panel) return;
+        const viewport2 = document.documentElement.clientWidth;
+        panel.style.setProperty("--_top-nav-submenu-shift", "0px");
+        panel.style.maxWidth = `${viewport2}px`;
+        const { left, right } = panel.getBoundingClientRect();
+        const overflow = right - viewport2;
+        if (overflow > 0) panel.style.setProperty("--_top-nav-submenu-shift", `${Math.min(overflow, left)}px`);
+      }
+    };
+  }
+
   // resources/js/tedi.js
   function register(Alpine) {
     Alpine.data("tediBreakpoint", breakpoint);
@@ -8641,6 +8787,7 @@
     Alpine.data("tediMapComparison", mapComparison);
     Alpine.data("tediMapTimeline", mapTimeline);
     Alpine.data("tediMapDirections", mapDirections);
+    Alpine.data("tediTopNav", topNav);
   }
   installPickerEvents();
   if (window.Alpine) {
