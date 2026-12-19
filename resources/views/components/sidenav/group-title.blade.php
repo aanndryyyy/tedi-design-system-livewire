@@ -1,21 +1,30 @@
 {{--
     TEDI SideNav Group Title.
     Port of angular/src/tedi/components/layout/sidenav/sidenav-group-title/sidenav-group-title.component.{ts,html}
+    (Angular 11.0.0).
 
-    No inputs. The Angular host carries `class="tedi-sidenav-group-title"` and
-    the template a single `<div class="tedi-sidenav-group-title__text">`.
-
-    The root is the literal `<tedi-sidenav-group-title>` element per
-    CONVENTIONS.md §4 — the class rule sets no `display`, and the collapsed and
-    mobile-drill-down states are reached through descendant rules in
-    sidenav.component.scss (`.tedi-sidenav--collapsed .tedi-sidenav-group-title`,
-    `.tedi-sidenav--mobile-item-open .tedi-sidenav-group-title`), which match on
-    the class either way. Neither TEDI nor this port sets a `display` on the
-    element, but Angular renders the same custom element, so the computed value
-    is identical to upstream's — no fallback is warranted.
+    Angular 11's selector is `li[tedi-sidenav-group-title], div[tedi-sidenav-group-title]`:
+    an `<li>` inside the menu list, or a `<div>` inside `tedi:sidenav.footer`
+    (e.g. an "Admin" section of footer actions). `as` picks the element; the
+    root carries the literal `tedi-sidenav-group-title` attribute and class.
+    (Before 11 it was a `<tedi-sidenav-group-title>` element.)
 --}}
-@props([])
+@props([
+    /** li|div — `li` in a tedi:sidenav.list, `div` in a tedi:sidenav.footer. */
+    'as' => 'li',
+    /** Icon name shown before the title. */
+    'icon' => null,
+])
 
-<tedi-sidenav-group-title {{ $attributes->class(['tedi-sidenav-group-title']) }}>
-    <div class="tedi-sidenav-group-title__text">{{ $slot }}</div>
-</tedi-sidenav-group-title>
+@php
+    $tag = $as === 'div' ? 'div' : 'li';
+@endphp
+
+<{{ $tag }} tedi-sidenav-group-title {{ $attributes->class(['tedi-sidenav-group-title']) }}>
+    <div class="tedi-sidenav-group-title__text">
+        @if ($icon)
+            <tedi:icon class="tedi-sidenav-group-title__icon" :name="$icon" :size="16" color="inherit" />
+        @endif
+        {{ $slot }}
+    </div>
+</{{ $tag }}>

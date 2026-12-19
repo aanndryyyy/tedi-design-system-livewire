@@ -43,7 +43,7 @@
  *   src/dock-panel.js         tediDockPanel, tediDockPanelSheet — the community dock panel: collapse, events, mobile sheet presentation, resizable mode
  *   src/resizer.js            tediResizer — the community resizer: mouse drag of a box's width or height between limits
  *   src/split-pane.js         tediSplitPane — the community split pane: divider drag, touch and keyboard, ratio events
- *   src/sidenav.js            tediSidenav — the sidenav's collapse and mobile-drawer state, scroll lock and the open drawer's focus trap
+ *   src/sidenav.js            tediSidenav, tediSidenavItem, tediSidenavDropdownItem — upstream's SideNavService on the nav's scope: collapse, open items and 3rd levels, mobile drawer (scroll lock, focus trap, drill-down), the secondary sidenav's position and dismissal
  *   src/skip-links.js         tediSkipLinks — focus the element a skip link names, closing an open mobile sidenav
  *   src/file-dropzone.js      tediFileDropzone — the TEDI-Ready dropzone's selection pipeline (duplicates, accept / maxSize / validator, rejected files), drag and drop, label naming, announcements and focus after removal
  *   src/file-selection.js     the pure helpers file-upload and file-dropzone share (accept matching, rejection summary, input files)
@@ -91,7 +91,7 @@ import { scrollSpy } from './src/scroll-spy.js';
 import { scrollVisibility } from './src/scroll-visibility.js';
 import { tabsList } from './src/tabs-list.js';
 import { sheet, sheetGroup } from './src/sheet.js';
-import { sidenav } from './src/sidenav.js';
+import { sidenav, sidenavItem, sidenavDropdownItem } from './src/sidenav.js';
 import { skipLinks } from './src/skip-links.js';
 import { slider } from './src/slider.js';
 import { search } from './src/search.js';
@@ -147,6 +147,8 @@ function register(Alpine) {
     Alpine.data('tediResizer', resizer);
     Alpine.data('tediSplitPane', splitPane);
     Alpine.data('tediSidenav', sidenav);
+    Alpine.data('tediSidenavItem', sidenavItem);
+    Alpine.data('tediSidenavDropdownItem', sidenavDropdownItem);
     Alpine.data('tediSkipLinks', skipLinks);
     Alpine.data('tediFileDropzone', fileDropzone);
     Alpine.data('tediInlineEdit', inlineEdit);

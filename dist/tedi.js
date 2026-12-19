@@ -5771,6 +5771,14 @@
   // resources/js/src/sidenav.js
   var KEEP_ACTIVE_SELECTOR = 'tedi-sidenav-overlay, tedi-toast-container, [id^="tedi-toast-announcer-"]';
   var TOGGLE_SELECTOR = "button[tedi-sidenav-toggle]:not(.tedi-sidenav-toggle--hidden)";
+  function visibleFocusable(container) {
+    return getFocusableElements(container).filter((el) => el.getClientRects().length > 0);
+  }
+  function firstVisible(container, selector) {
+    return Array.from(container.querySelectorAll(selector)).find(
+      (el) => el.getClientRects().length > 0 && el.tabIndex >= 0
+    );
+  }
   function hideOutside(keep) {
     const hidden = [];
     const isKept = (el) => keep.includes(el) || el.matches(KEEP_ACTIVE_SELECTOR);
@@ -5792,50 +5800,259 @@
   }
   function sidenav(config = {}) {
     const {
+      collapsible = false,
       collapsed = false,
       mobile = false,
       mobileOpen = false,
-      mobileItemOpen = false
+      showSecondaryOverlay = true
     } = config;
+    const items = /* @__PURE__ */ new Map();
+    const dropdownItems = /* @__PURE__ */ new Map();
+    let cleanups = [];
+    let trapRelease = null;
+    let secondaryRelease = null;
+    let previousOverflow = null;
+    let wasDrawerOpen = !!mobile && !!mobileOpen;
     return {
-      tediSidenavCollapsed: !!collapsed,
+      tediSidenavCollapsible: !!collapsible,
+      tediSidenavMobile: !!mobile,
+      tediSidenavCollapsed: !!collapsible && !!collapsed && !mobile,
       tediSidenavMobileOpen: !!mobileOpen,
       tediSidenavDrawerTop: null,
-      tediSidenavPreviousOverflow: null,
-      tediSidenavOpenCount: mobileItemOpen ? 1 : 0,
+      tediSidenavShowSecondaryOverlay: !!showSecondaryOverlay,
+      tediSidenavOpenItems: [],
+      tediSidenavOpenDropdownItem: null,
+      tediSidenavOpenDropdownItemOwner: null,
+      tediSidenavInlineOpen: [],
+      tediSidenavSecondaryPos: null,
       _tediSidenavRoot: null,
-      _tediSidenavTrap: null,
       init() {
-        this._tediSidenavRoot = this.$el;
+        const nav = this.$el;
+        this._tediSidenavRoot = nav;
+        const on = (target, type, handler, options) => {
+          target.addEventListener(type, handler, options);
+          cleanups.push(() => target.removeEventListener(type, handler, options));
+        };
+        on(window, "tedi-sidenav:toggle", (event) => {
+          var _a2, _b, _c;
+          this.tediSidenavMobileOpen = !!((_a2 = event.detail) == null ? void 0 : _a2.open);
+          this.tediSidenavDrawerTop = (_c = (_b = event.detail) == null ? void 0 : _b.top) != null ? _c : null;
+        });
+        on(window, "tedi-sidenav:overlay-click", () => {
+          if (this.tediSidenavSecondaryOpen) {
+            this.tediSidenavCloseSecondary();
+            return;
+          }
+          this.tediSidenavCloseDrawer();
+        });
+        on(document, "keydown", (event) => this.tediSidenavOnKeydown(event));
+        on(document, "click", (event) => this.tediSidenavOnDocumentClick(event));
+        on(nav, "click", (event) => this.tediSidenavOnNavClick(event));
+        on(nav, "focusout", (event) => {
+          const next = event.relatedTarget;
+          if (next && this.tediSidenavSecondaryOpen && !nav.contains(next)) {
+            this.tediSidenavCloseSecondary();
+          }
+        });
+        this.$watch("tediSidenavDrawerOpen", (open) => this.tediSidenavDrawerChanged(open));
+        this.$watch("tediSidenavSecondaryOpen", (open) => this.tediSidenavMeasureSecondary(open));
+        this.tediSidenavLockScroll(this.tediSidenavDrawerOpen);
+        this.tediSidenavTrapFocus(this.tediSidenavDrawerOpen);
       },
+      destroy() {
+        cleanups.forEach((cleanup) => cleanup());
+        cleanups = [];
+        this.tediSidenavLockScroll(false);
+        this.tediSidenavTrapFocus(false);
+        this.tediSidenavMeasureSecondary(false);
+      },
+      // ---- Derived state (the service's computed signals) -------------
       get tediSidenavDrawerOpen() {
-        return !!mobile && this.tediSidenavMobileOpen;
+        return this.tediSidenavMobile && this.tediSidenavMobileOpen;
+      },
+      get tediSidenavAnyItemOpen() {
+        return this.tediSidenavOpenItems.length > 0;
       },
       get tediSidenavMobileItemOpen() {
-        return !!mobile && this.tediSidenavOpenCount > 0;
+        return this.tediSidenavMobile && this.tediSidenavAnyItemOpen;
       },
-      tediSidenavLockScroll(lock) {
-        if (lock && this.tediSidenavPreviousOverflow === null) {
-          this.tediSidenavPreviousOverflow = document.body.style.overflow;
-          document.body.style.overflow = "hidden";
-        } else if (!lock && this.tediSidenavPreviousOverflow !== null) {
-          document.body.style.overflow = this.tediSidenavPreviousOverflow;
-          this.tediSidenavPreviousOverflow = null;
+      get tediSidenavMobileDropdownItemOpen() {
+        return this.tediSidenavMobile && this.tediSidenavOpenDropdownItem !== null;
+      },
+      get tediSidenavDesktopDropdownItemOpen() {
+        return !this.tediSidenavMobile && !this.tediSidenavCollapsed && this.tediSidenavOpenDropdownItem !== null;
+      },
+      get tediSidenavCollapsedItemOpen() {
+        return !this.tediSidenavMobile && this.tediSidenavCollapsed && this.tediSidenavAnyItemOpen;
+      },
+      get tediSidenavSecondaryOpen() {
+        return this.tediSidenavDesktopDropdownItemOpen || this.tediSidenavCollapsedItemOpen;
+      },
+      get tediSidenavTooltipEnabled() {
+        return this.tediSidenavCollapsed && !this.tediSidenavAnyItemOpen;
+      },
+      /** `openItemText()`: the item owning the open 3rd level, else an open item. */
+      get tediSidenavOpenItemText() {
+        var _a2, _b;
+        const id = (_a2 = this.tediSidenavOpenDropdownItemOwner) != null ? _a2 : this.tediSidenavOpenItems[0];
+        return id && ((_b = items.get(id)) == null ? void 0 : _b.text) || "";
+      },
+      /** The overlay's state, broadcast with `tediSidenavBroadcast()`. */
+      tediSidenavBroadcast() {
+        var _a2, _b, _c;
+        const pos = this.tediSidenavSecondaryPos;
+        const drawerTop = this.tediSidenavDrawerOpen ? (_a2 = this.tediSidenavDrawerTop) != null ? _a2 : 0 : null;
+        window.dispatchEvent(new CustomEvent("tedi-sidenav:state", {
+          detail: {
+            drawerOpen: this.tediSidenavDrawerOpen,
+            secondaryOpen: this.tediSidenavSecondaryOpen,
+            showSecondaryOverlay: this.tediSidenavShowSecondaryOverlay,
+            top: (_b = drawerTop != null ? drawerTop : pos == null ? void 0 : pos.top) != null ? _b : null,
+            left: (_c = pos == null ? void 0 : pos.left) != null ? _c : null
+          }
+        }));
+      },
+      // ---- Registration ------------------------------------------------
+      tediSidenavRegisterItem(id, entry) {
+        items.set(id, entry);
+        if (entry.open && !this.tediSidenavOpenItems.includes(id)) {
+          this.tediSidenavOpenItems = [...this.tediSidenavOpenItems, id];
         }
       },
-      /** The drawer-open effect: focus in, Tab wraps, page inert, Escape closes. */
+      tediSidenavUnregisterItem(id) {
+        items.delete(id);
+        this.tediSidenavSetItemOpen(id, false);
+      },
+      tediSidenavRegisterDropdownItem(id, entry) {
+        var _a2;
+        dropdownItems.set(id, entry);
+        if (entry.open) {
+          if (this.tediSidenavCollapsed && !this.tediSidenavMobile) {
+            this.tediSidenavInlineOpen = [...this.tediSidenavInlineOpen, id];
+          } else {
+            this.tediSidenavOpenDropdownItem = id;
+            this.tediSidenavOpenDropdownItemOwner = (_a2 = entry.owner) != null ? _a2 : null;
+          }
+        }
+      },
+      tediSidenavUnregisterDropdownItem(id) {
+        dropdownItems.delete(id);
+        this.tediSidenavCloseDropdownItem(id);
+      },
+      // ---- Items --------------------------------------------------------
+      tediSidenavIsItemOpen(id) {
+        return this.tediSidenavOpenItems.includes(id);
+      },
+      tediSidenavSetItemOpen(id, open) {
+        const isOpen = this.tediSidenavOpenItems.includes(id);
+        if (open && !isOpen) {
+          this.tediSidenavOpenItems = [...this.tediSidenavOpenItems, id];
+        } else if (!open && isOpen) {
+          this.tediSidenavOpenItems = this.tediSidenavOpenItems.filter((other) => other !== id);
+          if (this.tediSidenavOpenDropdownItemOwner === id) {
+            this.tediSidenavCloseOpenDropdownItem();
+          }
+        }
+      },
+      // ---- Dropdown items (3rd level) -----------------------------------
+      tediSidenavIsDropdownItemOpen(id, inline) {
+        return inline ? this.tediSidenavInlineOpen.includes(id) : this.tediSidenavOpenDropdownItem === id;
+      },
+      /** `toggle()` / `setOpenDropdownItem()` / `clearOpenDropdownItem()`. */
+      tediSidenavSetDropdownItemOpen(id, open, inline, owner = null) {
+        if (inline) {
+          const isOpen = this.tediSidenavInlineOpen.includes(id);
+          if (open && !isOpen) {
+            this.tediSidenavInlineOpen = [...this.tediSidenavInlineOpen, id];
+          } else if (!open && isOpen) {
+            this.tediSidenavInlineOpen = this.tediSidenavInlineOpen.filter((other) => other !== id);
+          }
+          return;
+        }
+        if (open) {
+          this.tediSidenavOpenDropdownItem = id;
+          this.tediSidenavOpenDropdownItemOwner = owner;
+        } else if (this.tediSidenavOpenDropdownItem === id) {
+          this.tediSidenavOpenDropdownItem = null;
+          this.tediSidenavOpenDropdownItemOwner = null;
+        }
+      },
+      tediSidenavCloseDropdownItem(id) {
+        this.tediSidenavSetDropdownItemOpen(id, false, true);
+        this.tediSidenavSetDropdownItemOpen(id, false, false);
+      },
+      tediSidenavCloseOpenDropdownItem() {
+        this.tediSidenavOpenDropdownItem = null;
+        this.tediSidenavOpenDropdownItemOwner = null;
+      },
+      /** `handleGoToMainMenu()`. */
+      tediSidenavGoToMainMenu() {
+        this.tediSidenavCloseOpenDropdownItem();
+        this.tediSidenavOpenItems = [];
+      },
+      /** `closeSecondary()`. */
+      tediSidenavCloseSecondary() {
+        if (this.tediSidenavCollapsedItemOpen) {
+          this.tediSidenavGoToMainMenu();
+        } else {
+          this.tediSidenavCloseOpenDropdownItem();
+        }
+      },
+      /** `keepsSecondaryOpenOnClick()`. */
+      tediSidenavKeepsSecondaryOpenOnClick(target) {
+        return !this.tediSidenavShowSecondaryOverlay && !this._tediSidenavRoot.contains(target);
+      },
+      // ---- Collapse ----------------------------------------------------
+      /** `toggleCollapse()` → `handleCollapse()`, then focus the collapse button that shows. */
+      tediSidenavToggleCollapse() {
+        this.tediSidenavGoToMainMenu();
+        this.tediSidenavInlineOpen = [];
+        this.tediSidenavCollapsed = !this.tediSidenavCollapsed;
+        if (!this.tediSidenavCollapsed) {
+          this.tediSidenavOpenItems = Array.from(items.entries()).filter(([, entry]) => entry.reopen).map(([id]) => id);
+        }
+        const nav = this._tediSidenavRoot;
+        this.$nextTick(() => {
+          var _a2;
+          (_a2 = firstVisible(nav, ".tedi-sidenav__collapse, .tedi-sidenav-header__collapse")) == null ? void 0 : _a2.focus();
+        });
+      },
+      // ---- Mobile drawer -----------------------------------------------
+      tediSidenavDrawerChanged(open) {
+        if (open !== wasDrawerOpen) {
+          this.tediSidenavGoToMainMenu();
+          if (open) {
+            this.tediSidenavOpenItems = Array.from(items.entries()).filter(([, entry]) => entry.selectedLevel).map(([id]) => id);
+            for (const [id, entry] of dropdownItems) {
+              if (entry.selectedLevel && this.tediSidenavOpenItems.includes(entry.owner)) {
+                this.tediSidenavOpenDropdownItem = id;
+                this.tediSidenavOpenDropdownItemOwner = entry.owner;
+              }
+            }
+          }
+        }
+        wasDrawerOpen = open;
+        this.tediSidenavLockScroll(open);
+        this.tediSidenavTrapFocus(open);
+      },
+      tediSidenavLockScroll(lock) {
+        if (lock && previousOverflow === null) {
+          previousOverflow = document.body.style.overflow;
+          document.body.style.overflow = "hidden";
+        } else if (!lock && previousOverflow !== null) {
+          document.body.style.overflow = previousOverflow;
+          previousOverflow = null;
+        }
+      },
+      /** The drawer-open effect: focus in, Tab wraps, page inert. */
       tediSidenavTrapFocus(open) {
-        if (open && !this._tediSidenavTrap) {
+        if (open && !trapRelease) {
           const nav = this._tediSidenavRoot;
           const toggle = document.querySelector(TOGGLE_SELECTOR);
           const showOutside = hideOutside(toggle ? [nav, toggle] : [nav]);
           const onKeydown = (event) => {
-            if (event.key === "Escape") {
-              this.tediSidenavCloseDrawer();
-              return;
-            }
             if (event.key !== "Tab" || !nav.contains(document.activeElement)) return;
-            const focusable = getFocusableElements(nav);
+            const focusable = visibleFocusable(nav);
             if (!focusable.length) return;
             const first = focusable[0];
             const last = focusable[focusable.length - 1];
@@ -5848,7 +6065,7 @@
             }
           };
           document.addEventListener("keydown", onKeydown);
-          this._tediSidenavTrap = () => {
+          trapRelease = () => {
             document.removeEventListener("keydown", onKeydown);
             showOutside();
             const active2 = document.activeElement;
@@ -5857,32 +6074,316 @@
             }
           };
           this.$nextTick(() => {
-            if (!this._tediSidenavTrap || nav.contains(document.activeElement)) return;
-            const target = nav.querySelector("[cdkFocusInitial], [cdkfocusinitial]") || getFocusableElements(nav)[0];
+            if (!trapRelease || nav.contains(document.activeElement)) return;
+            const target = nav.querySelector("[cdkFocusInitial], [cdkfocusinitial]") || visibleFocusable(nav)[0];
             if (target) target.focus();
           });
-        } else if (!open && this._tediSidenavTrap) {
-          const release = this._tediSidenavTrap;
-          this._tediSidenavTrap = null;
+        } else if (!open && trapRelease) {
+          const release = trapRelease;
+          trapRelease = null;
           release();
         }
       },
-      /** sidenav.service.ts `closeMobileDrawer()`; focus follows from the trap release. */
+      /** `closeMobileDrawer()`; focus goes back to the toggle when the trap is released. */
       tediSidenavCloseDrawer() {
         this.tediSidenavMobileOpen = false;
-        this.$dispatch("tedi-sidenav:toggle", { open: false });
-        this.tediSidenavCloseAll();
+        window.dispatchEvent(new CustomEvent("tedi-sidenav:toggle", { detail: { open: false } }));
+      },
+      // ---- Back buttons --------------------------------------------------
+      /** `handleBackToMainMenu()`. */
+      tediSidenavBackToMain() {
+        const entry = items.get(this.tediSidenavOpenItems[0]);
+        this.tediSidenavGoToMainMenu();
+        this.$nextTick(() => {
+          var _a2;
+          return entry && ((_a2 = firstVisible(entry.el, ".tedi-sidenav-item__title")) == null ? void 0 : _a2.focus());
+        });
+      },
+      /** `handleBackToParentMenu()`. */
+      tediSidenavBackToParent() {
+        const entry = dropdownItems.get(this.tediSidenavOpenDropdownItem);
+        this.tediSidenavCloseOpenDropdownItem();
+        this.$nextTick(() => {
+          var _a2;
+          return entry && ((_a2 = firstVisible(
+            entry.el,
+            ":scope > .tedi-sidenav-dropdown-parent__toggle, :scope > .tedi-sidenav-dropdown-parent__row--trigger, :scope > .tedi-sidenav-dropdown-parent__row > .tedi-sidenav-dropdown-parent__toggle"
+          )) == null ? void 0 : _a2.focus());
+        });
+      },
+      // ---- Listeners -----------------------------------------------------
+      tediSidenavOnKeydown(event) {
+        if (event.key !== "Escape") return;
+        if (this.tediSidenavDrawerOpen) {
+          this.tediSidenavCloseDrawer();
+          return;
+        }
+        if (this.tediSidenavDesktopDropdownItemOpen) {
+          const entry = dropdownItems.get(this.tediSidenavOpenDropdownItem);
+          this.tediSidenavCloseOpenDropdownItem();
+          this.$nextTick(() => {
+            var _a2;
+            return entry && ((_a2 = firstVisible(
+              entry.el,
+              ".tedi-sidenav-dropdown-parent__toggle, .tedi-sidenav-dropdown-parent__row--trigger"
+            )) == null ? void 0 : _a2.focus());
+          });
+          return;
+        }
+        if (this.tediSidenavCollapsedItemOpen) {
+          const open = this.tediSidenavOpenItems.map((id) => items.get(id)).filter(Boolean);
+          this.tediSidenavGoToMainMenu();
+          setTimeout(() => open.forEach((entry) => {
+            var _a2;
+            return (_a2 = firstVisible(entry.el, ".tedi-sidenav-item__title")) == null ? void 0 : _a2.focus();
+          }), 0);
+        }
+      },
+      tediSidenavOnDocumentClick(event) {
+        const target = event.target;
+        if (!(target instanceof Node) || !target.isConnected) return;
+        if (this.tediSidenavKeepsSecondaryOpenOnClick(target)) return;
+        if (this.tediSidenavCollapsedItemOpen) {
+          for (const id of this.tediSidenavOpenItems) {
+            const entry = items.get(id);
+            if (entry && !entry.el.contains(target)) {
+              this.tediSidenavSetItemOpen(id, false);
+            }
+          }
+        }
+        if (this.tediSidenavDesktopDropdownItemOpen) {
+          const entry = dropdownItems.get(this.tediSidenavOpenDropdownItem);
+          if (entry && !entry.el.contains(target)) {
+            this.tediSidenavCloseOpenDropdownItem();
+          }
+        }
+      },
+      tediSidenavOnNavClick(event) {
+        const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+        if (!link) return;
+        if (this.tediSidenavSecondaryOpen && link.closest(".tedi-sidenav-dropdown-wrapper--open, .tedi-sidenav-dropdown-parent__panel--open")) {
+          this.tediSidenavCloseSecondary();
+        }
+        const keepsPage = event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.hasAttribute("download") || !!link.getAttribute("target") && link.getAttribute("target") !== "_self";
+        if (!keepsPage && this.tediSidenavDrawerOpen) {
+          this.tediSidenavCloseDrawer();
+        }
+      },
+      // ---- Secondary sidenav position ------------------------------------
+      /** The service's `navRect` effect and `secondaryPosition()`. */
+      tediSidenavMeasureSecondary(open) {
+        if (secondaryRelease) {
+          secondaryRelease();
+          secondaryRelease = null;
+        }
+        if (!open) {
+          this.tediSidenavSecondaryPos = null;
+          return;
+        }
+        const nav = this._tediSidenavRoot;
+        const probe = nav.ownerDocument.createElement("div");
+        probe.style.cssText = "position:fixed;top:0;left:0;width:var(--navigation-vertical-item-width-default);height:0;visibility:hidden;pointer-events:none";
+        nav.appendChild(probe);
+        const measure = () => {
+          const { top: navTop, right, bottom } = nav.getBoundingClientRect();
+          const origin = probe.getBoundingClientRect();
+          const viewportHeight = nav.ownerDocument.documentElement.clientHeight;
+          const viewportWidth = nav.ownerDocument.documentElement.clientWidth;
+          const top = Math.max(0, navTop);
+          const left = viewportWidth && origin.width ? Math.max(0, Math.min(right, viewportWidth - origin.width)) : right;
+          const next = {
+            top: top - origin.top,
+            left: left - origin.left,
+            height: Math.max(0, Math.min(bottom, viewportHeight) - top)
+          };
+          const prev = this.tediSidenavSecondaryPos;
+          if (!prev || prev.top !== next.top || prev.left !== next.left || prev.height !== next.height) {
+            this.tediSidenavSecondaryPos = next;
+          }
+        };
+        let frame = 0;
+        const handleScroll = () => {
+          frame || (frame = requestAnimationFrame(() => {
+            frame = 0;
+            measure();
+          }));
+        };
+        measure();
+        window.addEventListener("resize", measure);
+        window.addEventListener("scroll", handleScroll, { capture: true, passive: true });
+        const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+        observer == null ? void 0 : observer.observe(nav);
+        observer == null ? void 0 : observer.observe(nav.ownerDocument.body);
+        secondaryRelease = () => {
+          cancelAnimationFrame(frame);
+          window.removeEventListener("resize", measure);
+          window.removeEventListener("scroll", handleScroll, { capture: true });
+          observer == null ? void 0 : observer.disconnect();
+          probe.remove();
+        };
+      },
+      /** Inline `top` / `left` / `height` for an open secondary panel. */
+      tediSidenavPanelStyle(active2) {
+        const pos = active2 ? this.tediSidenavSecondaryPos : null;
+        return {
+          top: pos ? pos.top + "px" : "",
+          left: pos ? pos.left + "px" : "",
+          height: pos ? pos.height + "px" : ""
+        };
+      }
+    };
+  }
+  function sidenavItem(config = {}) {
+    const { id, hasDropdown = false, open = false, reopen = false, selectedLevel = false, text = "" } = config;
+    return {
+      sidenavItemId: id,
+      sidenavItemHasDropdown: !!hasDropdown,
+      sidenavItemLocalOpen: !!open,
+      _sidenavItemEl: null,
+      init() {
+        this._sidenavItemEl = this.$el;
+        if (typeof this.tediSidenavRegisterItem === "function") {
+          this.tediSidenavRegisterItem(id, {
+            el: this._sidenavItemEl,
+            open: !!open && !!hasDropdown,
+            reopen: !!reopen && !!hasDropdown,
+            selectedLevel: !!selectedLevel && !!hasDropdown,
+            text
+          });
+        }
       },
       destroy() {
-        this.tediSidenavLockScroll(false);
-        this.tediSidenavTrapFocus(false);
+        if (typeof this.tediSidenavUnregisterItem === "function") {
+          this.tediSidenavUnregisterItem(id);
+        }
       },
-      tediSidenavItemToggled(isOpen) {
-        this.tediSidenavOpenCount = Math.max(0, this.tediSidenavOpenCount + (isOpen ? 1 : -1));
+      get sidenavItemInNav() {
+        return typeof this.tediSidenavIsItemOpen === "function";
       },
-      tediSidenavCloseAll() {
-        this.tediSidenavOpenCount = 0;
-        this.$dispatch("tedi-sidenav:close-all");
+      get sidenavItemOpen() {
+        if (!this.sidenavItemHasDropdown) return false;
+        return this.sidenavItemInNav ? this.tediSidenavIsItemOpen(id) : this.sidenavItemLocalOpen;
+      },
+      /** `isCollapsedSecondary()`. */
+      get sidenavItemCollapsedSecondary() {
+        return !!this.tediSidenavCollapsed && !this.tediSidenavMobile;
+      },
+      get sidenavItemPanelStyle() {
+        return this.sidenavItemInNav ? this.tediSidenavPanelStyle(this.sidenavItemCollapsedSecondary) : {};
+      },
+      /** `toggleDropdown()`. */
+      sidenavItemToggle() {
+        if (!this.sidenavItemHasDropdown) return;
+        const wasOpen = this.sidenavItemOpen;
+        const el = this._sidenavItemEl;
+        if (this.sidenavItemInNav) {
+          this.tediSidenavSetItemOpen(id, !wasOpen);
+        } else {
+          this.sidenavItemLocalOpen = !wasOpen;
+        }
+        if (this.tediSidenavCollapsed || this.tediSidenavMobile) {
+          this.$nextTick(() => {
+            var _a2, _b;
+            if (!wasOpen) {
+              const dropdown2 = el.querySelector(".tedi-sidenav-dropdown");
+              dropdown2 && ((_a2 = firstVisible(
+                dropdown2,
+                ".tedi-sidenav-dropdown-item__trigger, .tedi-sidenav-dropdown-parent__row"
+              )) == null ? void 0 : _a2.focus());
+            } else {
+              (_b = firstVisible(el, ".tedi-sidenav-item__title")) == null ? void 0 : _b.focus();
+            }
+          });
+        }
+      }
+    };
+  }
+  function sidenavDropdownItem(config = {}) {
+    const { id, open = false, selectedLevel = false } = config;
+    return {
+      sidenavDdId: id,
+      sidenavDdLocalOpen: !!open,
+      _sidenavDdEl: null,
+      init() {
+        var _a2;
+        this._sidenavDdEl = this.$el;
+        if (typeof this.tediSidenavRegisterDropdownItem === "function") {
+          this.tediSidenavRegisterDropdownItem(id, {
+            el: this.$el,
+            open: !!open,
+            selectedLevel: !!selectedLevel,
+            owner: (_a2 = this.sidenavItemId) != null ? _a2 : null
+          });
+        }
+      },
+      destroy() {
+        if (typeof this.tediSidenavUnregisterDropdownItem === "function") {
+          this.tediSidenavUnregisterDropdownItem(id);
+        }
+      },
+      get sidenavDdInNav() {
+        return typeof this.tediSidenavIsDropdownItemOpen === "function";
+      },
+      /** `isInlineToggle()`. */
+      get sidenavDdInline() {
+        return !this.tediSidenavMobile && !!this.tediSidenavCollapsed;
+      },
+      /** `hasSecondary()`. */
+      get sidenavDdSecondary() {
+        return !this.tediSidenavMobile && !this.tediSidenavCollapsed;
+      },
+      get sidenavDdOpen() {
+        return this.sidenavDdInNav ? this.tediSidenavIsDropdownItemOpen(id, this.sidenavDdInline) : this.sidenavDdLocalOpen;
+      },
+      /** `isSecondaryOpen()`. */
+      get sidenavDdSecondaryOpen() {
+        return this.sidenavDdSecondary && this.sidenavDdOpen;
+      },
+      get sidenavDdPanelStyle() {
+        return this.sidenavDdInNav ? this.tediSidenavPanelStyle(this.sidenavDdSecondaryOpen) : {};
+      },
+      /** `toggle()`: opens or closes the children. */
+      sidenavDdToggle() {
+        var _a2;
+        const next = !this.sidenavDdOpen;
+        const inline = this.sidenavDdInline;
+        if (!this.sidenavDdInNav) {
+          this.sidenavDdLocalOpen = next;
+          return;
+        }
+        this.tediSidenavSetDropdownItemOpen(id, next, inline, (_a2 = this.sidenavItemId) != null ? _a2 : null);
+        if (inline || !next) return;
+        const host = this._sidenavDdEl;
+        this.$nextTick(() => {
+          var _a3, _b;
+          if (this.tediSidenavMobile && host.matches(".tedi-sidenav-dropdown-parent:not(.tedi-sidenav-dropdown-parent--plain)")) {
+            (_a3 = firstVisible(host, ":scope > .tedi-sidenav-dropdown-parent__row > a.tedi-sidenav-dropdown-item__trigger")) == null ? void 0 : _a3.focus();
+            return;
+          }
+          (_b = firstVisible(
+            host,
+            ".tedi-sidenav-dropdown-parent__panel :is(.tedi-sidenav-dropdown-item__trigger, .tedi-sidenav-dropdown-parent__row)"
+          )) == null ? void 0 : _b.focus();
+        });
+      },
+      /** `close(focusTrigger)`. */
+      sidenavDdClose(focusTrigger = false) {
+        if (!this.sidenavDdOpen) return;
+        if (this.sidenavDdInNav) {
+          this.tediSidenavCloseDropdownItem(id);
+        } else {
+          this.sidenavDdLocalOpen = false;
+        }
+        if (focusTrigger) {
+          const host = this._sidenavDdEl;
+          this.$nextTick(() => {
+            var _a2;
+            return (_a2 = firstVisible(
+              host,
+              ".tedi-sidenav-dropdown-parent__toggle, .tedi-sidenav-dropdown-parent__row--trigger"
+            )) == null ? void 0 : _a2.focus();
+          });
+        }
       }
     };
   }
@@ -8898,6 +9399,8 @@
     Alpine.data("tediResizer", resizer);
     Alpine.data("tediSplitPane", splitPane);
     Alpine.data("tediSidenav", sidenav);
+    Alpine.data("tediSidenavItem", sidenavItem);
+    Alpine.data("tediSidenavDropdownItem", sidenavDropdownItem);
     Alpine.data("tediSkipLinks", skipLinks);
     Alpine.data("tediFileDropzone", fileDropzone);
     Alpine.data("tediInlineEdit", inlineEdit);
