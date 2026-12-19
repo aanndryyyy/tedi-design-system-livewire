@@ -30,7 +30,7 @@
  *   src/table-of-contents.js  tediTableOfContents, tediTableOfContentsCollapsible
  *   src/scroll-visibility.js  tediScrollVisibility — hide/reveal past a scroll threshold
  *   src/hash-trigger.js       tediHashTrigger — scroll to the element the URL hash names
- *   src/sheet.js              tediSheet — the bottom sheet: open/close, focus, drag and snap points
+ *   src/sheet.js              tediSheet, tediSheetGroup — the bottom sheet: open/close, focus, drag and snap points, multi-sheet navigation
  *   src/process-timeline.js   tediProcessTimeline — horizontal process timeline falls back to vertical when it overflows
  *   src/rating.js             tediRating — the rating's hover preview and live selected/caption state
  *   src/footer.js             tediFooter, tediFooterBottom, tediFooterList — the footer's mobile layout below its breakpoint, the bottom strip's and the list's separator dots
@@ -88,7 +88,7 @@ import { resizer } from './src/resizer.js';
 import { scrollSpy } from './src/scroll-spy.js';
 import { scrollVisibility } from './src/scroll-visibility.js';
 import { tabsList } from './src/tabs-list.js';
-import { sheet } from './src/sheet.js';
+import { sheet, sheetGroup } from './src/sheet.js';
 import { sidenav } from './src/sidenav.js';
 import { skipLinks } from './src/skip-links.js';
 import { slider } from './src/slider.js';
@@ -126,6 +126,7 @@ function register(Alpine) {
     Alpine.data('tediScrollVisibility', scrollVisibility);
     Alpine.data('tediHashTrigger', hashTrigger);
     Alpine.data('tediSheet', sheet);
+    Alpine.data('tediSheetGroup', sheetGroup);
     Alpine.data('tediProgressBar', progressBar);
     Alpine.data('tediProcessTimeline', processTimeline);
     Alpine.data('tediRating', rating);

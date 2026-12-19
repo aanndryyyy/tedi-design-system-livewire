@@ -12,5 +12,15 @@
     it. The wrapper carries `data-tedi-contents` (`display: contents`,
     resources/scss/_alpine.scss) so it generates no box and the child lays out
     as if it were unwrapped — as a flex item, say.
+
+    `aria-expanded` follows whether this sheet is the one shown: in a
+    `tedi:sheet-group`, a sheet open behind another reads as collapsed, and
+    clicking its trigger brings it to the front instead of closing it
+    (upstream's `activateFromTrigger()`). `:toggle="false"` lets the trigger
+    only open, never close, the sheet.
 --}}
-<span {{ $attributes }} data-tedi-contents data-tedi-sheet-trigger x-ref="trigger" x-on:click="toggle()">{{ $slot }}</span>
+@props([
+    /** Let the trigger close the active sheet on a second click. */
+    'toggle' => true,
+])
+<span {{ $attributes }} data-tedi-contents data-tedi-sheet-trigger x-ref="trigger" x-on:click="activateFromTrigger({{ $toggle ? 'true' : 'false' }})">{{ $slot }}</span>

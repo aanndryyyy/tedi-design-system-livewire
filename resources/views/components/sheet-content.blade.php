@@ -42,6 +42,11 @@
     attribute, else the first tabbable element, else the panel. Attributes
     other than the props land on the panel, as `panel-class` does.
 
+    IN A GROUP (`tedi:sheet-group`) only the active sheet's overlay shows;
+    the others are open but `closed`. Docked there (collapsed), `aria-modal`
+    turns false and the visually hidden dismiss buttons are hidden, as
+    upstream drops the focus trap and them.
+
     NOT PORTED. The breakpoint-object form of `radius` (CONVENTIONS.md §7
     item 1) — pass a plain value.
 --}}
@@ -182,6 +187,8 @@
         x-ref="panel"
         x-init="register(@js($config), $el)"
         x-bind:data-status="status"
+        {{-- Docked in a tedi:sheet-group the sheet stops trapping focus. --}}
+        x-bind:aria-modal="trapFocusActive ? 'true' : 'false'"
         x-bind:style="panelStyle"
         x-bind:class="{ 'tedi-sheet__panel--grabbing': grabbing }"
         x-on:keydown="onPanelKeydown($event)"
@@ -195,14 +202,14 @@
     >
         @if ($dismiss)
             {{-- For touch screen reader users, who have no Escape key; kept out of the Tab order. --}}
-            <button type="button" tabindex="-1" class="tedi-sheet__dismiss sr-only" x-on:click="close()">{{ __('tedi::tedi.close') }}</button>
+            <button type="button" tabindex="-1" class="tedi-sheet__dismiss sr-only" x-bind:hidden="! trapFocusActive" x-on:click="close()">{{ __('tedi::tedi.close') }}</button>
         @endif
         @if ($showHandle)
             <div class="tedi-sheet__handle-zone" aria-hidden="true"><span class="tedi-sheet__handle"></span></div>
         @endif
         {{ $slot }}
         @if ($dismiss)
-            <button type="button" tabindex="-1" class="tedi-sheet__dismiss sr-only" x-on:click="close()">{{ __('tedi::tedi.close') }}</button>
+            <button type="button" tabindex="-1" class="tedi-sheet__dismiss sr-only" x-bind:hidden="! trapFocusActive" x-on:click="close()">{{ __('tedi::tedi.close') }}</button>
         @endif
     </div>
 </div>

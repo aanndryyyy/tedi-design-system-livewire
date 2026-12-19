@@ -16,6 +16,8 @@
         'titlePosition' => 'start',
         'collapsible' => false,
         'closeButton' => false,
+        'dockedCloseButton' => false,
+        'toggle' => true,
         'align' => 'left',
         'fullWidth' => true,
         'trapFocus' => true,
@@ -28,7 +30,7 @@
         'maxHeight' => '',
     ],
     'argTypes' => [
-        'closeOnBackdropClick' => ['control' => 'boolean', 'description' => 'Close the sheet on a click outside it.', 'table' => ['category' => 'tedi-sheet', 'defaultValue' => ['summary' => 'true']]],
+        'closeOnBackdropClick' => ['control' => 'boolean', 'description' => 'Close the sheet on a click outside it. Ignored while the sheet is collapsed in a `tedi:sheet-group`.', 'table' => ['category' => 'tedi-sheet', 'defaultValue' => ['summary' => 'true']]],
         'closeOnEscape' => ['control' => 'boolean', 'description' => 'Close the sheet on Escape.', 'table' => ['category' => 'tedi-sheet', 'defaultValue' => ['summary' => 'true']]],
         'role' => ['control' => 'radio', 'options' => ['dialog', 'alertdialog'], 'description' => 'Use `alertdialog` for interruptive confirmations.', 'table' => ['category' => 'tedi-sheet', 'defaultValue' => ['summary' => 'dialog']]],
         'showHandle' => ['control' => 'boolean', 'description' => 'Show the drag handle. While it is shown, the sheet can be dragged from the handle or from anywhere on the header except its interactive content.', 'table' => ['category' => 'tediSheetContent', 'defaultValue' => ['summary' => 'true']]],
@@ -48,13 +50,15 @@
         'titlePosition' => ['control' => 'radio', 'options' => ['start', 'center'], 'description' => 'Where the title sits in the header.', 'table' => ['category' => 'tedi-sheet-header', 'defaultValue' => ['summary' => 'start']]],
         'collapsible' => ['control' => 'boolean', 'description' => 'Show a button that collapses the sheet to its header.', 'table' => ['category' => 'tedi-sheet-header', 'defaultValue' => ['summary' => 'false']]],
         'closeButton' => ['control' => 'boolean', 'description' => 'Show the close button.', 'table' => ['category' => 'tedi-sheet-header', 'defaultValue' => ['summary' => 'false']]],
+        'dockedCloseButton' => ['control' => 'boolean', 'description' => 'Keep the close button while the sheet is docked in a group.', 'table' => ['category' => 'tedi-sheet-header', 'defaultValue' => ['summary' => 'false']]],
+        'toggle' => ['control' => 'boolean', 'description' => 'Let the trigger close the active sheet on a second click.', 'table' => ['category' => 'tediSheetTrigger', 'defaultValue' => ['summary' => 'true']]],
         'align' => ['control' => 'radio', 'options' => ['left', 'center', 'right'], 'description' => 'Placement of the footer actions.', 'table' => ['category' => 'tedi-sheet-footer', 'defaultValue' => ['summary' => 'left']]],
         'fullWidth' => ['control' => 'boolean', 'description' => 'Stretch the footer actions to share its width.', 'table' => ['category' => 'tedi-sheet-footer', 'defaultValue' => ['summary' => 'false']]],
     ],
 ])
 
 <tedi:sheet :close-on-backdrop-click="(bool) $closeOnBackdropClick" :close-on-escape="(bool) $closeOnEscape" :role="$role">
-    <tedi:sheet-trigger><tedi:button variant="neutral" icon-start="tune">Filtreeri</tedi:button></tedi:sheet-trigger>
+    <tedi:sheet-trigger :toggle="(bool) $toggle"><tedi:button variant="neutral" icon-start="tune">Filtreeri</tedi:button></tedi:sheet-trigger>
     <tedi:sheet-content
         :show-handle="(bool) $showHandle"
         :padding="$padding"
@@ -75,6 +79,7 @@
             :title-position="$titlePosition"
             :collapsible="(bool) $collapsible"
             :close-button="(bool) $closeButton"
+            :docked-close-button="(bool) $dockedCloseButton"
         />
         <tedi:sheet-body>
             <tedi:radio-group name="sheet-default-status" direction="vertical" aria-label="Kirjade olek">

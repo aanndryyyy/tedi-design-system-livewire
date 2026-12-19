@@ -1,3 +1,5 @@
+@use "./sheet-mixins" as sheet;
+
 $sheet-enter-duration: 0.35s;
 $sheet-enter-easing: cubic-bezier(0.32, 0.72, 0, 1);
 $sheet-fade-duration: 200ms;
@@ -51,6 +53,7 @@ $sheet-fade-duration: 200ms;
 }
 
 .tedi-sheet__panel {
+  --tedi-sheet-drag-offset: 0px;
   --tedi-sheet-radius: var(--sheet-header-radius-md);
   --tedi-sheet-padding-x: var(--sheet-header-padding-md);
   --tedi-sheet-padding-y: var(--sheet-header-padding-sm);
@@ -68,14 +71,14 @@ $sheet-fade-duration: 200ms;
   background: var(--sheet-body-default);
   border-top-left-radius: var(--tedi-sheet-radius);
   border-top-right-radius: var(--tedi-sheet-radius);
-  box-shadow: 0 1px 5px 0 var(--general-effect-colors-elevation-general-primary);
+  box-shadow: sheet.$shadow;
   transform: translateY(100%);
   transition:
     transform $sheet-enter-duration $sheet-enter-easing,
     height $sheet-enter-duration $sheet-enter-easing;
 
   &[data-status="open"] {
-    transform: translateY(0);
+    transform: translateY(var(--tedi-sheet-drag-offset));
   }
 
   &--padding-small {
@@ -110,7 +113,7 @@ $sheet-fade-duration: 200ms;
   justify-content: center;
   width: 6rem;
   height: var(--tedi-dimensions-13);
-  padding-top: var(--tedi-dimensions-04);
+  padding-top: sheet.$handle-offset;
   touch-action: none;
   cursor: grab;
   user-select: none;
@@ -118,10 +121,7 @@ $sheet-fade-duration: 200ms;
 }
 
 .tedi-sheet__handle {
-  width: var(--sheet-header-drag-indicator-width);
-  height: var(--sheet-header-drag-indicator-height);
-  background: var(--drag-indicator-light);
-  border-radius: var(--tedi-dimensions-13);
+  @include sheet.handle;
 }
 
 .tedi-sheet__panel:has(.tedi-sheet-header--brand) .tedi-sheet__handle {
@@ -129,10 +129,9 @@ $sheet-fade-duration: 200ms;
 }
 
 .tedi-sheet-header {
-  display: flex;
-  gap: var(--layout-grid-gutters-08);
-  align-items: center;
-  justify-content: space-between;
+  @include sheet.header-layout;
+
+  flex-shrink: 0;
   min-height: var(--tedi-sheet-header-min-height);
   padding: var(--tedi-sheet-padding-y) var(--tedi-sheet-padding-x);
   border-top-left-radius: var(--tedi-sheet-radius);
@@ -166,8 +165,7 @@ $sheet-fade-duration: 200ms;
 
   &--default {
     color: var(--general-text-primary);
-    background: var(--sheet-header-background-default);
-    border-bottom: var(--tedi-borders-01) solid var(--sheet-border);
+    @include sheet.default-header;
   }
 
   &--center {
@@ -193,16 +191,114 @@ $sheet-fade-duration: 200ms;
 
   &__title {
     flex: 1 1 auto;
-    min-width: 0;
-    margin: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    @include sheet.title;
   }
 
   // The wrapper keeps the default layout in the header's flex row.
   &__layout {
     display: contents;
+  }
+
+  &--multiple {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding-block: 0;
+
+    .tedi-sheet-header__layout {
+      display: flex;
+      gap: var(--layout-grid-gutters-08);
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      min-height: var(--button-md-height);
+    }
+
+    &.tedi-sheet-header--center .tedi-sheet-header__layout {
+      display: grid;
+      grid-template-columns: 1fr minmax(0, auto) 1fr;
+    }
+
+    [tedi-sheet-header-content] {
+      width: 100%;
+    }
+  }
+
+  &__navigation {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding-top: var(--layout-grid-gutters-08);
+  }
+
+  &__position {
+    display: flex;
+  }
+
+  // Wraps the title and, when docked, the position below it.
+  &__center {
+    display: contents;
+  }
+
+  &--docked {
+    padding-block: 0;
+
+    .tedi-sheet-header__center {
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .tedi-sheet-header__layout {
+      display: flex;
+      gap: var(--layout-grid-gutters-08);
+      align-items: center;
+      width: 100%;
+    }
+
+    .tedi-sheet-header__end:empty,
+    .tedi-sheet-header__actions:empty {
+      display: none;
+    }
+  }
+
+  // Equal side columns keep the title centred.
+  &--docked-center {
+    display: grid;
+    grid-template-columns: 1fr minmax(0, auto) 1fr;
+
+    .tedi-sheet-header__center {
+      gap: var(--layout-grid-gutters-02);
+      align-items: center;
+
+      // Clears the drag handle.
+      padding-top: var(--layout-grid-gutters-08);
+    }
+
+    .tedi-sheet-header__layout {
+      justify-content: center;
+    }
+
+    .tedi-sheet-header__title {
+      flex: 0 1 auto;
+    }
+
+    .tedi-sheet-header__edge:last-child {
+      justify-self: end;
+    }
+  }
+
+  &__edge,
+  &__navigation-group {
+    display: flex;
+    align-items: center;
+  }
+
+  &__navigation-group {
+    flex-shrink: 0;
+    gap: var(--layout-grid-gutters-08);
   }
 
   // Custom content replaces the default layout.
@@ -216,6 +312,7 @@ $sheet-fade-duration: 200ms;
   }
 
   &__start,
+  &__end,
   &__actions {
     display: flex;
     flex-shrink: 0;
@@ -233,11 +330,6 @@ $sheet-fade-duration: 200ms;
   &__actions {
     // Stays at the end edge when the header has no title to push it there.
     margin-inline-start: auto;
-  }
-
-  // Flipped: on a bottom sheet, expanding moves up.
-  &__collapse-toggle > * {
-    scale: 1 -1;
   }
 }
 

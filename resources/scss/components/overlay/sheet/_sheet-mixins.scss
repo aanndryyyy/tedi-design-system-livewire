@@ -1,0 +1,29 @@
+$shadow: 0 1px 5px 0 var(--general-effect-colors-elevation-general-primary);
+$handle-offset: var(--tedi-dimensions-04);
+
+@mixin header-layout {
+  display: flex;
+  gap: var(--layout-grid-gutters-08);
+  align-items: center;
+  justify-content: space-between;
+}
+
+@mixin default-header {
+  background: var(--sheet-header-background-default);
+  border-bottom: var(--tedi-borders-01) solid var(--sheet-border);
+}
+
+@mixin title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@mixin handle {
+  width: var(--sheet-header-drag-indicator-width);
+  height: var(--sheet-header-drag-indicator-height);
+  background: var(--drag-indicator-light);
+  border-radius: var(--tedi-dimensions-13);
+}
