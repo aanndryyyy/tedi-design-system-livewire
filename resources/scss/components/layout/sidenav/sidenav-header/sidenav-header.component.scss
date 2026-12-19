@@ -1,0 +1,33 @@
+.tedi-sidenav-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-grid-gutters-16);
+  padding: var(--navigation-vertical-item-padding-y)
+    var(--navigation-vertical-item-padding-left-level-1);
+  border-bottom: var(--separator-thickness-md) solid
+    var(--navigation-vertical-item-border);
+
+  &--no-separator {
+    border-bottom: 0;
+  }
+
+  &__content {
+    display: flex;
+    align-items: flex-start;
+  }
+
+  &__logo {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  &__collapse-anchor {
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+}
+
+.tedi-sidenav--collapsed .tedi-sidenav-header,
+.tedi-sidenav--mobile-item-open .tedi-sidenav-header {
+  display: none;
+}

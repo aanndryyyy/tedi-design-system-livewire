@@ -139,10 +139,11 @@
 @use 'components/layout/header/header-search/header-search.component';
 @use 'components/layout/header/header-top/header-top.component';
 @use 'components/layout/header/header.component';
-@use 'components/layout/sidenav/sidenav-dropdown-group/sidenav-dropdown-group.component';
 @use 'components/layout/sidenav/sidenav-dropdown-item/sidenav-dropdown-item.component';
+@use 'components/layout/sidenav/sidenav-dropdown-item/sidenav-dropdown-item-children';
 @use 'components/layout/sidenav/sidenav-dropdown/sidenav-dropdown.component';
-@use 'components/layout/sidenav/sidenav-group-title/sidenav-group-title.component';
+@use 'components/layout/sidenav/sidenav-footer/sidenav-footer.component';
+@use 'components/layout/sidenav/sidenav-header/sidenav-header.component';
 @use 'components/layout/sidenav/sidenav-item/sidenav-item.component';
 @use 'components/layout/sidenav/sidenav-overlay/sidenav-overlay.component';
 @use 'components/layout/sidenav/sidenav-toggle/sidenav-toggle.component';
