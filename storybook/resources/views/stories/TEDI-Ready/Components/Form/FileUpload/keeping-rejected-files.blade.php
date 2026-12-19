@@ -1,8 +1,8 @@
 @storybook([
     'name' => 'Validation: keeping rejected files',
-    'order' => 10,
+    'order' => 12,
     'status' => 'subset',
-    'design' => 'https://www.figma.com/design/jWiRIXhHRxwVdMSimKX2FF/TEDI-READY-2.77.99?node-id=4612-87581&m=dev',
+    'design' => 'https://www.figma.com/design/jWiRIXhHRxwVdMSimKX2FF/TEDI-Ready-2.114.107?node-id=9938-87561&m=dev',
 ])
 
 {{--

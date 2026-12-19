@@ -81,8 +81,8 @@ The dropped areas, in short:
 
 - Breakpoint props (`xs`/`sm`/`md`/`lg`/`xl`/`xxl`) — not ported anywhere.
 - `output()` events — no event stories.
-- Open/close state driven from Angular — `pagination`'s option-picker modal,
-  `header.profile` / `header.role` popover branch, `footer` mobile layouts.
+- Open/close state driven from Angular — the
+  `header.profile` / `header.role` popover branch.
 - Documented subsets: `<tedi:select>` (native `<select>` only), `<tedi:ellipsis>`
   (CSS clamp, no hover reveal), `<tedi:scroll-fade>` (static markup).
 Report every skip with its reason — the skips are documented in the repo README.

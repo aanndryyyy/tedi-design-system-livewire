@@ -149,7 +149,8 @@ class FormNumberFieldComponentsTest extends TestCase
         $html = Blade::render('<tedi:number-field input-id="a" :min="1" :max="5" :value="3" />');
 
         $this->assertMissingClass('tedi-number-field--invalid', $html, on: 'tedi-number-field');
-        $this->assertStringContainsString('aria-invalid="false"', $html);
+        // Angular 11 (#1015): `isInvalid() || null`, so no attribute when valid.
+        $this->assertStringNotContainsString('aria-invalid', $html);
     }
 
     /** Angular's model defaults to 0, so an omitted value is compared as 0. */
@@ -203,23 +204,74 @@ class FormNumberFieldComponentsTest extends TestCase
         $this->assertSame(3, $this->disabledAttributeCount($html));
     }
 
-    public function test_decrement_is_disabled_at_the_minimum(): void
+    /**
+     * Angular 11 (#1015): at a bound the button is aria-disabled, not
+     * disabled, so it keeps focus.
+     */
+    public function test_decrement_is_aria_disabled_at_the_minimum(): void
     {
         $html = Blade::render('<tedi:number-field input-id="a" :min="1" :value="1" />');
 
-        $this->assertSame(1, $this->disabledAttributeCount($html));
-        $this->assertSame(1, $this->disabledAttributeCount($this->buttonTag($html, 'decrement')));
-        $this->assertSame(0, $this->disabledAttributeCount($this->buttonTag($html, 'increment')));
+        $this->assertSame(0, $this->disabledAttributeCount($html));
+        $this->assertStringContainsString('aria-disabled="true"', $this->buttonTag($html, 'decrement'));
+        $this->assertStringNotContainsString('aria-disabled', $this->buttonTag($html, 'increment'));
         $this->assertMissingClass('tedi-number-field--invalid', $html, on: 'tedi-number-field');
     }
 
-    public function test_increment_is_disabled_at_the_maximum(): void
+    public function test_increment_is_aria_disabled_at_the_maximum(): void
     {
         $html = Blade::render('<tedi:number-field input-id="a" :max="1" :value="1" />');
 
-        $this->assertSame(1, $this->disabledAttributeCount($html));
+        $this->assertSame(0, $this->disabledAttributeCount($html));
+        $this->assertStringContainsString('aria-disabled="true"', $this->buttonTag($html, 'increment'));
+        $this->assertStringNotContainsString('aria-disabled', $this->buttonTag($html, 'decrement'));
+    }
+
+    public function test_a_disabled_field_disables_both_buttons(): void
+    {
+        $html = Blade::render('<tedi:number-field input-id="a" disabled />');
+
+        $this->assertSame(1, $this->disabledAttributeCount($this->buttonTag($html, 'decrement')));
         $this->assertSame(1, $this->disabledAttributeCount($this->buttonTag($html, 'increment')));
-        $this->assertSame(0, $this->disabledAttributeCount($this->buttonTag($html, 'decrement')));
+        $this->assertStringContainsString('aria-disabled="true"', $this->buttonTag($html, 'decrement'));
+    }
+
+    public function test_step_buttons_are_described_by_the_label(): void
+    {
+        $html = Blade::render('<tedi:number-field input-id="qty" label="Kogus" />');
+
+        $this->assertMatchesRegularExpression('/<label\b[^>]*\bid="qty-label"/', $html);
+        $this->assertStringContainsString('aria-describedby="qty-label"', $this->buttonTag($html, 'decrement'));
+        $this->assertStringContainsString('aria-describedby="qty-label"', $this->buttonTag($html, 'increment'));
+        $this->assertStringNotContainsString('id="qty-name"', $html);
+    }
+
+    public function test_without_a_label_the_buttons_are_described_by_a_hidden_aria_label_copy(): void
+    {
+        $html = Blade::render('<tedi:number-field input-id="qty" aria-label="Kogus" />');
+
+        $this->assertStringContainsString('<span id="qty-name" hidden>Kogus</span>', $html);
+        $this->assertStringContainsString('aria-describedby="qty-name"', $this->buttonTag($html, 'decrement'));
+
+        $bare = Blade::render('<tedi:number-field input-id="qty" />');
+        $this->assertStringNotContainsString('aria-describedby', $this->buttonTag($bare, 'decrement'));
+        $this->assertStringNotContainsString('qty-name', $bare);
+    }
+
+    public function test_the_field_has_its_own_polite_live_region(): void
+    {
+        $html = Blade::render('<tedi:number-field input-id="qty" />');
+
+        $this->assertMatchesRegularExpression('/<span class="sr-only" aria-live="polite" x-ref="liveRegion"[^>]*><\/span>\s*<\/tedi-number-field>/', $html);
+    }
+
+    /** Angular 11 (#984): a host aria-describedby joins the feedback text id on the input. */
+    public function test_external_aria_describedby_lands_on_the_input_before_the_feedback(): void
+    {
+        $html = Blade::render('<tedi:number-field input-id="qty" aria-describedby="app-error app-hint" :feedback-text="[\'text\' => \'Vihje\']" />');
+
+        $this->assertSame(1, substr_count($html, 'aria-describedby="app-error app-hint qty-feedback"'));
+        $this->assertMatchesRegularExpression('/<input\b[^>]*aria-describedby="app-error app-hint qty-feedback"/', $html);
     }
 
     public function test_neither_button_is_disabled_without_bounds(): void
@@ -464,8 +516,8 @@ class FormNumberFieldComponentsTest extends TestCase
     {
         $html = Blade::render('<tedi:number-field input-id="a" :min="0" :max="3" :value="3" />');
 
-        $this->assertSame(1, $this->disabledAttributeCount($this->buttonTag($html, 'increment')));
-        $this->assertSame(0, $this->disabledAttributeCount($this->buttonTag($html, 'decrement')));
-        $this->assertStringContainsString('aria-invalid="false"', $html);
+        $this->assertStringContainsString('aria-disabled="true"', $this->buttonTag($html, 'increment'));
+        $this->assertStringNotContainsString('aria-disabled', $this->buttonTag($html, 'decrement'));
+        $this->assertStringNotContainsString('aria-invalid', $html);
     }
 }

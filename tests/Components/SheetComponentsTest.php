@@ -40,7 +40,18 @@ class SheetComponentsTest extends TestCase
 
         $this->assertMatchesRegularExpression('/<div class="tedi-sheet" id="s" x-data="tediSheet\(/', $html);
         $this->assertStringContainsString('x-ref="trigger"', $html);
-        $this->assertStringContainsString('x-on:click="toggle()"', $html);
+        $this->assertStringContainsString('x-on:click="activateFromTrigger(true)"', $html);
+    }
+
+    /** tediSheetTrigger's `toggle` input: off, a second click leaves the sheet open. */
+    public function test_trigger_toggle_input(): void
+    {
+        $html = Blade::render('<tedi:sheet><tedi:sheet-trigger :toggle="false"><button type="button">Ava</button></tedi:sheet-trigger></tedi:sheet>');
+        $this->assertStringContainsString('x-on:click="activateFromTrigger(false)"', $html);
+        $this->assertStringNotContainsString('toggle="', $html);
+
+        // Upstream's activateFromTrigger(): a grouped sheet open behind another is brought forward.
+        $this->assertMatchesRegularExpression('/if \(group && this\.open && !this\.presented\) \{\s*group\.activate\(key\);\s*\} else if \(toggle !== false \|\| !this\.open\) \{\s*this\.toggle\(\);/', $this->js());
     }
 
     /** Closed: still in the DOM (CONVENTIONS.md §8), the overlay `hidden`, `closed`. */
@@ -190,13 +201,16 @@ class SheetComponentsTest extends TestCase
         $alert = $this->sheet('<tedi:sheet-content>x</tedi:sheet-content>', 'role="alertdialog"');
         $this->assertStringContainsString('role="alertdialog"', $alert);
         $this->assertStringContainsString('aria-modal="true"', $alert);
-        $dismiss = '<button type="button" tabindex="-1" class="tedi-sheet__dismiss sr-only" x-on:click="close()">Close</button>';
+        // Hidden while docked in a group, where upstream drops the focus trap and them.
+        $dismiss = '<button type="button" tabindex="-1" class="tedi-sheet__dismiss sr-only" x-bind:hidden="! trapFocusActive" x-on:click="close()">Close</button>';
         $this->assertSame(2, substr_count($alert, $dismiss));
         $this->assertMatchesRegularExpression('/x-on:dragstart="nativeDragStart\(\$event\)"\s*>\s*'.preg_quote($dismiss, '/').'\s*<div class="tedi-sheet__handle-zone"/', $alert);
         $this->assertMatchesRegularExpression('/x\s*'.preg_quote($dismiss, '/').'\s*<\/div>\s*<\/div>/', $alert);
 
         $docked = $this->sheet('<tedi:sheet-content :trap-focus="false">x</tedi:sheet-content>');
         $this->assertStringContainsString('aria-modal="false"', $docked);
+        // aria-modal follows trapFocus(), which a docked grouped sheet turns off.
+        $this->assertStringContainsString('x-bind:aria-modal="trapFocusActive ? \'true\' : \'false\'"', $docked);
         $this->assertStringNotContainsString('tedi-sheet__dismiss', $docked);
 
         $off = $this->sheet('<tedi:sheet-content :visually-hidden-dismiss="false">x</tedi:sheet-content>');
@@ -216,7 +230,7 @@ class SheetComponentsTest extends TestCase
         // The stylesheet recolours the closing button on the brand header.
         $this->assertHasClass('tedi-sheet-header__close', $brand, on: 'tedi-closing-button');
         $this->assertStringContainsString('x-on:click="close()"', $brand);
-        $this->assertStringNotContainsString('neutral-inverted', $brand);
+        $this->assertStringNotContainsString('neutral-inverted', $this->tag($brand, 'tedi-closing-button'));
 
         $center = Blade::render('<tedi:sheet-header title="Seaded" title-position="center" heading-level="h2" />');
         $this->assertSame(['tedi-sheet-header', 'tedi-sheet-header--default', 'tedi-sheet-header--center'], $this->classesOf($center, 'tedi-sheet-header'));
@@ -234,12 +248,20 @@ class SheetComponentsTest extends TestCase
         $this->assertHasClass('tedi-sheet-header__layout', $html, on: 'tedi-sheet-header__layout');
         $this->assertStringContainsString('<div class="tedi-sheet-header__start">S</div>', $html);
         $this->assertHasClass('tedi-sheet-header__actions', $html, on: 'tedi-sheet-header__actions');
-        $this->assertHasClass('tedi-sheet-header__collapse-toggle', $html, on: 'tedi-collapse-button');
+        // Angular 11 dropped the stylesheet's flip of the toggle: it expands up instead,
+        // and its now unstyled `tedi-sheet-header__collapse-toggle` class is omitted (§4).
+        $this->assertMissingClass('tedi-sheet-header__collapse-toggle', $html, on: 'tedi-collapse-button');
         $this->assertHasClass('tedi-collapse-button--inverted', $html, on: 'tedi-collapse-button');
+        $this->assertStringContainsString('>expand_less</tedi-icon>', $html);
         $this->assertStringContainsString('expanded = ! expanded', $html);
         $this->assertStringNotContainsString('tedi-closing-button', $html);
         // Upstream's order inside the action group: end, collapse, actions, close.
         $this->assertMatchesRegularExpression('/E.*tedi-collapse-button.*A/s', $html);
+
+        // The end slot sits in a contents wrapper, so it can move to the docked end column.
+        $this->assertStringContainsString('<span data-tedi-contents data-tedi-sheet-header-end>E</span>', $html);
+        // Upstream's wrapper around the layout, `display: contents` until docked.
+        $this->assertMatchesRegularExpression('/<div class="tedi-sheet-header__center">\s*<div class="tedi-sheet-header__layout">/', $html);
 
         // The start column is always rendered, and empty — the stylesheet hides `:empty`.
         $untitled = Blade::render('<tedi:sheet-header />');
@@ -332,6 +354,110 @@ class SheetComponentsTest extends TestCase
         $this->assertStringContainsString("panel.querySelector('[cdkFocusInitial], [cdkfocusinitial]')", $js);
         // Focus returns only while it is in the sheet or lost.
         $this->assertStringContainsString('if (active && active !== document.body && !(panel && panel.contains(active))) return;', $js);
+    }
+
+    /** sheet-group.directive.ts: a marker element with the group's behaviour. */
+    public function test_sheet_group_wraps_sheets(): void
+    {
+        $html = Blade::render('<tedi:sheet-group class="flex gap-3">'
+            .'<tedi:sheet><tedi:sheet-trigger><button type="button">A</button></tedi:sheet-trigger><tedi:sheet-content><tedi:sheet-header title="A" /></tedi:sheet-content></tedi:sheet>'
+            .'<tedi:sheet><tedi:sheet-trigger><button type="button">B</button></tedi:sheet-trigger><tedi:sheet-content><tedi:sheet-header title="B" /></tedi:sheet-content></tedi:sheet>'
+            .'</tedi:sheet-group>');
+
+        $this->assertMatchesRegularExpression('/^<div class="flex gap-3" data-tedi-sheet-group x-data="tediSheetGroup">/', trim($html));
+        $this->assertSame(2, substr_count($html, 'x-data="tediSheet('));
+
+        $entry = file_get_contents(__DIR__.'/../../resources/js/tedi.js');
+        $this->assertStringContainsString("Alpine.data('tediSheetGroup', sheetGroup);", $entry);
+    }
+
+    /** sheet-header.component.html: the group navigation, server-rendered as a template. */
+    public function test_header_navigation_template(): void
+    {
+        $default = Blade::render('<tedi:sheet-header title="Mõõtmine" />');
+        preg_match('/<h3[^>]*id="([^"]+)"/', $default, $title);
+        $positionId = $title[1].'-position';
+
+        $this->assertStringContainsString('x-effect="headerLayout($el)"', $default);
+        $this->assertMatchesRegularExpression('/<template data-tedi-sheet-header-navigation>.*<\/template>/s', $default);
+        foreach (['previous' => ['Previous sheet', 'arrow_back'], 'next' => ['Next sheet', 'arrow_forward']] as $direction => [$label, $icon]) {
+            $arrow = $this->tag($default, 'data-sheet-navigation="'.$direction.'"');
+            $this->assertSame(['tedi-button', 'no-print', 'tedi-button--neutral', 'tedi-button--default', 'tedi-button--icon-only'], $this->classesOf($arrow));
+            $this->assertStringContainsString('aria-label="'.$label.'"', $arrow);
+            $this->assertStringContainsString('aria-describedby="'.$positionId.'"', $arrow);
+            $this->assertStringContainsString('x-on:click="move(\''.$direction.'\')"', $arrow);
+            $this->assertStringContainsString('>'.$icon.'</tedi-icon>', $default);
+        }
+        $this->assertStringContainsString('<span class="tedi-sheet-header__position"><span class="tedi-text--secondary text-small" aria-hidden="true"></span>', $default);
+        $this->assertStringContainsString('<span class="sr-only" id="'.$positionId.'"></span>', $default);
+        // The position label, with placeholders headerLayout() fills in.
+        $this->assertStringContainsString('&quot;positionLabel&quot;:&quot;Sheet __CURRENT__ of __TOTAL__&quot;', $default);
+        $this->assertStringContainsString('&quot;dockedCloseButton&quot;:false', $default);
+
+        // Brand: inverted arrows, white position.
+        $brand = Blade::render('<tedi:sheet-header title="Mõõtmine" variant="brand" title-position="center" docked-close-button close-button />');
+        $this->assertHasClass('tedi-button--neutral-inverted', $this->tag($brand, 'data-sheet-navigation="next"'));
+        $this->assertStringContainsString('<span class="tedi-text--white text-small" aria-hidden="true"></span>', $brand);
+        $this->assertStringContainsString('&quot;titlePosition&quot;:&quot;center&quot;,&quot;dockedCloseButton&quot;:true', $brand);
+        // headerLayout() finds the close button by its marker.
+        $this->assertStringContainsString('data-tedi-sheet-header-close', $this->tag($brand, 'tedi-closing-button'));
+    }
+
+    /** The grouped layouts and the state they follow, upstream's host bindings. */
+    public function test_group_behaviour_follows_upstream(): void
+    {
+        $js = $this->js();
+
+        // presented(), navigation(), dockedInGroup, trapFocus(), lockScroll().
+        $this->assertStringContainsString('return this.open && (!group || group.state.active === key);', $js);
+        $this->assertStringContainsString('return index < 0 ? null : { position: index + 1, total: sheets.length };', $js);
+        $this->assertStringContainsString('return this.content.trapFocus !== false && !this.dockedInGroup;', $js);
+        $this->assertStringContainsString('return this.content.lockScroll !== false && !this.dockedInGroup;', $js);
+        // Host classes: --center only undocked, --multiple, --docked, --docked-center.
+        $this->assertStringContainsString("classes.toggle('tedi-sheet-header--center', parts.options.titlePosition === 'center' && !docked);", $js);
+        $this->assertStringContainsString("classes.toggle('tedi-sheet-header--multiple', !!navigation && !docked);", $js);
+        $this->assertStringContainsString("classes.toggle('tedi-sheet-header--docked-center', mode === 'docked-center');", $js);
+        // docked = navigation && collapsed && !customContent.
+        $this->assertStringContainsString('var docked = !!navigation && collapsed && !parts.custom;', $js);
+        // The close button stays while docked only with dockedCloseButton.
+        $this->assertStringContainsString('if (parts.close && (!docked || parts.options.dockedCloseButton)) actions.push(parts.close);', $js);
+        // The group: arrows wrap; closing the active sheet selects the next, or the previous if it was last.
+        $this->assertStringContainsString('var index = (sheets.indexOf(state.active) + offset + sheets.length) % sheets.length;', $js);
+        $this->assertStringContainsString('state.active = sheets.length ? sheets[Math.min(index, sheets.length - 1)] : null;', $js);
+        // Docked in a group: outside presses and the backdrop leave it open; Escape only from inside while collapsed.
+        $this->assertStringContainsString('if (!this.presented || this.dockedInGroup || cfg.closeOnBackdropClick === false || startedInside) return;', $js);
+        $this->assertStringContainsString('(!self.collapsed || fromInside)', $js);
+        // Another group member's trigger switches sheets instead of closing this one.
+        $this->assertStringContainsString('if (group ? group.isTrigger(target) : rootElement._tediSheet.containsTrigger(target)) return;', $js);
+    }
+
+    /** The grouped layouts' classes are applied from JS, so the matrix cannot harvest them. */
+    public function test_grouped_header_classes_exist_in_the_stylesheet(): void
+    {
+        $css = file_get_contents(__DIR__.'/../../dist/tedi.css');
+        foreach ([
+            'tedi-sheet-header--multiple', 'tedi-sheet-header--docked', 'tedi-sheet-header--docked-center',
+            'tedi-sheet-header__navigation', 'tedi-sheet-header__navigation-group', 'tedi-sheet-header__edge',
+            'tedi-sheet-header__end', 'tedi-sheet-header__center', 'tedi-sheet-header__position', 'text-extra-small',
+        ] as $class) {
+            $this->assertMatchesRegularExpression('/\.'.preg_quote($class, '/').'(?![\w-])/', $css, $class);
+            $this->assertStringContainsString($class, $this->js(), $class);
+        }
+    }
+
+    /** #979: reopened while closing, it slides back from where it is. */
+    public function test_reopen_while_closing_does_not_restart_the_slide(): void
+    {
+        $this->assertStringContainsString("this.status = (group && group.state.switching) || this.status === 'close' ? 'open' : 'initial';", $this->js());
+    }
+
+    /** #977: the drag offset is a custom property the table of contents' panel also reads. */
+    public function test_drag_offset_is_a_custom_property(): void
+    {
+        $js = $this->js();
+        $this->assertStringContainsString("style['--tedi-sheet-drag-offset'] = this.dragOffset + 'px';", $js);
+        $this->assertStringNotContainsString("translateY(' + this.dragOffset", $js);
+        $this->assertStringContainsString('export var DRAG_EXPAND_THRESHOLD = 40;', $js);
     }
 
     public function test_trigger_aria_is_reapplied_after_a_livewire_morph(): void

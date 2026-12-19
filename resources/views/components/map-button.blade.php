@@ -20,12 +20,18 @@
     `noStyle`. React's button module is not loaded here, so its one rule (a
     button reset) is restated under that name in no-style.composition.scss.
 
-    Loading: `aria-disabled="true"` and `aria-busy="true"` on the button,
-    and the click is swallowed in the capture phase (upstream's Button skips
-    `onClick` while loading), through an `x-data` of its own unless the
-    consumer wrote one. The spinner is `tedi:spinner`, size 16 in the
-    small button and 18 in the default one; the Angular spinner has no 18
-    preset, so that one sets `--tedi-spinner-size: 18` inline.
+    Loading (React 22, #1110): `aria-disabled="true"` on the button, which
+    stays focusable and keeps its name; it is described by a visually hidden
+    `button.loading` text ("Loading", aria-hidden so it stays out of the name)
+    after any `aria-describedby` of the consumer's. The click and a
+    middle-click (`auxclick`) are swallowed in the capture phase (upstream's
+    Button blocks activation while loading), through an `x-data` of its own
+    unless the consumer wrote one. The spinner is a decorative `tedi:spinner`,
+    size 16 in the small button and 18 in the default one, as upstream.
+    Not ported: the assertive announcement when the focused button switches
+    into loading (React's AccessibilityProvider). React's
+    `tedi-btn__loading-description` class lives in its button module, which
+    is not loaded here, so the text carries core's `sr-only` instead.
 
     TOOLTIP. With `hide-label` and a tooltip text (`tooltip-content`, default
     the label), the button is wrapped in `tedi:tooltip` placed right, as
@@ -84,7 +90,7 @@
     'isHovered' => false,
     /** Underline the label. */
     'underline' => false,
-    /** Loading: spinner instead of the icon, aria-busy, clicks ignored. */
+    /** Loading: spinner instead of the icon, aria-disabled, described as loading, clicks ignored. */
     'isLoading' => false,
 ])
 
@@ -97,7 +103,14 @@
     $hasTooltip = $hideLabel && ! $hasDropdown && trim((string) $tooltip) !== '';
     $listId = $hasDropdown ? \Tedi\Livewire\Tedi::id('tedi-map-dropdown') : null;
 
-    $buttonAttributes = $attributes->class([
+    // React 22 (#1110): a loading button is described by the loading label.
+    $loadingDescriptionId = $isLoading ? \Tedi\Livewire\Tedi::id('tedi-map-button-loading') : null;
+    $describedBy = array_values(array_unique(array_filter(array_merge(
+        preg_split('/\s+/', (string) $attributes->get('aria-describedby', '')),
+        [$loadingDescriptionId],
+    ))));
+
+    $buttonAttributes = $attributes->except('aria-describedby')->class([
         'tedi-btn--no-style',
         'tedi-map-button',
         'tedi-map-button--'.$size,
@@ -112,17 +125,15 @@
     ])->merge(array_filter([
         'type' => 'button',
         'aria-disabled' => $isLoading ? 'true' : null,
-        'aria-busy' => $isLoading ? 'true' : null,
+        'aria-describedby' => $describedBy !== [] ? implode(' ', $describedBy) : null,
     ]));
 @endphp
 
 @php ob_start(); @endphp
 @if ($isLoading)
     <tedi:spinner
-        :size="16"
-        :label="__('tedi::tedi.spinner.loading')"
+        :size="$size === 'small' ? 16 : 18"
         class="tedi-map-button__icon"
-        :style="$size === 'small' ? null : '--tedi-spinner-size: 18'"
     />
 @elseif ($icon)
     <tedi:icon :name="$icon" :size="$resolvedIconSize" class="tedi-map-button__icon" />
@@ -131,6 +142,9 @@
     <span class="sr-only">{{ $slot }}</span>
 @else
     <div class="tedi-map-button__text">{{ $slot }}</div>
+@endif
+@if ($isLoading)
+    <span id="{{ $loadingDescriptionId }}" aria-hidden="true" class="sr-only">{{ __('tedi::tedi.button.loading') }}</span>
 @endif
 @php
     $content = new \Illuminate\Support\HtmlString(ob_get_clean());
@@ -142,7 +156,7 @@
 @if ($hasTooltip)
     <tedi:tooltip position="right" open-with="hover">
         <tedi:tooltip-trigger>
-            <button {{ $buttonAttributes }} @if ($isLoading) @unless ($attributes->has('x-data')) x-data @endunless x-on:click.capture="{{ $swallowClick }}" @endif>{{ $content }}</button>
+            <button {{ $buttonAttributes }} @if ($isLoading) @unless ($attributes->has('x-data')) x-data @endunless x-on:click.capture="{{ $swallowClick }}" x-on:auxclick.capture="{{ $swallowClick }}" @endif>{{ $content }}</button>
         </tedi:tooltip-trigger>
         <tedi:tooltip-content>{{ $tooltip }}</tedi:tooltip-content>
     </tedi:tooltip>
@@ -159,10 +173,10 @@
         x-bind:aria-expanded="open ? 'true' : 'false'"
         x-bind:aria-controls="open ? @js($listId) : null"
         x-bind:class="{ 'tedi-map-button--selected': open || {{ $selected ? 'true' : 'false' }} }"
-        @if ($isLoading) x-on:click.capture="{{ $swallowClick }}" @endif
+        @if ($isLoading) x-on:click.capture="{{ $swallowClick }}" x-on:auxclick.capture="{{ $swallowClick }}" @endif
         x-on:click="triggerClick()"
         x-on:keydown="triggerKeydown($event)"
     >{{ $content }}<template x-teleport="body"><tedi:map-dropdown-panel :items="$dropdownItems" placement="right-start" :id="$listId" /></template></button>
 @else
-    <button {{ $buttonAttributes }} @if ($isLoading) @unless ($attributes->has('x-data')) x-data @endunless x-on:click.capture="{{ $swallowClick }}" @endif>{{ $content }}</button>
+    <button {{ $buttonAttributes }} @if ($isLoading) @unless ($attributes->has('x-data')) x-data @endunless x-on:click.capture="{{ $swallowClick }}" x-on:auxclick.capture="{{ $swallowClick }}" @endif>{{ $content }}</button>
 @endif

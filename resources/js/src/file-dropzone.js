@@ -1,7 +1,7 @@
 // File dropzone — the client half of `tedi:file-dropzone` (TEDI-Ready).
 //
 // Port of angular/src/tedi/components/form/file-dropzone/file-dropzone.component.ts
-// (Angular 10.0.0). It follows `tediFileUpload` (file-upload.js) closely, and
+// and file-upload/upload-results.ts (Angular 11.0.0). It follows `tediFileUpload` (file-upload.js) closely, and
 // shares its pure helpers (file-selection.js): the file LIST stays server
 // state, rendered by Blade from `:files`, and a Livewire `wire:model` on the
 // native input uploads what the input holds (or a native submit sends it).
@@ -14,8 +14,11 @@
 //       * `duplicates`: `skip` drops a file whose folder path, name, size and
 //         mtime match one the zone holds; `rename` keeps it as `name (1).ext`,
 //         the counter before a configured double extension (`.tar.gz`) and the
-//         folder path carried over; `replace` lets it displace the listed file
-//         of the same name, but only once it has passed the checks;
+//         folder path carried over — only a file that will be listed takes a
+//         free name, so a discarded one is reported under the name the user
+//         knows; `replace` lets it displace the listed file of the same name,
+//         but only once it has passed the checks. A single-file zone has no
+//         second row to rename into, so it treats `rename` as `skip`;
 //       * each fresh file is checked against `accept`, `maxSize` and the
 //         optional `validator`, and every rule it breaks is recorded;
 //       * the accepted files are written back into `input.files`: appended to
@@ -41,11 +44,17 @@
 //     its own reasons, ahead of the valid files, cloned from the inert
 //     `<template>` prototypes the Blade renders, and the zone is left alone.
 //     They never reach `input.files`: they would upload.
-//   - Announcements through announcer.js (upstream's ToastAnnouncerService):
-//     a selection announces its rejections, skipped duplicates and the files
-//     added (or the one kept) in one message, assertive and 300ms late; a
-//     removal announces politely and moves focus to the previous row's first
-//     focusable control, or the zone once the list is empty.
+//   - Announcements through announcer.js (upstream's ToastAnnouncerService),
+//     all polite: a selection announces its rejections, skipped duplicates and
+//     the files added (or the one kept) in one message, 300ms late; a removal
+//     announces at once, superseding a pending selection message, and moves
+//     focus to the previous row's first focusable control, or the zone once
+//     the list is empty. Upload results (upload-results.js) are announced when
+//     a Livewire morph shows a file's `isLoading` cleared, queued behind a
+//     selection message still waiting out the dialog, as file-upload.js.
+//   - A `required` zone whose label is a `tedi:form.label` without the
+//     asterisk logs upstream's dev-mode warning, once, when the server
+//     renders with `app.debug` on.
 //   - The label lookup (upstream's `afterRenderEffect`): a `label` whose `for`
 //     is the input id gets the id `{input-id}-label` when it has none, and the
 //     zone becomes `aria-labelledby` the label, its instructions and (when
@@ -76,6 +85,7 @@ import {
     runValidator,
     setInputFiles,
 } from './file-selection.js';
+import { uploadResultsMessage } from './upload-results.js';
 
 /** Marks the nodes this behaviour inserted, so `apply()` can find them again. */
 const CLIENT = 'data-tedi-file-dropzone-client';
@@ -91,11 +101,14 @@ const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), [tabi
  */
 export function withFreeNames(listedNames, incoming, extensions) {
     const taken = new Set(listedNames.map((name) => name.toLowerCase()));
+    // A renamed copy for each incoming file whose name is taken, keyed by the
+    // original (Angular 11).
+    const copies = new Map();
 
-    return incoming.map((file) => {
+    incoming.forEach((file) => {
         if (!taken.has(file.name.toLowerCase())) {
             taken.add(file.name.toLowerCase());
-            return file;
+            return;
         }
 
         const lower = file.name.toLowerCase();
@@ -115,13 +128,16 @@ export function withFreeNames(listedNames, incoming, extensions) {
         const renamed = new File([file], name, { type: file.type, lastModified: file.lastModified });
         if (file.webkitRelativePath) {
             Object.defineProperty(renamed, 'webkitRelativePath', {
-                value: file.webkitRelativePath.replace(/[^/]+$/, name),
+                // A callback, so a `$` in the name is not read as a replacement pattern.
+                value: file.webkitRelativePath.replace(/[^/]+$/, () => name),
                 configurable: true,
             });
         }
 
-        return renamed;
+        copies.set(file, renamed);
     });
+
+    return copies;
 }
 
 const hasFiles = (event) => Array.from(event?.dataTransfer?.types || []).includes('Files');
@@ -136,6 +152,7 @@ export function fileDropzone(config = {}) {
         duplicates = 'skip',
         validator = null,
         required = false,
+        warnRequired = false,
         labels = {},
     } = config;
 
@@ -144,6 +161,16 @@ export function fileDropzone(config = {}) {
     // A single-file zone cannot keep a rejected file: its one slot is server
     // state (see the component's docblock). It discards and summarises.
     const keepsRejected = !!keepRejectedFiles && !!multiple;
+    // A single-file zone has no second row to rename into. `replace` stays: it
+    // lets the user pick the same file again, to retry a failed upload.
+    const duplicateStrategy = !multiple && duplicates === 'rename' ? 'skip' : duplicates;
+
+    // Upstream's `uploadStates`, `pendingSelection` and `pendingResults`, and
+    // its once-only asterisk warning. In the closure (CONVENTIONS.md §8).
+    const uploadStates = new Map();
+    let pendingSelection = null;
+    let pendingResults = [];
+    let warnedWithoutAsterisk = false;
 
     return {
         dragDepth: 0,
@@ -168,6 +195,7 @@ export function fileDropzone(config = {}) {
             const input = this.$refs.input;
             this._held = input ? Array.from(input.files || []) : [];
             this._serverCount = this._state().count;
+            this._trackUploads();
 
             this._listen(this._root, 'click', (event) => {
                 // Under Livewire the input holds only the last batch, so the
@@ -272,16 +300,31 @@ export function fileDropzone(config = {}) {
 
             const { duplicates: skipped, fresh } = this._resolveDuplicates(selected);
 
+            // The checks run on the files as the user picked them. Only a file
+            // that is listed takes a free name, so a discarded one is reported
+            // under the name the user knows and uses up no counter.
+            const checked = fresh.map((file) => {
+                const reasons = rejectionReasons(file, acceptTokens, maxSize);
+                const message = runValidator(this._root, validator, file, 'tedi:file-dropzone');
+
+                return { file, reasons, message, isValid: !reasons.length && !message };
+            });
+            const freeNames =
+                duplicateStrategy === 'rename'
+                    ? withFreeNames(
+                          this._listedNames(),
+                          checked.filter((entry) => entry.isValid || keepsRejected).map((entry) => entry.file),
+                          extensions,
+                      )
+                    : null;
+
             const rejections = [];
             const accepted = [];
             const rejected = [];
-            for (const file of fresh) {
-                const rejection = {
-                    name: file.name,
-                    reasons: rejectionReasons(file, acceptTokens, maxSize),
-                    message: runValidator(this._root, validator, file, 'tedi:file-dropzone'),
-                };
-                if (!rejection.reasons.length && !rejection.message) {
+            for (const { file: picked, reasons, message, isValid } of checked) {
+                const file = freeNames?.get(picked) ?? picked;
+                const rejection = { name: file.name, reasons, message };
+                if (isValid) {
                     accepted.push(file);
                 } else {
                     rejections.push(rejection);
@@ -296,7 +339,7 @@ export function fileDropzone(config = {}) {
 
             if (accepted.length) {
                 this._held = multiple ? [...this._retained(accepted), ...accepted] : [single];
-                if (multiple && duplicates === 'replace') this._rejected = this._retainedRejected(accepted);
+                if (multiple && duplicateStrategy === 'replace') this._rejected = this._retainedRejected(accepted);
                 // Livewire 4 appends a multiple upload to the bound array, so it
                 // gets the new files only; a native submit needs the whole list.
                 setInputFiles(input, multiple && this._livewireAppends() ? accepted : this._held);
@@ -326,9 +369,31 @@ export function fileDropzone(config = {}) {
 
             this.apply();
 
+            // Delayed, because a message inserted while the file dialog closes
+            // is lost in the transition. Polite, so it does not cut off the
+            // name of the control that receives focus.
             clearTimeout(this._addTimeout);
-            const message = messages.join('. ');
-            this._addTimeout = setTimeout(() => announce(message, 'assertive'), ADD_ANNOUNCE_DELAY);
+            pendingSelection = messages.join('. ');
+            this._addTimeout = setTimeout(() => this._announce(pendingSelection), ADD_ANNOUNCE_DELAY);
+        },
+
+        /** Every announcement: the text, then the upload results queued behind a selection message. */
+        _announce(text) {
+            const message = [text, ...pendingResults].filter(Boolean).join('. ');
+
+            clearTimeout(this._addTimeout);
+            pendingSelection = null;
+            pendingResults = [];
+            if (message) announce(message, 'polite');
+        },
+
+        /** upload-results.js against the server's list; announced or queued. */
+        _trackUploads() {
+            const message = uploadResultsMessage(uploadStates, this._state().files, labels);
+            if (!message) return;
+
+            if (pendingSelection === null) this._announce(message);
+            else pendingResults.push(message);
         },
 
         /** Whether Livewire's `wire:model` binds the input (and so appends uploads). */
@@ -354,11 +419,7 @@ export function fileDropzone(config = {}) {
         },
 
         _resolveDuplicates(selected) {
-            if (duplicates === 'rename') {
-                return { duplicates: [], fresh: withFreeNames(this._listedNames(), selected, extensions) };
-            }
-
-            if (duplicates === 'replace') return { duplicates: [], fresh: selected };
+            if (duplicateStrategy !== 'skip') return { duplicates: [], fresh: selected };
 
             const listed = new Set([...this._held, ...this._rejected.map((entry) => entry.file)].map((file) => fileIdentityWithPath(file)));
 
@@ -370,7 +431,7 @@ export function fileDropzone(config = {}) {
 
         /** `retained()`: with `replace`, only a file that passed displaces its namesake. */
         _retained(accepted) {
-            if (duplicates !== 'replace') return this._held;
+            if (duplicateStrategy !== 'replace') return this._held;
 
             const displaced = new Set(accepted.map((file) => file.name.toLowerCase()));
 
@@ -431,9 +492,9 @@ export function fileDropzone(config = {}) {
         },
 
         _announceRemoval(name) {
-            // A pending "added" is superseded by this removal.
-            clearTimeout(this._addTimeout);
-            announce((labels.removed || '').replace(':file', name || ''), 'polite');
+            // A pending "added" is superseded by this removal; upload results
+            // queued behind it are still read.
+            this._announce((labels.removed || '').replace(':file', name || ''));
         },
 
         _rows() {
@@ -482,6 +543,7 @@ export function fileDropzone(config = {}) {
 
             this.applyLabel();
             this.apply();
+            this._trackUploads();
 
             if (this._pendingFocus !== null) {
                 const index = this._pendingFocus;
@@ -492,7 +554,7 @@ export function fileDropzone(config = {}) {
 
         /** The server render's state, refreshed by every morph. */
         _state() {
-            const fallback = { count: 0, invalidCount: 0, names: [], describedBy: [] };
+            const fallback = { count: 0, invalidCount: 0, names: [], files: [], describedBy: [] };
             const raw = this.$refs.prototypes?.dataset.state;
             try {
                 return { ...fallback, ...(raw ? JSON.parse(raw) : {}) };
@@ -612,6 +674,19 @@ export function fileDropzone(config = {}) {
 
             const ids = label ? [label.id, `${inputId}-instructions`, required ? `${inputId}-required` : null].filter(Boolean) : [];
             this._setOrRemove(this.$refs.zone, 'aria-labelledby', ids.join(' ') || null);
+            this._warnWithoutAsterisk(label);
+        },
+
+        // Required fields are marked with an asterisk everywhere, and here only
+        // the label can carry it. A label that is not a `tedi:form.label` is
+        // left to draw its own. Upstream warns in dev mode; here, when the
+        // server rendered with `app.debug`.
+        _warnWithoutAsterisk(label) {
+            const hasAsterisk = !!label && (!label.classList.contains('tedi-label') || !!label.querySelector('.tedi-label--required'));
+            if (!warnRequired || warnedWithoutAsterisk || !required || hasAsterisk) return;
+
+            warnedWithoutAsterisk = true;
+            console.warn('[tedi:file-dropzone] `required` needs a visible `tedi:form.label` marked `required`, which carries the asterisk.');
         },
 
         _listen(target, type, handler) {

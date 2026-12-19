@@ -36,38 +36,6 @@
 {{-- Navigation / HashTrigger --}}
 <tedi:hash-trigger id="ptk-1">Peatükk</tedi:hash-trigger>
 
-{{-- Layout / TopNav — both fits, both item branches, active and disabled --}}
-<tedi:top-nav aria-label="Peamenüü" open-key="teenused">
-    <tedi:top-nav-item href="/">Avaleht</tedi:top-nav-item>
-    <tedi:top-nav-item href="/kontakt" is-active>Kontakt</tedi:top-nav-item>
-    <tedi:top-nav-item href="/arhiiv" disabled>Arhiiv</tedi:top-nav-item>
-    <tedi:top-nav-separator />
-    <tedi:top-nav-item key="teenused" icon="apps" is-active>Teenused</tedi:top-nav-item>
-    <tedi:top-nav-item key="abi" disabled>Abi</tedi:top-nav-item>
-
-    <x-slot:submenu>
-        <tedi:top-nav-submenu for="teenused">
-            <tedi:top-nav-group title="Registrid" icon="folder" heading-level="h2">
-                <tedi:top-nav-subitem href="/a" is-active>Äriregister</tedi:top-nav-subitem>
-                <tedi:top-nav-subitem href="/b">Kinnistusraamat</tedi:top-nav-subitem>
-            </tedi:top-nav-group>
-            <tedi:top-nav-group>
-                <tedi:top-nav-subitem href="/c">Ilma pealkirjata</tedi:top-nav-subitem>
-            </tedi:top-nav-group>
-        </tedi:top-nav-submenu>
-    </x-slot:submenu>
-</tedi:top-nav>
-
-<tedi:top-nav submenu-fit="content" aria-label="Sisumenüü" max-width="none">
-    <tedi:top-nav-item key="a">Avatav
-        <x-slot:submenu>
-            <tedi:top-nav-group title="Rühm">
-                <tedi:top-nav-subitem href="/x">X</tedi:top-nav-subitem>
-            </tedi:top-nav-group>
-        </x-slot:submenu>
-    </tedi:top-nav-item>
-</tedi:top-nav>
-
 {{-- Form / MultiValueField — both directions, both icon shapes --}}
 @foreach (['stack', 'row'] as $tagsDirection)
     @foreach (['primary', 'secondary', 'danger'] as $tagColor)
@@ -86,15 +54,6 @@
 <tedi:multi-value-field name="v" :values="[]" />
 <tedi:multi-value-field name="v" :values="['A']" disabled />
 <tedi:multi-value-field name="v" label="Väärtused" label-modifiers="nowrap" :values="['A']" show-clear-on-interaction />
-
-{{-- Form / DateTimeField — all four panel layouts --}}
-<tedi:date-time-field :open="true" display="01.01.2026 10:00" />
-<tedi:date-time-field :open="true" mode="range" />
-<tedi:date-time-field :open="true" layout="multi-step" />
-<tedi:date-time-field :open="true" layout="multi-step" step="time" value="2026-01-01 10:00" />
-<tedi:date-time-field :open="true" :available-times="['09:00', '09:30']" time-variant="grid" />
-<tedi:date-time-field />
-<tedi:date-time-field display="01.01.2026 10:00" :clearable="false" />
 
 {{-- Navigation / CardStepper (react/src/tedi/components/navigation/card-stepper) --}}
 @php

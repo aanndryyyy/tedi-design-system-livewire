@@ -1,0 +1,91 @@
+// Shared by the popover and the modal.
+
+@mixin time-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 var(--card-padding-md-default) var(--card-padding-md-default);
+
+  // Matches the calendar's narrow-screen side padding so the headings and
+  // pickers line up with the day grid.
+  @media (width < 360px) {
+    padding-inline: var(--card-padding-xs);
+  }
+}
+
+@mixin time-heading {
+  align-self: stretch;
+  padding-top: var(--card-padding-md-default);
+  padding-bottom: var(--card-padding-xs);
+  font-size: var(--body-bold-size);
+  font-weight: var(--body-bold-weight);
+  line-height: var(--body-bold-line-height);
+  color: var(--general-text-primary);
+  text-align: center;
+}
+
+// Groups a range heading with its start/end date, and owns the gap down to the
+// picker so the spacing is the same whether or not a date is shown.
+@mixin range-time-header {
+  display: flex;
+  gap: var(--layout-grid-gutters-08);
+  align-items: baseline;
+  align-self: stretch;
+  justify-content: space-between;
+  padding-top: var(--card-padding-md-default);
+  padding-bottom: var(--card-padding-xs);
+}
+
+@mixin range-date {
+  font-size: var(--body-regular-size);
+  line-height: var(--body-regular-line-height);
+  color: var(--general-text-primary);
+}
+
+@mixin native-time {
+  width: 100%;
+  max-width: var(--tedi-containers-01);
+}
+
+@mixin stacked-scroll-picker {
+  --tedi-time-picker-width: 100%;
+  --tedi-time-picker-columns-height: calc(
+    var(--tedi-time-picker-item-height) * 3
+  );
+
+  width: 100%;
+}
+
+// tedi-radio-card-group's own `display: flex` can win over the grid by
+// stylesheet-injection order, so grid is re-asserted. Slots stretch edge to
+// edge, up to `slotColumns` per row, dropping a column whenever a slot would
+// get narrower than its minimum (wider with the radio indicator).
+@mixin slot-grid {
+  --_tedi-date-time-field-slot-min-width: var(--tedi-dimensions-19);
+  --_tedi-date-time-field-slot-max-columns: var(
+    --tedi-time-picker-grid-columns
+  );
+
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(
+      max(
+        var(--_tedi-date-time-field-slot-min-width),
+        (
+            100% - (var(--_tedi-date-time-field-slot-max-columns) - 1) *
+              var(--layout-grid-gutters-08)
+          ) /
+          var(--_tedi-date-time-field-slot-max-columns)
+      ),
+      1fr
+    )
+  );
+  padding: 0;
+
+  &:has(.tedi-radio-card:not(.tedi-radio-card--hide-indicator)) {
+    --_tedi-date-time-field-slot-min-width: calc(
+      var(--tedi-dimensions-23) + var(--tedi-dimensions-05)
+    );
+  }
+}

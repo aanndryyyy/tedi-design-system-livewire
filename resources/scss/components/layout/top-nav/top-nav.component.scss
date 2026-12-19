@@ -1,0 +1,335 @@
+// TODO(core#189): --general-effect-colors-focus-inset-outer-shadow and -inner-shadow, once core
+// has them.
+@mixin inset-focus-ring {
+  outline: var(--tedi-borders-02) solid transparent;
+  outline-offset: calc(-1 * var(--tedi-borders-02));
+  box-shadow:
+    inset 0 0 0 var(--tedi-borders-02)
+      var(--general-effect-colors-focus-outset-outer-shadow),
+    inset 0 0 0 var(--tedi-borders-04)
+      var(--general-effect-colors-focus-outset-inner-shadow);
+}
+
+.tedi-top-nav {
+  --_top-nav-font-size: var(--body-regular-size);
+  --_top-nav-line-height: var(--body-regular-line-height);
+  --_top-nav-submenu-font-size: var(--body-regular-size);
+  --_top-nav-submenu-line-height: var(--body-regular-line-height);
+  --_top-nav-submenu-shift: 0px;
+
+  // TODO(core#189): core still has the default and hover text colours of a submenu link the other
+  // way round, and focus following default. Drop these once core matches the design.
+  --_top-nav-submenu-text-default: var(
+    --navigation-horizontal-submenu-item-text-hover
+  );
+  --_top-nav-submenu-text-hover: var(
+    --navigation-horizontal-submenu-item-text-default
+  );
+  --_top-nav-submenu-text-focus: var(
+    --navigation-horizontal-submenu-item-text-hover
+  );
+
+  display: block;
+  width: 100%;
+
+  &--text-small {
+    --_top-nav-font-size: var(--navigation-horizontal-submenu-item-font-size);
+    --_top-nav-line-height: var(
+      --navigation-horizontal-submenu-item-line-height
+    );
+  }
+
+  &--submenu-text-small {
+    --_top-nav-submenu-font-size: var(
+      --navigation-horizontal-submenu-item-font-size
+    );
+    --_top-nav-submenu-line-height: var(
+      --navigation-horizontal-submenu-item-line-height
+    );
+  }
+
+  &__nav {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+  }
+
+  &__bar {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    background-color: var(--navigation-horizontal-background);
+  }
+
+  &__list {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  &__item {
+    display: inline-flex;
+    align-items: stretch;
+
+    &--has-inline-submenu {
+      position: relative;
+    }
+  }
+
+  &__link {
+    display: inline-flex;
+    gap: var(--navigation-horizontal-item-inner-spacing);
+    align-items: center;
+    padding: var(--navigation-horizontal-item-padding-y)
+      var(--navigation-horizontal-item-padding-x);
+    font-family: inherit;
+    font-size: var(--_top-nav-font-size);
+    font-weight: var(--navigation-horizontal-submenu-item-font-weight);
+    line-height: var(--_top-nav-line-height);
+    color: var(--navigation-horizontal-item-text-default);
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    user-select: none;
+    background-color: var(--navigation-horizontal-item-background-default);
+    border: 0;
+    border-right: var(--tedi-borders-01) solid
+      var(--navigation-horizontal-item-border);
+    border-radius: 0;
+
+    &:hover {
+      color: var(--navigation-horizontal-item-text-default);
+      background-color: var(--navigation-horizontal-item-background-hover);
+    }
+
+    &:active {
+      background-color: var(--navigation-horizontal-item-background-active);
+    }
+
+    &:focus-visible {
+      @include inset-focus-ring;
+
+      background-color: var(--navigation-horizontal-item-background-focus);
+    }
+
+    &--selected,
+    &--selected:hover {
+      font-weight: var(
+        --navigation-horizontal-submenu-item-font-weight-selected
+      );
+      background-color: var(--navigation-horizontal-item-background-selected);
+    }
+  }
+
+  &__icon {
+    flex-shrink: 0;
+  }
+
+  &__mobile-label {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--navigation-horizontal-item-inner-spacing);
+    align-items: center;
+  }
+
+  &__mobile-icon {
+    flex-shrink: 0;
+  }
+
+  &__mobile-action {
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: none;
+    border: 0;
+
+    &::after {
+      position: absolute;
+      inset: 0;
+      content: "";
+    }
+
+    &:focus-visible {
+      outline: none;
+    }
+
+    &:focus-visible::after {
+      @include inset-focus-ring;
+    }
+  }
+
+  &__chevron {
+    transition: transform 0.2s ease-in-out;
+
+    &--open {
+      transform: rotate(180deg);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  &__separator {
+    display: inline-flex;
+    align-items: stretch;
+    padding: var(--separator-spacing-y-02) var(--separator-spacing-x-01);
+  }
+
+  &__separator-line {
+    display: block;
+    width: var(--tedi-borders-01);
+    background-color: var(--general-border-transparent-white);
+  }
+
+  &__submenu {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+
+    &--inline {
+      position: absolute;
+      top: 100%;
+      left: calc(-1 * var(--_top-nav-submenu-shift));
+      z-index: var(--z-index-dropdown);
+      justify-content: flex-start;
+      width: max-content;
+      max-width: 100vw;
+    }
+  }
+
+  &__submenu-inner {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--layout-grid-gutters-32);
+    align-items: flex-start;
+    width: 100%;
+    padding: var(--navigation-horizontal-submenu-padding);
+    background-color: var(--navigation-horizontal-submenu-background);
+    box-shadow: 0 4px 10px
+      var(--general-effect-colors-elevation-general-secondary);
+  }
+
+  &__submenu--inline &__submenu-inner {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+
+  &__group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--layout-grid-gutters-08);
+    width: var(--navigation-horizontal-submenu-item-width);
+    max-width: var(--navigation-horizontal-submenu-item-width);
+  }
+
+  &__group-title {
+    display: inline-flex;
+    gap: var(--layout-grid-gutters-08);
+    align-items: center;
+    padding-right: var(--navigation-horizontal-submenu-item-padding-x);
+    margin: 0;
+    font-size: var(--body-extra-small-bold-size);
+    font-weight: var(--body-extra-small-bold-weight);
+    line-height: var(--body-extra-small-bold-line-height);
+    color: var(--navigation-vertical-group-title-text);
+    text-transform: uppercase;
+  }
+
+  &__group-icon {
+    flex-shrink: 0;
+  }
+
+  &__group-list {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  &__subitem {
+    display: flex;
+    width: 100%;
+  }
+
+  &__subitem-link {
+    display: inline-flex;
+    width: 100%;
+    padding: var(--navigation-horizontal-submenu-item-padding-y)
+      var(--navigation-horizontal-submenu-item-padding-x);
+    font-family: inherit;
+    font-size: var(--_top-nav-submenu-font-size);
+    font-weight: var(--navigation-horizontal-submenu-item-font-weight);
+    line-height: var(--_top-nav-submenu-line-height);
+    color: var(--_top-nav-submenu-text-default);
+    text-align: left;
+    text-decoration: none;
+    text-decoration-skip-ink: none;
+    text-underline-offset: from-font;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-left: var(--tedi-borders-01) solid
+      var(--navigation-horizontal-submenu-item-border-default);
+    border-radius: 0;
+
+    &:hover {
+      color: var(--_top-nav-submenu-text-hover);
+      text-decoration: underline;
+      border-left-color: var(--navigation-horizontal-submenu-item-border-hover);
+    }
+
+    &:active {
+      color: var(--navigation-horizontal-submenu-item-text-active);
+      text-decoration: none;
+      border-left-color: var(
+        --navigation-horizontal-submenu-item-border-active
+      );
+    }
+
+    &:focus-visible {
+      color: var(--_top-nav-submenu-text-focus);
+      text-decoration: none;
+      outline: var(--tedi-borders-02) solid transparent;
+      outline-offset: var(--tedi-borders-01);
+      border-left-color: var(--navigation-horizontal-submenu-item-border-focus);
+      box-shadow:
+        0 0 0 1px var(--general-effect-colors-focus-outset-inner-shadow),
+        0 0 0 3px var(--general-effect-colors-focus-outset-outer-shadow);
+    }
+
+    &--selected,
+    &--selected:hover,
+    &--selected:focus-visible {
+      padding-left: calc(
+        var(--navigation-horizontal-submenu-item-padding-x) -
+          (
+            var(
+                --navigation-horizontal-submenu-item-active-item-border-width
+              ) - var(--tedi-borders-01)
+          )
+      );
+      color: var(--navigation-horizontal-submenu-item-text-selected);
+      text-decoration: none;
+      border-left: var(
+          --navigation-horizontal-submenu-item-active-item-border-width
+        )
+        solid var(--navigation-horizontal-submenu-item-border-selected);
+    }
+
+    &:hover .tedi-icon,
+    &:active .tedi-icon,
+    &--selected .tedi-icon {
+      color: inherit;
+    }
+  }
+}

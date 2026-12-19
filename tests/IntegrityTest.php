@@ -85,6 +85,7 @@ class IntegrityTest extends TestCase
             'rating' => 'label="Hinnang"',
             'text-editor' => 'input-id="kirjeldus"',
             'header.mobile-button' => 'icon="menu"',
+            'sidenav.footer-collapsed' => 'icon="account_circle"',
             'header.language' => ':languages="[\'et\' => \'Eesti\']"',
             'header.role' => ':representatives="[[\'id\' => 1, \'name\' => \'Firma\']]"'
                 .' :current-representative="[\'id\' => 1, \'name\' => \'Firma\']"',

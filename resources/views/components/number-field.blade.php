@@ -37,14 +37,32 @@
                                              decimals; fires `input` and
                                              `change` on the input, so
                                              wire:model / x-model follow.
-      announceValue() / LiveAnnouncer      the root-level regions of
-                                             announcer.js, politely, with
-                                             `numberField.quantityUpdated`
-                                             (or its `.suffix` form).
+      announceValue() and its own          the component's own polite region
+        `#liveRegion` (Angular 11, #1015)    (`<span class="sr-only"
+                                             aria-live="polite">`): emptied,
+                                             then a fresh child with
+                                             `numberField.quantityUpdated` (or
+                                             its `.suffix` form) 100ms later,
+                                             removed again after 5s.
       decrementDisabled() /                recomputed from the live input on
         incrementDisabled() / isInvalid()    `input` / `change`, after a step
                                              and after a Livewire morph.
+      afterEveryRender(): an external      on init and after a Livewire morph:
+        <label for> gets an id and           without a `label` prop, the
+        describes the step buttons           input's first `labels` entry gets
+                                             `{inputId}-label` if it has no id,
+                                             and the buttons' aria-describedby
+                                             names it.
       (click)="focus()" on the wrapper     inline `x-on:click`.
+
+    STEP BUTTONS (Angular 11, #1015). They are `disabled` only when the whole
+    field is; at a bound they get `aria-disabled="true"` instead, so a button
+    that reaches its limit keeps focus, and its clicks are ignored. They are
+    described by the label (`{inputId}-label`), or without one by a hidden
+    copy of `aria-label` (`{inputId}-name`).
+
+    `aria-describedby` written on the component (Angular 11, #984: a host
+    attribute) lands on the input with the feedback text's id after it.
 
     `decrementAttributes` / `incrementAttributes` still merge onto the two
     buttons. An `x-on:click` / `@click` in them runs after the step rather than
@@ -132,6 +150,19 @@
     // feedbackId()
     $feedbackId = $feedbackText ? $inputId.'-feedback' : null;
 
+    // describedBy.attribute(): the host's ids, then the feedback text id.
+    $describedBy = array_values(array_unique(array_filter(array_merge(
+        preg_split('/\s+/', (string) $attributes->get('aria-describedby', '')),
+        [$feedbackId],
+    ))));
+
+    // labelId() / ariaLabelTextId() / stepperDescriptionId(). An external
+    // label is found on the client (tediNumberField), as upstream's
+    // afterEveryRender() does.
+    $labelId = $label ? $inputId.'-label' : null;
+    $ariaLabelTextId = ! $labelId && filled($ariaLabel) ? $inputId.'-name' : null;
+    $stepperDescriptionId = $labelId ?? $ariaLabelTextId;
+
     // 'numberField.decrement' | tediTranslate: step() — since Angular 10 (#896)
     // the label no longer mentions the step ("Decrease", not "Decrease by 3").
     $decrementLabel = __('tedi::tedi.numberField.decrement');
@@ -169,7 +200,7 @@
      so a grid or flex parent lays them out as one item. --}}
 <tedi-number-field x-data="tediNumberField({{ $alpine }})" x-on:input="sync()" x-on:change="sync()">
 @if ($label)
-    <tedi:form.label :for="$inputId" :required="$required" :size="$size">
+    <tedi:form.label :id="$labelId" :for="$inputId" :required="$required" :size="$size">
         {{ $label }}
     </tedi:form.label>
 @endif
@@ -184,8 +215,10 @@
         variant="secondary"
         :icon-only="true"
         class="{{ $buttonClass('decrement') }}"
-        :disabled="$decrementDisabled"
+        :disabled="$isDisabled"
+        :aria-disabled="$decrementDisabled ? 'true' : null"
         :aria-label="$decrementLabel"
+        :aria-describedby="$stepperDescriptionId"
         x-ref="decrement"
         {{ $attributes->only([])->merge($withClick($decrementAttributes, 'stepBy(-1)')) }}
     >
@@ -206,14 +239,14 @@
             @if ($hasValue) value="{{ $value }}" @endif
             @disabled($isDisabled)
             @required($required)
-            {{ $attributes->class(['tedi-number-field__input'])->merge(array_filter([
+            {{ $attributes->except('aria-describedby')->class(['tedi-number-field__input'])->merge(array_filter([
                 'min' => $min,
                 'max' => $max,
                 'step' => $step,
-                'aria-invalid' => $isInvalid ? 'true' : 'false',
+                'aria-invalid' => $isInvalid ? 'true' : null,
                 // Suppressed whenever a visible label exists.
                 'aria-label' => $label ? null : ($ariaLabel ?: null),
-                'aria-describedby' => $feedbackId,
+                'aria-describedby' => $describedBy !== [] ? implode(' ', $describedBy) : null,
             ], fn ($v) => $v !== null)) }}
         />
 
@@ -229,8 +262,10 @@
         variant="secondary"
         :icon-only="true"
         class="{{ $buttonClass('increment') }}"
-        :disabled="$incrementDisabled"
+        :disabled="$isDisabled"
+        :aria-disabled="$incrementDisabled ? 'true' : null"
         :aria-label="$incrementLabel"
+        :aria-describedby="$stepperDescriptionId"
         x-ref="increment"
         {{ $attributes->only([])->merge($withClick($incrementAttributes, 'stepBy(1)')) }}
     >
@@ -245,5 +280,9 @@
         :type="$feedbackText['type'] ?? 'hint'"
         :position="$feedbackText['position'] ?? 'left'"
     />
+@endif
+<span class="sr-only" aria-live="polite" x-ref="liveRegion" wire:ignore></span>
+@if ($ariaLabelTextId)
+    <span id="{{ $ariaLabelTextId }}" hidden>{{ $ariaLabel }}</span>
 @endif
 </tedi-number-field>

@@ -67,3 +67,9 @@
         </tedi:table-card-group>
     </x-slot:groups>
 </tedi:table-card>
+
+{{-- Stack (Angular 11, #980): joined cards --}}
+<tedi:table-card-stack>
+    <tedi:table-card title="Meelis Mägi" :selectable="true"><tedi:table-card-row label="Vanus" value="23" /></tedi:table-card>
+    <tedi:table-card title="Madis Tamm" :selectable="true"><tedi:table-card-row label="Vanus" value="12" /></tedi:table-card>
+</tedi:table-card-stack>

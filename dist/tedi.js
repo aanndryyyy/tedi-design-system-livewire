@@ -1181,6 +1181,150 @@
   }
   var timeField = dateField;
 
+  // resources/js/src/footer.js
+  var NAMES = Object.keys(BREAKPOINTS);
+  function onMorphed(root, callback) {
+    const livewire = window.Livewire;
+    if (!livewire || typeof livewire.hook !== "function") return () => {
+    };
+    const off = livewire.hook("morphed", ({ el }) => {
+      if (el && root && el.contains(root)) callback();
+    });
+    return () => typeof off === "function" && off();
+  }
+  function currentIndex(queries) {
+    let index = 0;
+    queries.forEach((query, i) => {
+      if (query.matches) index = i;
+    });
+    return index;
+  }
+  function footer({ mobileBreakpoint = "sm" } = {}) {
+    const queries = NAMES.map((name) => window.matchMedia(`(min-width: ${BREAKPOINTS[name]}rem)`));
+    const target = NAMES.indexOf(mobileBreakpoint);
+    const mobileAt = (index2) => target !== -1 && index2 < target;
+    const index = currentIndex(queries);
+    let onChange = null;
+    return {
+      tediFooterBreakpoint: index,
+      tediFooterMobile: mobileAt(index),
+      init() {
+        onChange = () => {
+          const now = currentIndex(queries);
+          this.tediFooterBreakpoint = now;
+          this.tediFooterMobile = mobileAt(now);
+        };
+        queries.forEach((query) => query.addEventListener("change", onChange));
+      },
+      destroy() {
+        queries.forEach((query) => query.removeEventListener("change", onChange));
+      }
+    };
+  }
+  var DOT_CLASS = "tedi-footer-bottom__dot";
+  var VISIBLE_DOT_CLASS = "tedi-footer-bottom__dot--visible";
+  function footerBottom() {
+    let inner = null;
+    let mutationObserver = null;
+    let resizeObserver = null;
+    let offMorph = null;
+    function positionDots(items, dots) {
+      const bounds = inner.getBoundingClientRect();
+      const rects = items.map((item) => item.getBoundingClientRect());
+      dots.forEach((dot, index) => {
+        const before = rects[index];
+        const after = rects[index + 1];
+        const centerY = before.top + before.height / 2;
+        if (!before.height || !after.height || Math.abs(centerY - after.top - after.height / 2) >= 1) {
+          dot.classList.remove(VISIBLE_DOT_CLASS);
+          return;
+        }
+        const [left, right] = before.left < after.left ? [before, after] : [after, before];
+        const centerX = (left.right + right.left) / 2;
+        dot.style.left = `${centerX - bounds.left}px`;
+        dot.style.top = `${centerY - bounds.top}px`;
+        dot.classList.add(VISIBLE_DOT_CLASS);
+      });
+    }
+    function syncDots() {
+      mutationObserver == null ? void 0 : mutationObserver.disconnect();
+      resizeObserver == null ? void 0 : resizeObserver.disconnect();
+      inner.querySelectorAll(`:scope > .${DOT_CLASS}`).forEach((dot) => dot.remove());
+      const items = Array.from(inner.children);
+      const dots = items.slice(0, -1).map((item) => {
+        const dot = document.createElement("span");
+        dot.classList.add(DOT_CLASS);
+        dot.setAttribute("aria-hidden", "true");
+        inner.insertBefore(dot, item.nextSibling);
+        return dot;
+      });
+      if (dots.length) {
+        const update = () => positionDots(items, dots);
+        update();
+        if (typeof ResizeObserver !== "undefined") {
+          resizeObserver = new ResizeObserver(update);
+          resizeObserver.observe(inner);
+          items.forEach((item) => resizeObserver.observe(item));
+        }
+      }
+      mutationObserver != null ? mutationObserver : mutationObserver = new MutationObserver(syncDots);
+      mutationObserver.observe(inner, { childList: true });
+    }
+    return {
+      init() {
+        inner = this.$el;
+        syncDots();
+        offMorph = onMorphed(inner, syncDots);
+      },
+      destroy() {
+        mutationObserver == null ? void 0 : mutationObserver.disconnect();
+        resizeObserver == null ? void 0 : resizeObserver.disconnect();
+        offMorph == null ? void 0 : offMorph();
+      }
+    };
+  }
+  var FOLLOWED_CLASS = "tedi-footer-list__item--followed";
+  function footerList() {
+    let list = null;
+    let resizeObserver = null;
+    let mutationObserver = null;
+    let offMorph = null;
+    function update() {
+      const items = Array.from(list.children);
+      const centers = items.map((item) => {
+        const rect = item.getBoundingClientRect();
+        return rect.top + rect.height / 2;
+      });
+      items.forEach((item, index) => {
+        const followed = index < items.length - 1 && Math.abs(centers[index] - centers[index + 1]) < 1;
+        item.classList.toggle(FOLLOWED_CLASS, followed);
+      });
+    }
+    function observe() {
+      resizeObserver == null ? void 0 : resizeObserver.disconnect();
+      update();
+      if (typeof ResizeObserver !== "undefined") {
+        resizeObserver = new ResizeObserver(update);
+        resizeObserver.observe(list);
+        Array.from(list.children).forEach((item) => resizeObserver.observe(item));
+      }
+    }
+    return {
+      init() {
+        list = this.$el;
+        observe();
+        mutationObserver = new MutationObserver(observe);
+        mutationObserver.observe(list, { childList: true });
+        offMorph = onMorphed(list, update);
+      },
+      destroy() {
+        resizeObserver == null ? void 0 : resizeObserver.disconnect();
+        mutationObserver == null ? void 0 : mutationObserver.disconnect();
+        offMorph == null ? void 0 : offMorph();
+      }
+    };
+  }
+
   // resources/js/src/position.js
   var SIDES = ["top", "bottom", "left", "right"];
   var OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" };
@@ -1388,6 +1532,10 @@
         panel.style.top = "0px";
         panel.style.right = "auto";
         panel.style.bottom = "auto";
+        if (cfg.maxHeight) {
+          var hostRect = (host || anchor).getBoundingClientRect();
+          panel.style.maxHeight = Math.max(window.innerHeight - hostRect.bottom - 8, hostRect.top - 8) + "px";
+        }
         var triggerRect = anchor.getBoundingClientRect();
         var panelRect = panel.getBoundingClientRect();
         var panelStyle = window.getComputedStyle(panel);
@@ -1566,7 +1714,7 @@
   }
   function onDateFieldClick(event) {
     var root = event.target.closest(".tedi-date-field");
-    if (!root || root.closest(".tedi-date-time-field__container")) return;
+    if (!root) return;
     var icon = event.target.closest(".tedi-date-input__icon");
     var input = event.target.closest(".tedi-date-input__input");
     var trigger = icon ? "button" : input && root.getAttribute("data-calendar-trigger") === "input" ? "input" : null;
@@ -1592,16 +1740,16 @@
   function onDateFieldChange(event) {
     var input = event.target.closest && event.target.closest(".tedi-date-input__input");
     var root = input && input.closest(".tedi-date-field");
-    if (!root || root.closest(".tedi-date-time-field__container")) return;
+    if (!root) return;
     dispatch(input, "tedi-date-field-input", { value: input.value });
   }
   function onDateTimeFieldClick(event) {
-    var root = event.target.closest(".tedi-date-time-field__container");
+    var root = event.target.closest("tedi-date-time-field");
     if (!root) return;
     var icon = event.target.closest(".tedi-date-input__icon");
     if (icon) {
       if (inactive(icon)) return;
-      if (panelShown(root, ".tedi-date-time-field__popup")) {
+      if (panelShown(root, ".tedi-date-time-field__overlay")) {
         dispatch(icon, "tedi-date-time-field-close", { reason: "button" });
       } else {
         dispatch(icon, "tedi-date-time-field-open", { trigger: "button" });
@@ -1615,12 +1763,38 @@
     }
     var step = event.target.closest("[data-date-time-field-step]");
     if (step && root.contains(step)) {
-      dispatch(step, "tedi-date-time-field-step", { step: step.getAttribute("data-date-time-field-step") });
+      if (inactive(step)) return;
+      var next = step.getAttribute("data-date-time-field-step");
+      var panel = step.closest(".tedi-date-time-field__overlay, .tedi-modal-content, .tedi-date-time-field-modal");
+      var content = panel && panel.classList.contains("tedi-date-time-field__overlay") ? panel : root.querySelector(".tedi-date-time-field-modal__content");
+      dispatch(step, "tedi-date-time-field-step", {
+        step: next,
+        width: next === "time" && content ? content.offsetWidth + "px" : null
+      });
+      refocusAfterRender(root, function() {
+        var scope = root.querySelector('.tedi-date-time-field__overlay:not([style*="display: none"])') || root.querySelector(".tedi-date-time-field-modal");
+        if (!scope) return null;
+        var order = next === "time" ? [".tedi-time-picker input:checked", ".tedi-time-picker input:not([disabled])", '.tedi-time-picker [data-unit="hour"]', '[role="tab"][aria-selected="true"]', ".tedi-date-time-field__time-back", ".tedi-date-time-field-modal__back"] : ['[role="grid"] [tabindex="0"]', '[role="grid"] button:not([disabled])'];
+        for (var i = 0; i < order.length; i++) {
+          var found = scope.querySelector(order[i]);
+          if (found) return found;
+        }
+        return null;
+      });
+      return;
+    }
+    var tab = event.target.closest("[data-date-time-field-range-end]");
+    if (tab && root.contains(tab)) {
+      var end = tab.getAttribute("data-date-time-field-range-end");
+      dispatch(tab, "tedi-date-time-field-range-end", { end });
+      refocusAfterRender(root, function() {
+        return root.querySelector('[data-date-time-field-range-end="' + end + '"]');
+      });
     }
   }
   function onDateTimeFieldChange(event) {
     var input = event.target.closest && event.target.closest(".tedi-date-input__input");
-    var root = input && input.closest(".tedi-date-time-field__container");
+    var root = input && input.closest("tedi-date-time-field");
     if (!root) return;
     dispatch(input, "tedi-date-time-field-input", { value: input.value });
   }
@@ -1695,9 +1869,39 @@
     if (column.getAttribute("data-unit") === "hour") {
       dispatch(item, "tedi-time-picker-select", { value: text + ":" + (current2 ? current2[2] : "00"), committed: false });
     } else {
-      dispatch(item, "tedi-time-picker-select", { value: (current2 ? current2[1] : "12") + ":" + text, committed: true });
+      var parked = root.querySelector('[data-unit="hour"] .tedi-time-picker__item--selected');
+      dispatch(item, "tedi-time-picker-select", { value: (current2 ? current2[1] : parked ? parked.textContent.trim() : "12") + ":" + text, committed: true });
     }
     if (minutes) minutes.focus({ preventScroll: true });
+  }
+  var slotPointer = null;
+  function onSlotPointerdown(event) {
+    var card = event.target instanceof Element && event.target.closest('.tedi-time-picker__grid label, .tedi-time-picker__grid input[type="radio"]');
+    var radio = card && (card.matches("input") ? card : card.querySelector('input[type="radio"]'));
+    slotPointer = radio ? { radio, wasChecked: radio.checked } : null;
+  }
+  function takeSlotPointer(radio) {
+    var byPointer = !!slotPointer && slotPointer.radio === radio;
+    slotPointer = null;
+    return byPointer;
+  }
+  function onSlotClick(event) {
+    var radio = event.target;
+    if (!(radio instanceof Element) || !radio.matches('.tedi-time-picker__grid input[type="radio"]')) return;
+    if (!slotPointer || slotPointer.radio !== radio || !slotPointer.wasChecked) return;
+    var root = radio.closest(".tedi-time-picker");
+    if (!root || root.classList.contains("tedi-time-picker--disabled") || radio.disabled) return;
+    slotPointer = null;
+    dispatch(radio, "tedi-time-picker-select", { value: radio.value, committed: true, byPointer: true, confirmed: false });
+  }
+  function onSlotKeydown(event) {
+    slotPointer = null;
+    if (event.key !== "Enter" && event.key !== " ") return;
+    var radio = event.target;
+    if (!(radio instanceof Element) || !radio.matches('.tedi-time-picker__grid input[type="radio"]') || radio.disabled) return;
+    var root = radio.closest(".tedi-time-picker");
+    if (!root || root.classList.contains("tedi-time-picker--disabled") || !radio.value) return;
+    dispatch(radio, "tedi-time-picker-select", { value: radio.value, committed: true, byPointer: false, confirmed: true });
   }
   function onTimePickerChange(event) {
     var radio = event.target;
@@ -1705,7 +1909,7 @@
     var root = radio.closest(".tedi-time-picker");
     if (!root || root.classList.contains("tedi-time-picker--disabled")) return;
     var value = radio.value;
-    dispatch(radio, "tedi-time-picker-select", { value, committed: true });
+    dispatch(radio, "tedi-time-picker-select", { value, committed: true, byPointer: takeSlotPointer(radio), confirmed: false });
     refocusAfterRender(root, function() {
       return Array.prototype.filter.call(root.querySelectorAll('input[type="radio"]'), function(r) {
         return r.value === value;
@@ -1753,8 +1957,11 @@
       onTimeFieldClick(event);
       onDateTimeFieldClick(event);
       onDatePickerClick(event);
+      onSlotClick(event);
     });
     document.addEventListener("keydown", onDatePickerKeydown);
+    document.addEventListener("keydown", onSlotKeydown, true);
+    document.addEventListener("pointerdown", onSlotPointerdown, true);
     document.addEventListener("change", function(event) {
       if (!(event.target instanceof Element)) return;
       onDateFieldChange(event);
@@ -1778,6 +1985,9 @@
   var DRAG_EXPAND_THRESHOLD = 40;
   var DRAG_START_THRESHOLD_TOUCH = 10;
   var DRAG_START_THRESHOLD_MOUSE = 2;
+  function dragStartThreshold(event) {
+    return event.pointerType === "touch" ? DRAG_START_THRESHOLD_TOUCH : DRAG_START_THRESHOLD_MOUSE;
+  }
   var DRAG_ZONE_SELECTOR = ".tedi-sheet__handle-zone, .tedi-sheet-header";
   var NO_DRAG_SELECTOR = [
     "a[href]",
@@ -1804,6 +2014,25 @@
   ].join(", ");
   var CLOSE_DURATION = 300;
   var OTHER_OVERLAY_SELECTOR = ".tedi-modal, .tedi-sheet__overlay";
+  var scrollLocks = 0;
+  var savedOverflow = "";
+  function acquireScrollLock() {
+    if (scrollLocks++ === 0) {
+      savedOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+    }
+  }
+  function releaseScrollLock() {
+    if (scrollLocks > 0 && --scrollLocks === 0) document.body.style.overflow = savedOverflow;
+  }
+  var sheetCount = 0;
+  function findGroup(root) {
+    for (var el = root.parentElement; el; el = el.parentElement) {
+      if (el._tediSheet) return null;
+      if (el.hasAttribute("data-tedi-sheet-group")) return el._tediSheetGroup || null;
+    }
+    return null;
+  }
   function closestInside(target, selector, panel) {
     var match = target.closest(selector);
     return match !== null && match !== panel && panel.contains(match);
@@ -1830,6 +2059,9 @@
   function sheet(config) {
     var cfg = config || {};
     var panelElement = null;
+    var group = null;
+    var key = "tedi-sheet-" + ++sheetCount;
+    var rootElement = null;
     return {
       open: !!cfg.open,
       collapsed: !!cfg.collapsed,
@@ -1851,10 +2083,14 @@
       _onBlur: null,
       _drag: null,
       _previouslyFocused: null,
-      _previousOverflow: "",
       _scrollLocked: false,
       _timer: null,
       _offMorph: null,
+      // The presentation last applied: 'show', 'suspend' or 'hide' (null: not yet).
+      _applied: cfg.open ? null : "hide",
+      // Whether the focus trap is on (upstream's `focusTrap.enabled`).
+      _trapEnabled: false,
+      _effects: null,
       /** The collapse toggle's open state — the inverse of `collapsed`. */
       get expanded() {
         return !this.collapsed;
@@ -1862,16 +2098,82 @@
       set expanded(value) {
         this.collapsed = !value;
       },
+      /** Upstream's `presented()`: open, and the active sheet of its group. */
+      get presented() {
+        return this.open && (!group || group.state.active === key);
+      },
+      /** Upstream's `navigation()`: { position, total } while two or more sheets of the group are open. */
+      get navigation() {
+        if (!group) return null;
+        var sheets = group.state.sheets;
+        if (sheets.length < 2) return null;
+        var index = sheets.indexOf(key);
+        return index < 0 ? null : { position: index + 1, total: sheets.length };
+      },
+      get dockedInGroup() {
+        return !!group && this.collapsed;
+      },
+      get trapFocusActive() {
+        return this.content.trapFocus !== false && !this.dockedInGroup;
+      },
+      get lockScrollActive() {
+        return this.content.lockScroll !== false && !this.dockedInGroup;
+      },
+      /** What upstream's presentation effect would do: show, suspend or hide. */
+      get _mode() {
+        if (this.presented) return "show";
+        return this.open ? "suspend" : "hide";
+      },
+      /** The scroll lock and focus trap a presented grouped sheet should have now. */
+      get _groupTrapKey() {
+        if (!group || !this.presented) return "";
+        return (this.lockScrollActive ? "L" : "-") + (this.trapFocusActive ? "T" : "-");
+      },
       init: function() {
         var self = this;
         var root = this.$el;
-        this.$watch("open", function(value) {
-          if (value) {
-            self._onOpen();
-          } else {
-            self._onClose();
+        rootElement = root;
+        group = findGroup(root);
+        root._tediSheet = {
+          key,
+          containsTrigger: function(target) {
+            var trigger = self.$refs.trigger;
+            return !!trigger && trigger.contains(target);
+          },
+          isOpen: function() {
+            return self.open;
           }
+        };
+        if (group) {
+          group.register(root._tediSheet);
+          if (this.open) group.setOpen(key, true, {});
+        }
+        this.$watch("open", function(value) {
+          self._openChanged(value);
         });
+        var Alpine = window.Alpine;
+        this._effects = [
+          Alpine.effect(function() {
+            void self._mode;
+            queueMicrotask(function() {
+              self._present(false);
+            });
+          }),
+          // Docking a grouped sheet releases the scroll lock and the
+          // focus trap; expanding it takes them back, and pulls focus in.
+          Alpine.effect(function() {
+            var key2 = self._groupTrapKey;
+            if (!key2) return;
+            self.$nextTick(function() {
+              if (self._groupTrapKey !== key2) return;
+              self._setScrollLock(self.lockScrollActive);
+              var panel = self._panelElement();
+              var enable = self.trapFocusActive && !self._trapEnabled && self.status === "open";
+              self._trapEnabled = self.trapFocusActive;
+              if (enable && panel && !panel.contains(document.activeElement)) self._focusPanel(panel);
+            });
+          })
+        ];
         this.$watch("collapsed", function() {
           self.resetDrag();
         });
@@ -1892,7 +2194,9 @@
           self.close();
         };
         this._onKeydown = function(event) {
-          if (event.key === "Escape" && !hasModifierKey(event) && self.open && cfg.closeOnEscape !== false) {
+          var panel = self._panelElement();
+          var fromInside = !!panel && event.target instanceof Node && panel.contains(event.target);
+          if (event.key === "Escape" && !hasModifierKey(event) && self.presented && cfg.closeOnEscape !== false && (!self.collapsed || fromInside)) {
             event.preventDefault();
             self.close();
           }
@@ -1907,7 +2211,7 @@
         window.addEventListener("blur", this._onBlur);
         this.$nextTick(function() {
           self._syncTrigger();
-          if (self.open) self._activate(true);
+          self._present(true);
         });
         var livewire = window.Livewire;
         if (livewire && typeof livewire.hook === "function") {
@@ -1920,16 +2224,25 @@
         }
       },
       destroy: function() {
+        if (this._effects) this._effects.forEach(function(effect) {
+          window.Alpine.release(effect);
+        });
+        this._effects = null;
         if (this._offMorph) this._offMorph();
         this._offMorph = null;
         clearTimeout(this._timer);
+        if (group) {
+          group.setOpen(key, false, {});
+          group.unregister(rootElement._tediSheet);
+        }
+        delete rootElement._tediSheet;
         document.removeEventListener("pointerdown", this._onPointerDown, true);
         document.removeEventListener("click", this._onClickOutside, true);
         this.$el.removeEventListener("click", this._onCloseClick);
         document.removeEventListener("keydown", this._onKeydown);
         window.removeEventListener("blur", this._onBlur);
         this.resetDrag();
-        this._unlockScroll();
+        this._setScrollLock(false);
       },
       /** Called by `tedi:sheet-content` with its own options and its panel. */
       register: function(contentConfig, panel) {
@@ -1953,6 +2266,22 @@
       hide: function() {
         this.open = false;
       },
+      /**
+       * `tediSheetTrigger`'s click (upstream's `activateFromTrigger()`): a
+       * grouped sheet that is open behind another one is brought to the
+       * front; otherwise the trigger toggles, or with `toggle` off only opens.
+       */
+      activateFromTrigger: function(toggle) {
+        if (group && this.open && !this.presented) {
+          group.activate(key);
+        } else if (toggle !== false || !this.open) {
+          this.toggle();
+        }
+      },
+      /** The header's arrows: the previous or next open sheet of the group, wrapping. */
+      move: function(direction) {
+        if (group) group.move(direction);
+      },
       _panelElement: function() {
         return panelElement || this.$refs && this.$refs.panel || null;
       },
@@ -1967,14 +2296,41 @@
         var panel = this._panelElement();
         if (!trigger) return;
         trigger.setAttribute("aria-haspopup", "dialog");
-        trigger.setAttribute("aria-expanded", this.open ? "true" : "false");
-        if (this.open && panel && panel.id) {
+        trigger.setAttribute("aria-expanded", this.presented ? "true" : "false");
+        if (this.presented && panel && panel.id) {
           trigger.setAttribute("aria-controls", panel.id);
         } else {
           trigger.removeAttribute("aria-controls");
         }
       },
       // -- open / close -----------------------------------------------------
+      _openChanged: function(open) {
+        if (group) {
+          var panel = this._panelElement();
+          var focused = document.activeElement;
+          var focusInside = !focused || focused === document.body || !!(panel && panel.contains(focused));
+          group.setOpen(key, open, {
+            opener: focused instanceof HTMLElement ? focused : null,
+            focusInside
+          });
+        }
+        this._present(false);
+      },
+      /** Upstream's presentation effect: show, suspend or hide, once per change. */
+      _present: function(onMount) {
+        var mode = this._mode;
+        if (mode === this._applied) return;
+        this._applied = mode;
+        if (mode === "show") {
+          if (onMount) this._activate(true);
+          else this._onOpen();
+        } else if (mode === "suspend") {
+          this._suspend();
+        } else {
+          this._onClose();
+        }
+        this.resetDrag();
+      },
       _onOpen: function() {
         this._activate(false);
       },
@@ -1984,74 +2340,98 @@
         var active2 = document.activeElement;
         this._previouslyFocused = active2 instanceof HTMLElement && active2 !== document.body ? active2 : null;
         this.active = true;
-        if (!onMount) this.status = "initial";
+        if (!onMount) {
+          this.status = group && group.state.switching || this.status === "close" ? "open" : "initial";
+        }
         this._syncTrigger();
-        if (this.content.lockScroll !== false) this._lockScroll();
+        this._setScrollLock(this.lockScrollActive);
         this.$nextTick(function() {
           var panel = self._panelElement();
-          if (!panel || !self.open) return;
-          if (!onMount) {
-            (initialFocusTarget(panel) || panel).focus({ preventScroll: true });
+          if (!panel || !self.presented) return;
+          var direction = group ? group.state.direction : null;
+          var arrow = direction ? panel.querySelector('[data-sheet-navigation="' + direction + '"]') : null;
+          if (arrow) {
+            arrow.focus({ preventScroll: true });
+          } else if (!onMount && !(group && group.state.keepFocus)) {
+            self._focusPanel(panel);
           }
+          self._trapEnabled = self.trapFocusActive;
           void panel.offsetHeight;
           self.status = "open";
         });
       },
       _onClose: function() {
         var self = this;
+        if (this.status === "closed") {
+          this._syncTrigger();
+          return;
+        }
+        var switching = !!group && group.anyOpen(key);
         this.resetDrag();
-        this.status = "close";
+        this.status = switching ? "closed" : "close";
         this._syncTrigger();
-        this._unlockScroll();
-        if (this.content.returnFocus !== false) this._restoreFocus();
+        this._setScrollLock(false);
+        this._trapEnabled = false;
+        if (this.content.returnFocus !== false && !(group && group.anyOpen(null))) this._restoreFocus();
+        if (switching) {
+          this.active = false;
+          return;
+        }
         this._timer = setTimeout(function() {
-          if (!self.open) {
+          if (self._applied === "hide") {
             self.active = false;
             self.status = "closed";
           }
         }, CLOSE_DURATION);
+      },
+      /** Open, but another sheet of the group is presented. */
+      _suspend: function() {
+        clearTimeout(this._timer);
+        this.active = false;
+        this.status = "closed";
+        this._setScrollLock(false);
+        this._trapEnabled = false;
+        this._syncTrigger();
+      },
+      _focusPanel: function(panel) {
+        (initialFocusTarget(panel) || panel).focus({ preventScroll: true });
       },
       /** Only while focus is still in the sheet (or lost), so closing a docked sheet doesn't pull focus back from the page. */
       _restoreFocus: function() {
         var panel = this._panelElement();
         var active2 = document.activeElement;
         if (active2 && active2 !== document.body && !(panel && panel.contains(active2))) return;
-        var target = this._previouslyFocused || this._triggerElement();
+        var trigger = this._triggerElement();
+        var target = group ? trigger || group.opener() : this._previouslyFocused || trigger;
         if (target && target.focus) target.focus({ preventScroll: true });
       },
-      _lockScroll: function() {
-        if (this._scrollLocked) return;
-        this._scrollLocked = true;
-        this._previousOverflow = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
-      },
-      _unlockScroll: function() {
-        if (!this._scrollLocked) return;
-        this._scrollLocked = false;
-        document.body.style.overflow = this._previousOverflow;
+      _setScrollLock: function(lock) {
+        if (lock === this._scrollLocked) return;
+        this._scrollLocked = lock;
+        if (lock) acquireScrollLock();
+        else releaseScrollLock();
       },
       /** A click on the backdrop itself. */
       onOverlayClick: function(event) {
-        if (event.target === event.currentTarget && cfg.closeOnBackdropClick !== false) this.close();
+        if (event.target === event.currentTarget && cfg.closeOnBackdropClick !== false && !this.dockedInGroup) this.close();
       },
       /** Without a backdrop the page receives the clicks, so they arrive here as outside the sheet. */
       _outsideClick: function(event) {
         var startedInside = this._pressStartedInside;
         this._pressStartedInside = false;
-        if (!this.open || cfg.closeOnBackdropClick === false || startedInside) return;
+        if (!this.presented || this.dockedInGroup || cfg.closeOnBackdropClick === false || startedInside) return;
         var panel = this._panelElement();
         var overlay2 = panel ? panel.parentElement : null;
-        var trigger = this.$refs.trigger;
         var target = event.target;
         if (!(target instanceof Node)) return;
         if (overlay2 && overlay2.contains(target)) return;
-        if (trigger && trigger.contains(target)) return;
+        if (group ? group.isTrigger(target) : rootElement._tediSheet.containsTrigger(target)) return;
         if (target instanceof Element && target.closest(OTHER_OVERLAY_SELECTOR)) return;
         this.close();
       },
       /** Tab cycling inside the panel — the CDK focus trap. */
       onPanelKeydown: function(event) {
-        if (event.key !== "Tab" || !this.open || this.content.trapFocus === false) return;
+        if (event.key !== "Tab" || !this.presented || !this._trapEnabled) return;
         var panel = this._panelElement();
         var items = tabbables(panel);
         if (items.length === 0) {
@@ -2068,6 +2448,10 @@
           event.preventDefault();
           first.focus();
         }
+      },
+      /** `tedi:sheet-header`'s layout, re-run whenever the group's navigation or the collapsed state changes. */
+      headerLayout: function(header) {
+        layoutHeader(header, this.navigation, this.collapsed);
       },
       // -- snap points and drag ---------------------------------------------
       _snaps: function() {
@@ -2093,7 +2477,7 @@
        *  value that no longer applies is cleared rather than left behind. */
       get panelStyle() {
         var c = this.content;
-        var style = { "height": "", "max-height": "", "min-height": "", "transform": "", "transition": "" };
+        var style = { "height": "", "max-height": "", "min-height": "", "--tedi-sheet-drag-offset": "", "transition": "" };
         var snaps = this._snaps();
         var hasSnaps = this._hasSnaps();
         if (c.minHeight && !this.collapsed) style["min-height"] = c.minHeight;
@@ -2113,7 +2497,7 @@
             style["height"] = currentSnap * 100 + "dvh";
           }
         } else if (this.dragOffset > 0) {
-          style["transform"] = "translateY(" + this.dragOffset + "px)";
+          style["--tedi-sheet-drag-offset"] = this.dragOffset + "px";
           style["transition"] = "none";
         }
         return style;
@@ -2130,7 +2514,7 @@
         }
       },
       dragStart: function(event) {
-        if (!this.open || this.content.showHandle === false || event.button !== 0 || event.ctrlKey || this._drag !== null) return;
+        if (!this.presented || this.content.showHandle === false || event.button !== 0 || event.ctrlKey || this._drag !== null) return;
         var target = event.target;
         var currentTarget = event.currentTarget;
         if (!(target instanceof Element) || !closestInside(target, DRAG_ZONE_SELECTOR, currentTarget)) return;
@@ -2163,8 +2547,7 @@
         var delta = event.clientY - drag.startY;
         if (!drag.started) {
           var deltaX = event.clientX - drag.startX;
-          var threshold = event.pointerType === "touch" ? DRAG_START_THRESHOLD_TOUCH : DRAG_START_THRESHOLD_MOUSE;
-          if (Math.max(Math.abs(delta), Math.abs(deltaX)) < threshold) return;
+          if (Math.max(Math.abs(delta), Math.abs(deltaX)) < dragStartThreshold(event)) return;
           if (Math.abs(deltaX) > Math.abs(delta)) {
             this.resetDrag();
             return;
@@ -2211,6 +2594,203 @@
       dragCancel: function(event) {
         if (this._drag && this._drag.pointerId === event.pointerId) this.resetDrag();
       }
+    };
+  }
+  function sheetGroup() {
+    return {
+      init: function() {
+        var root = this.$el;
+        var state = window.Alpine.reactive({
+          sheets: [],
+          active: null,
+          direction: null,
+          switching: false,
+          keepFocus: false
+        });
+        var opener = null;
+        var members = [];
+        root._tediSheetGroup = {
+          state,
+          opener: function() {
+            return opener;
+          },
+          register: function(member) {
+            if (members.indexOf(member) < 0) members.push(member);
+          },
+          unregister: function(member) {
+            members = members.filter(function(item) {
+              return item !== member;
+            });
+          },
+          /** Whether the target is inside the trigger of any sheet in the group, open or not. */
+          isTrigger: function(target) {
+            return members.some(function(member) {
+              return member.containsTrigger(target);
+            });
+          },
+          /** Whether a sheet of the group other than `exceptKey` is open. */
+          anyOpen: function(exceptKey) {
+            return members.some(function(member) {
+              return member.key !== exceptKey && member.isOpen();
+            });
+          },
+          setOpen: function(key, open, options) {
+            var opts = options || {};
+            var index = state.sheets.indexOf(key);
+            if (open) {
+              if (index >= 0) return;
+              if (!state.sheets.length) opener = opts.opener || null;
+              state.switching = state.sheets.length > 0;
+              state.direction = null;
+              state.keepFocus = false;
+              state.sheets = state.sheets.concat([key]);
+              state.active = key;
+              return;
+            }
+            if (index < 0) return;
+            var sheets = state.sheets.filter(function(item) {
+              return item !== key;
+            });
+            if (state.active !== key) {
+              state.sheets = sheets;
+              return;
+            }
+            state.direction = null;
+            state.switching = sheets.length > 0;
+            state.keepFocus = sheets.length > 0 && opts.focusInside === false;
+            state.sheets = sheets;
+            state.active = sheets.length ? sheets[Math.min(index, sheets.length - 1)] : null;
+          },
+          activate: function(key) {
+            if (state.sheets.indexOf(key) < 0) return;
+            state.direction = null;
+            state.switching = true;
+            state.keepFocus = false;
+            state.active = key;
+          },
+          move: function(direction) {
+            var sheets = state.sheets;
+            if (!state.active || sheets.length < 2) return;
+            var offset = direction === "previous" ? -1 : 1;
+            var index = (sheets.indexOf(state.active) + offset + sheets.length) % sheets.length;
+            state.direction = direction;
+            state.switching = true;
+            state.keepFocus = false;
+            state.active = sheets[index];
+          }
+        };
+      },
+      destroy: function() {
+        delete this.$el._tediSheetGroup;
+      }
+    };
+  }
+  function layoutHeader(header, navigation, collapsed) {
+    var parts = header._tediSheetHeader || (header._tediSheetHeader = headerParts(header));
+    var docked = !!navigation && collapsed && !parts.custom;
+    var mode = docked ? parts.options.titlePosition === "center" ? "docked-center" : "docked-start" : navigation ? "multiple" : "plain";
+    if (navigation) {
+      parts.count.textContent = navigation.position + " / " + navigation.total;
+      parts.label.textContent = parts.options.positionLabel.split("__CURRENT__").join(String(navigation.position)).split("__TOTAL__").join(String(navigation.total));
+    }
+    parts.count.classList.toggle("text-small", !docked);
+    parts.count.classList.toggle("text-extra-small", docked);
+    if (mode === parts.mode) return;
+    parts.mode = mode;
+    var focused = document.activeElement;
+    var classes = header.classList;
+    classes.toggle("tedi-sheet-header--center", parts.options.titlePosition === "center" && !docked);
+    classes.toggle("tedi-sheet-header--multiple", !!navigation && !docked);
+    classes.toggle("tedi-sheet-header--docked", docked);
+    classes.toggle("tedi-sheet-header--docked-center", mode === "docked-center");
+    var children = [];
+    if (parts.custom) {
+      if (navigation) children.push(fill(parts.navigation, [parts.previous, parts.position, parts.next]));
+      children.push(parts.custom);
+    } else {
+      var actions = parts.actionNodes.slice();
+      if (parts.close && (!docked || parts.options.dockedCloseButton)) actions.push(parts.close);
+      fill(parts.actions, docked ? actions : (parts.end ? [parts.end] : []).concat(actions));
+      var layout = parts.layoutNodes.slice();
+      layout.push(docked ? fill(parts.endColumn, parts.end ? [parts.end] : []) : parts.actions);
+      fill(parts.layout, layout);
+      if (mode === "plain") {
+        children.push(fill(parts.center, [parts.layout]));
+      } else if (mode === "multiple") {
+        children.push(fill(parts.navigation, [parts.previous, parts.position, parts.next]));
+        children.push(fill(parts.center, [parts.layout]));
+      } else if (mode === "docked-start") {
+        children.push(fill(parts.center, [parts.layout]));
+        children.push(parts.actions);
+        children.push(fill(parts.navigationGroup, [parts.previous, parts.position, parts.next]));
+      } else {
+        children.push(fill(parts.startEdge, [parts.previous]));
+        children.push(fill(parts.center, [parts.layout, parts.position]));
+        children.push(fill(parts.endEdge, [parts.actions, parts.next]));
+      }
+    }
+    fill(header, [parts.template].concat(children));
+    if (focused && focused !== document.activeElement && header.contains(focused)) {
+      focused.focus({ preventScroll: true });
+    }
+  }
+  function fill(element, nodes) {
+    var current2 = Array.prototype.slice.call(element.childNodes);
+    var same = current2.length === nodes.length && nodes.every(function(node, index) {
+      return current2[index] === node;
+    });
+    if (same) return element;
+    current2.forEach(function(node) {
+      if (nodes.indexOf(node) < 0) element.removeChild(node);
+    });
+    nodes.forEach(function(node) {
+      element.appendChild(node);
+    });
+    return element;
+  }
+  function contentNodes(element, except) {
+    return Array.prototype.filter.call(element.childNodes, function(node) {
+      if (except.indexOf(node) >= 0) return false;
+      return node.nodeType === 1 || node.nodeType === 3 && node.textContent.trim() !== "";
+    });
+  }
+  function headerParts(header) {
+    var template = header.querySelector(":scope > template[data-tedi-sheet-header-navigation]");
+    var stamped = document.importNode(template.content, true);
+    var div = function(className) {
+      var el = document.createElement("div");
+      el.className = className;
+      return el;
+    };
+    var center = header.querySelector(":scope > .tedi-sheet-header__center");
+    var layout = center ? center.querySelector(":scope > .tedi-sheet-header__layout") : null;
+    var actions = layout ? layout.querySelector(":scope > .tedi-sheet-header__actions") : null;
+    var end = actions ? actions.querySelector(":scope > [data-tedi-sheet-header-end]") : null;
+    var close2 = actions ? actions.querySelector(":scope > [data-tedi-sheet-header-close]") : null;
+    var position = stamped.querySelector(".tedi-sheet-header__position");
+    return {
+      mode: "plain",
+      options: JSON.parse(header.getAttribute("data-tedi-sheet-header") || "{}"),
+      template,
+      custom: header.querySelector(":scope > [tedi-sheet-header-content]"),
+      center,
+      layout,
+      // The start column and the title, which never move out of the layout.
+      layoutNodes: layout ? contentNodes(layout, [actions]) : [],
+      actions,
+      actionNodes: actions ? contentNodes(actions, [end, close2]) : [],
+      end,
+      close: close2,
+      endColumn: div("tedi-sheet-header__end"),
+      navigation: div("tedi-sheet-header__navigation"),
+      navigationGroup: div("tedi-sheet-header__navigation-group"),
+      startEdge: div("tedi-sheet-header__edge"),
+      endEdge: div("tedi-sheet-header__edge"),
+      previous: stamped.querySelector('[data-sheet-navigation="previous"]'),
+      next: stamped.querySelector('[data-sheet-navigation="next"]'),
+      position,
+      count: position.querySelector('[aria-hidden="true"]'),
+      label: position.querySelector(".sr-only")
     };
   }
 
@@ -2699,6 +3279,7 @@
       /** True while `hide(true)` hands focus back to the trigger. */
       _restoringFocus: false,
       _lockedScroll: false,
+      _pressingTrigger: false,
       _frame: null,
       /** requestAnimationFrame id of the `trackPosition` loop. */
       _trackFrame: null,
@@ -2942,8 +3523,23 @@
           this._listen(document, "mousedown", function(event) {
             if (!self._contains(event.target)) self.hide(false);
           });
+          this._pressingTrigger = false;
+          this._listen(document, "pointerdown", function(event) {
+            var trigger = self.$refs.trigger;
+            self._pressingTrigger = !!(trigger && trigger.contains(event.target));
+          }, true);
+          var released = function() {
+            self._pressingTrigger = false;
+          };
+          this._listen(document, "click", released, true);
+          this._listen(document, "pointercancel", released, true);
           this._listen(document, "focusin", function(event) {
-            if (!self._contains(event.target)) self.hide(false);
+            var pressed = self._pressingTrigger;
+            self._pressingTrigger = false;
+            var trigger = self.$refs.trigger;
+            var target = event.target;
+            var wrapsTrigger = pressed && trigger && target && target.contains && target.contains(trigger);
+            if (!self._contains(target) && !wrapsTrigger) self.hide(false);
           });
         }
         if (cfg.lockScroll) {
@@ -3525,6 +4121,68 @@
     }
   }
 
+  // resources/js/src/upload-results.js
+  var countBy = (items) => {
+    var _a2;
+    const counts = /* @__PURE__ */ new Map();
+    for (const item of items) counts.set(item, ((_a2 = counts.get(item)) != null ? _a2 : 0) + 1);
+    return counts;
+  };
+  var detailKeyOf = (file) => `${file.name}/${file.size}/${file.lastModified}`;
+  var uploadKeysOf = (files) => {
+    const named = files.filter((file) => file.id == null && file.name != null);
+    const names = countBy(named.map((file) => file.name));
+    const details = countBy(named.map(detailKeyOf));
+    return files.map((file) => {
+      if (file.id != null) return [`id:${file.id}`];
+      if (file.name == null) return [];
+      const keys = [];
+      if (details.get(detailKeyOf(file)) === 1) keys.push(`detail:${detailKeyOf(file)}`);
+      if (names.get(file.name) === 1) keys.push(`name:${file.name}`);
+      return keys;
+    });
+  };
+  var uploadStateOf = (file) => ({
+    loading: !!file.isLoading,
+    invalid: file.isValid === false || !!file.error
+  });
+  var uploadChange = (before, now) => {
+    if (!before || now.loading) return void 0;
+    if (now.invalid && (before.loading || !before.invalid)) return "failed";
+    if (!now.invalid && before.loading) return "uploaded";
+    return void 0;
+  };
+  function uploadResultsMessage(seen, files, labels) {
+    const uploaded = [];
+    const failed = [];
+    const next = /* @__PURE__ */ new Map();
+    const keys = uploadKeysOf(files);
+    files.forEach((file, index) => {
+      var _a2;
+      const fileKeys = keys[index];
+      const now = uploadStateOf(file);
+      const quoted = `'${(_a2 = file.name) != null ? _a2 : ""}'`;
+      const before = fileKeys.map((key) => seen.get(key)).find(Boolean);
+      const change = uploadChange(before, now);
+      if (change === "failed") {
+        failed.push(
+          [(labels.uploadFailed || "").replace(":file", () => quoted), file.error ? String(file.error).replace(/[\s.]+$/, "") : ""].filter(Boolean).join(". ")
+        );
+      } else if (change === "uploaded") {
+        uploaded.push(quoted);
+      }
+      fileKeys.forEach((key) => next.set(key, now));
+    });
+    seen.clear();
+    next.forEach((state, key) => seen.set(key, state));
+    if (uploaded.length) {
+      const one = labels.uploaded || "";
+      const other = labels.uploadedPlural || one;
+      failed.push((uploaded.length === 1 ? one : other).replace(":files", () => uploaded.join(", ")).replace(":count", String(uploaded.length)));
+    }
+    return failed.join(". ") || void 0;
+  }
+
   // resources/js/src/file-upload.js
   var CLIENT = "data-tedi-file-upload-client";
   function fileUpload(config = {}) {
@@ -3539,6 +4197,9 @@
     } = config;
     const acceptTokens2 = acceptTokens(accept);
     const keepsRejected = !!keepRejectedFiles && !!multiple;
+    const uploadStates = /* @__PURE__ */ new Map();
+    let pendingSelection = null;
+    let pendingResults = [];
     return {
       _addTimeout: null,
       _offMorph: null,
@@ -3560,6 +4221,7 @@
         const input = this.$refs.input;
         this._held = input ? Array.from(input.files || []) : [];
         this._serverCount = this._state().count;
+        this._trackUploads();
         this._listen(this._root, "click", (event) => {
           if (event.target === this.$refs.input) this._held = Array.from(event.target.files || []);
         });
@@ -3597,7 +4259,7 @@
         if (!input || event.target !== input) return;
         const selected = Array.from(input.files || []);
         if (!selected.length) return;
-        const listed = new Set([...this._held, ...this._rejected.map((entry) => entry.file)].map(fileIdentity));
+        const listed = new Set(multiple ? [...this._held, ...this._rejected.map((entry) => entry.file)].map(fileIdentity) : []);
         const duplicates = [];
         const fresh = [];
         for (const file of selected) (listed.has(fileIdentity(file)) ? duplicates : fresh).push(file);
@@ -3636,8 +4298,27 @@
         }
         this.apply();
         clearTimeout(this._addTimeout);
-        const message = messages.join(". ");
-        this._addTimeout = setTimeout(() => announce(message, "assertive"), ADD_ANNOUNCE_DELAY);
+        pendingSelection = messages.join(". ");
+        this._addTimeout = setTimeout(() => this._announce(pendingSelection), ADD_ANNOUNCE_DELAY);
+      },
+      /**
+       * Every announcement goes out here: the text, then any upload results
+       * queued behind a selection message. A removal supersedes a pending
+       * selection message; the results queued behind it are still read.
+       */
+      _announce(text) {
+        const message = [text, ...pendingResults].filter(Boolean).join(". ");
+        clearTimeout(this._addTimeout);
+        pendingSelection = null;
+        pendingResults = [];
+        if (message) announce(message, "polite");
+      },
+      /** upload-results.js against the server's list; announced or queued. */
+      _trackUploads() {
+        const message = uploadResultsMessage(uploadStates, this._state().files, labels);
+        if (!message) return;
+        if (pendingSelection === null) this._announce(message);
+        else pendingResults.push(message);
       },
       /** isAcceptedType() + the size check (file-selection.js). */
       _reasons(file) {
@@ -3702,8 +4383,7 @@
         if (!this._rejected.length && !this._state().invalidCount) this._selectionError = null;
       },
       _afterUserRemoval(message) {
-        clearTimeout(this._addTimeout);
-        announce(message, "polite");
+        this._announce(message);
         this.$nextTick(() => {
           var _a2;
           return (_a2 = this.$refs.add) == null ? void 0 : _a2.focus();
@@ -3722,15 +4402,16 @@
         this._ownRemoval = false;
         this.applyLabel();
         this.apply();
+        this._trackUploads();
       },
       /** The server render's state, refreshed by every morph. */
       _state() {
         var _a2;
         const raw = (_a2 = this.$refs.prototypes) == null ? void 0 : _a2.dataset.state;
         try {
-          return __spreadValues({ count: 0, invalidCount: 0, describedBy: [] }, raw ? JSON.parse(raw) : {});
+          return __spreadValues({ count: 0, invalidCount: 0, describedBy: [], files: [] }, raw ? JSON.parse(raw) : {});
         } catch (error) {
-          return { count: 0, invalidCount: 0, describedBy: [] };
+          return { count: 0, invalidCount: 0, describedBy: [], files: [] };
         }
       },
       _prototype(name) {
@@ -3796,6 +4477,7 @@
         const success = document.getElementById(`${inputId}-success`);
         if (success && root.contains(success)) success.hidden = !!clientError;
         const invalid = !!state.invalid || !!clientError;
+        this._setOrRemove(this.$refs.add, "aria-invalid", invalid ? "true" : null);
         if (field && field.classList.contains("tedi-field-surface")) {
           field.classList.toggle("tedi-field-surface--invalid", invalid);
           field.classList.toggle("tedi-field-surface--valid", !invalid && !!state.valid);
@@ -4611,6 +5293,8 @@
   }
 
   // resources/js/src/number-field.js
+  var ANNOUNCE_DELAY2 = 100;
+  var CLEAR_DELAY2 = 5e3;
   function decimals(number) {
     if (!Number.isFinite(number)) return 0;
     const [mantissa, exponent] = String(number).toLowerCase().split("e");
@@ -4632,14 +5316,16 @@
       _offMorph: null,
       _forcedInvalid: false,
       _morphQueued: false,
+      _announceTimer: null,
+      _clearTimer: null,
       // The input is found by class, not by an x-ref: a consumer's own
       // x-ref on it would collide with ours. Kept from init() because a
       // method called from a button's x-on sees that button as `$el`.
       _root: null,
       init() {
         this._root = this.$el;
-        ensureRegions();
         this._readServerInvalid();
+        this._describeButtonsByExternalLabel();
         this.$nextTick(() => this.sync());
         const livewire = window.Livewire;
         if (livewire && typeof livewire.hook === "function") {
@@ -4649,6 +5335,7 @@
               queueMicrotask(() => {
                 this._morphQueued = false;
                 this._readServerInvalid();
+                this._describeButtonsByExternalLabel();
                 this.sync();
                 setTimeout(() => this.sync());
               });
@@ -4661,6 +5348,8 @@
         var _a2;
         (_a2 = this._offMorph) == null ? void 0 : _a2.call(this);
         this._offMorph = null;
+        clearTimeout(this._announceTimer);
+        clearTimeout(this._clearTimer);
       },
       _input() {
         var _a2;
@@ -4673,9 +5362,11 @@
         if (!input || input.disabled || input.readOnly) return;
         const step = (_a2 = bound(input, "step")) != null ? _a2 : 1;
         const value = current(input);
-        let next = Number((value + step * direction).toFixed(Math.max(decimals(step), decimals(value))));
         const min = bound(input, "min");
         const max = bound(input, "max");
+        if (direction > 0 && max !== null && value >= max) return;
+        if (direction < 0 && min !== null && value <= min) return;
+        let next = Number((value + step * direction).toFixed(Math.max(decimals(step), decimals(value))));
         if (direction > 0 && max !== null && next > max) next = max;
         if (direction < 0 && min !== null && next < min) next = min;
         input.value = String(next);
@@ -4687,7 +5378,35 @@
       announceValue(value) {
         const template = suffix ? labels.updatedSuffix : labels.updated;
         const message = (template || ":count").replace(":count", String(value)).replace(":suffix", suffix || "");
-        announce(message, "polite");
+        const region2 = this.$refs.liveRegion;
+        if (!region2) return;
+        clearTimeout(this._announceTimer);
+        clearTimeout(this._clearTimer);
+        region2.replaceChildren();
+        this._announceTimer = setTimeout(() => {
+          const entry = region2.ownerDocument.createElement("span");
+          entry.textContent = message;
+          region2.append(entry);
+          this._clearTimer = setTimeout(() => region2.replaceChildren(), CLEAR_DELAY2);
+        }, ANNOUNCE_DELAY2);
+      },
+      /**
+       * labelId() for an external label: without the field's own label
+       * (which already has `{inputId}-label`), the input's first label gets
+       * that id if it has none, and describes both step buttons.
+       */
+      _describeButtonsByExternalLabel() {
+        var _a2;
+        const input = this._input();
+        if (!input) return;
+        const own = input.id ? this._root.querySelector(`#${CSS.escape(input.id)}-label`) : null;
+        if (own) return;
+        const label = (_a2 = input.labels) == null ? void 0 : _a2[0];
+        if (!label) return;
+        if (!label.id) label.id = `${input.id}-label`;
+        for (const button of [this.$refs.decrement, this.$refs.increment]) {
+          button == null ? void 0 : button.setAttribute("aria-describedby", label.id);
+        }
       },
       /** The computeds that depend on the value. */
       sync() {
@@ -4700,10 +5419,20 @@
         const disabled = input.disabled;
         const outOfRange = min !== null && value < min || max !== null && value > max;
         const invalid = this._forcedInvalid || outOfRange;
-        if (this.$refs.decrement) this.$refs.decrement.disabled = disabled || min !== null && value <= min;
-        if (this.$refs.increment) this.$refs.increment.disabled = disabled || max !== null && value >= max;
+        const atLimit = {
+          decrement: disabled || min !== null && value <= min,
+          increment: disabled || max !== null && value >= max
+        };
+        for (const name of ["decrement", "increment"]) {
+          const button = this.$refs[name];
+          if (!button) continue;
+          button.disabled = disabled;
+          if (atLimit[name]) button.setAttribute("aria-disabled", "true");
+          else button.removeAttribute("aria-disabled");
+        }
         (_a2 = this.$refs.field) == null ? void 0 : _a2.classList.toggle("tedi-number-field--invalid", invalid);
-        input.setAttribute("aria-invalid", invalid ? "true" : "false");
+        if (invalid) input.setAttribute("aria-invalid", "true");
+        else input.removeAttribute("aria-invalid");
       },
       /**
        * The `invalid` prop is not in the config, because the config is not
@@ -4734,13 +5463,11 @@
     var query = null;
     var onQuery = null;
     var root = null;
-    function fill(template, page) {
+    function fill2(template, page) {
       return template.split(rows.sentinel).join(String(page));
     }
     return {
       compact: false,
-      /** The open picker modal: 'page', 'pageSize' or null. */
-      picker: null,
       pickerReady: false,
       pickerScroll: 0,
       pickerViewportHeight: 0,
@@ -4753,7 +5480,6 @@
         query = window.matchMedia("(min-width: " + BREAKPOINTS.md + "rem)");
         onQuery = function() {
           self.compact = !query.matches;
-          if (!self.compact) self.picker = null;
         };
         onQuery();
         query.addEventListener("change", onQuery);
@@ -4778,35 +5504,35 @@
         return "translateY(" + (rendered.length ? (rendered[0] - 1) * ITEM_SIZE : 0) + "px)";
       },
       pageHref: function(page) {
-        if (rows.hrefTemplate) return fill(rows.hrefTemplate, page);
+        if (rows.hrefTemplate) return fill2(rows.hrefTemplate, page);
         if (rows.hrefs) return rows.hrefs[page - 1] || null;
         return null;
       },
       pageLabel: function(page) {
         var template = page === rows.page ? rows.currentPageLabel : rows.pageLabel;
-        return template ? fill(template, page) : String(page);
+        return template ? fill2(template, page) : String(page);
       },
-      // -- the modals ---------------------------------------------------
-      /** A picker modal has opened: centre the selected row, then reveal. */
-      pickerShown: function(modal2, name) {
+      // -- the sheets ---------------------------------------------------
+      /** A picker sheet has opened: centre the selected row, then reveal. */
+      pickerShown: function(sheet2, name) {
         var self = this;
         this.pickerReady = false;
-        var source = name === "page" && modal2.querySelector("[data-tedi-pagination-picker]");
+        var source = name === "page" && sheet2.querySelector("[data-tedi-pagination-picker]");
         if (source) {
           rows = JSON.parse(source.dataset.tediPaginationPicker);
           this.pickerPage = rows.page;
           this.pickerPageCount = rows.pageCount;
         }
         this.$nextTick(function() {
-          var viewport2 = modal2.querySelector(".tedi-pagination-option-picker-modal__viewport");
+          var viewport2 = sheet2.querySelector(".tedi-pagination-option-picker__viewport");
           if (!viewport2) {
             self.pickerReady = true;
             return;
           }
           self.pickerViewportHeight = viewport2.clientHeight;
           var selected = name === "page" ? self.pickerPage - 1 : Array.prototype.indexOf.call(
-            viewport2.querySelectorAll(".tedi-pagination-option-picker-modal__item"),
-            viewport2.querySelector(".tedi-pagination-option-picker-modal__item--selected")
+            viewport2.querySelectorAll(".tedi-pagination-option-picker__item"),
+            viewport2.querySelector(".tedi-pagination-option-picker__item--selected")
           );
           var offset = selected < 0 ? 0 : Math.max(0, (selected + 0.5) * ITEM_SIZE - viewport2.clientHeight / 2);
           viewport2.scrollTop = offset;
@@ -4814,9 +5540,8 @@
           self.pickerReady = true;
         });
       },
-      /** A picker modal has closed, by any route. */
-      pickerHidden: function(name) {
-        if (this.picker === name) this.picker = null;
+      /** A picker sheet has closed, by any route. */
+      pickerHidden: function() {
         this.pickerReady = false;
         this.pickerScroll = 0;
       },
@@ -4832,7 +5557,6 @@
           select.dispatchEvent(new Event("change", { bubbles: true }));
         }
         this.pageSizeLabel = label;
-        this.picker = null;
       }
     };
   }
@@ -5478,6 +6202,14 @@
   // resources/js/src/sidenav.js
   var KEEP_ACTIVE_SELECTOR = 'tedi-sidenav-overlay, tedi-toast-container, [id^="tedi-toast-announcer-"]';
   var TOGGLE_SELECTOR = "button[tedi-sidenav-toggle]:not(.tedi-sidenav-toggle--hidden)";
+  function visibleFocusable(container) {
+    return getFocusableElements(container).filter((el) => el.getClientRects().length > 0);
+  }
+  function firstVisible(container, selector) {
+    return Array.from(container.querySelectorAll(selector)).find(
+      (el) => el.getClientRects().length > 0 && el.tabIndex >= 0
+    );
+  }
   function hideOutside(keep) {
     const hidden = [];
     const isKept = (el) => keep.includes(el) || el.matches(KEEP_ACTIVE_SELECTOR);
@@ -5499,50 +6231,259 @@
   }
   function sidenav(config = {}) {
     const {
+      collapsible = false,
       collapsed = false,
       mobile = false,
       mobileOpen = false,
-      mobileItemOpen = false
+      showSecondaryOverlay = true
     } = config;
+    const items = /* @__PURE__ */ new Map();
+    const dropdownItems = /* @__PURE__ */ new Map();
+    let cleanups = [];
+    let trapRelease = null;
+    let secondaryRelease = null;
+    let previousOverflow = null;
+    let wasDrawerOpen = !!mobile && !!mobileOpen;
     return {
-      tediSidenavCollapsed: !!collapsed,
+      tediSidenavCollapsible: !!collapsible,
+      tediSidenavMobile: !!mobile,
+      tediSidenavCollapsed: !!collapsible && !!collapsed && !mobile,
       tediSidenavMobileOpen: !!mobileOpen,
       tediSidenavDrawerTop: null,
-      tediSidenavPreviousOverflow: null,
-      tediSidenavOpenCount: mobileItemOpen ? 1 : 0,
+      tediSidenavShowSecondaryOverlay: !!showSecondaryOverlay,
+      tediSidenavOpenItems: [],
+      tediSidenavOpenDropdownItem: null,
+      tediSidenavOpenDropdownItemOwner: null,
+      tediSidenavInlineOpen: [],
+      tediSidenavSecondaryPos: null,
       _tediSidenavRoot: null,
-      _tediSidenavTrap: null,
       init() {
-        this._tediSidenavRoot = this.$el;
+        const nav = this.$el;
+        this._tediSidenavRoot = nav;
+        const on = (target, type, handler, options) => {
+          target.addEventListener(type, handler, options);
+          cleanups.push(() => target.removeEventListener(type, handler, options));
+        };
+        on(window, "tedi-sidenav:toggle", (event) => {
+          var _a2, _b, _c;
+          this.tediSidenavMobileOpen = !!((_a2 = event.detail) == null ? void 0 : _a2.open);
+          this.tediSidenavDrawerTop = (_c = (_b = event.detail) == null ? void 0 : _b.top) != null ? _c : null;
+        });
+        on(window, "tedi-sidenav:overlay-click", () => {
+          if (this.tediSidenavSecondaryOpen) {
+            this.tediSidenavCloseSecondary();
+            return;
+          }
+          this.tediSidenavCloseDrawer();
+        });
+        on(document, "keydown", (event) => this.tediSidenavOnKeydown(event));
+        on(document, "click", (event) => this.tediSidenavOnDocumentClick(event));
+        on(nav, "click", (event) => this.tediSidenavOnNavClick(event));
+        on(nav, "focusout", (event) => {
+          const next = event.relatedTarget;
+          if (next && this.tediSidenavSecondaryOpen && !nav.contains(next)) {
+            this.tediSidenavCloseSecondary();
+          }
+        });
+        this.$watch("tediSidenavDrawerOpen", (open) => this.tediSidenavDrawerChanged(open));
+        this.$watch("tediSidenavSecondaryOpen", (open) => this.tediSidenavMeasureSecondary(open));
+        this.tediSidenavLockScroll(this.tediSidenavDrawerOpen);
+        this.tediSidenavTrapFocus(this.tediSidenavDrawerOpen);
       },
+      destroy() {
+        cleanups.forEach((cleanup) => cleanup());
+        cleanups = [];
+        this.tediSidenavLockScroll(false);
+        this.tediSidenavTrapFocus(false);
+        this.tediSidenavMeasureSecondary(false);
+      },
+      // ---- Derived state (the service's computed signals) -------------
       get tediSidenavDrawerOpen() {
-        return !!mobile && this.tediSidenavMobileOpen;
+        return this.tediSidenavMobile && this.tediSidenavMobileOpen;
+      },
+      get tediSidenavAnyItemOpen() {
+        return this.tediSidenavOpenItems.length > 0;
       },
       get tediSidenavMobileItemOpen() {
-        return !!mobile && this.tediSidenavOpenCount > 0;
+        return this.tediSidenavMobile && this.tediSidenavAnyItemOpen;
       },
-      tediSidenavLockScroll(lock) {
-        if (lock && this.tediSidenavPreviousOverflow === null) {
-          this.tediSidenavPreviousOverflow = document.body.style.overflow;
-          document.body.style.overflow = "hidden";
-        } else if (!lock && this.tediSidenavPreviousOverflow !== null) {
-          document.body.style.overflow = this.tediSidenavPreviousOverflow;
-          this.tediSidenavPreviousOverflow = null;
+      get tediSidenavMobileDropdownItemOpen() {
+        return this.tediSidenavMobile && this.tediSidenavOpenDropdownItem !== null;
+      },
+      get tediSidenavDesktopDropdownItemOpen() {
+        return !this.tediSidenavMobile && !this.tediSidenavCollapsed && this.tediSidenavOpenDropdownItem !== null;
+      },
+      get tediSidenavCollapsedItemOpen() {
+        return !this.tediSidenavMobile && this.tediSidenavCollapsed && this.tediSidenavAnyItemOpen;
+      },
+      get tediSidenavSecondaryOpen() {
+        return this.tediSidenavDesktopDropdownItemOpen || this.tediSidenavCollapsedItemOpen;
+      },
+      get tediSidenavTooltipEnabled() {
+        return this.tediSidenavCollapsed && !this.tediSidenavAnyItemOpen;
+      },
+      /** `openItemText()`: the item owning the open 3rd level, else an open item. */
+      get tediSidenavOpenItemText() {
+        var _a2, _b;
+        const id = (_a2 = this.tediSidenavOpenDropdownItemOwner) != null ? _a2 : this.tediSidenavOpenItems[0];
+        return id && ((_b = items.get(id)) == null ? void 0 : _b.text) || "";
+      },
+      /** The overlay's state, broadcast with `tediSidenavBroadcast()`. */
+      tediSidenavBroadcast() {
+        var _a2, _b, _c;
+        const pos = this.tediSidenavSecondaryPos;
+        const drawerTop = this.tediSidenavDrawerOpen ? (_a2 = this.tediSidenavDrawerTop) != null ? _a2 : 0 : null;
+        window.dispatchEvent(new CustomEvent("tedi-sidenav:state", {
+          detail: {
+            drawerOpen: this.tediSidenavDrawerOpen,
+            secondaryOpen: this.tediSidenavSecondaryOpen,
+            showSecondaryOverlay: this.tediSidenavShowSecondaryOverlay,
+            top: (_b = drawerTop != null ? drawerTop : pos == null ? void 0 : pos.top) != null ? _b : null,
+            left: (_c = pos == null ? void 0 : pos.left) != null ? _c : null
+          }
+        }));
+      },
+      // ---- Registration ------------------------------------------------
+      tediSidenavRegisterItem(id, entry) {
+        items.set(id, entry);
+        if (entry.open && !this.tediSidenavOpenItems.includes(id)) {
+          this.tediSidenavOpenItems = [...this.tediSidenavOpenItems, id];
         }
       },
-      /** The drawer-open effect: focus in, Tab wraps, page inert, Escape closes. */
+      tediSidenavUnregisterItem(id) {
+        items.delete(id);
+        this.tediSidenavSetItemOpen(id, false);
+      },
+      tediSidenavRegisterDropdownItem(id, entry) {
+        var _a2;
+        dropdownItems.set(id, entry);
+        if (entry.open) {
+          if (this.tediSidenavCollapsed && !this.tediSidenavMobile) {
+            this.tediSidenavInlineOpen = [...this.tediSidenavInlineOpen, id];
+          } else {
+            this.tediSidenavOpenDropdownItem = id;
+            this.tediSidenavOpenDropdownItemOwner = (_a2 = entry.owner) != null ? _a2 : null;
+          }
+        }
+      },
+      tediSidenavUnregisterDropdownItem(id) {
+        dropdownItems.delete(id);
+        this.tediSidenavCloseDropdownItem(id);
+      },
+      // ---- Items --------------------------------------------------------
+      tediSidenavIsItemOpen(id) {
+        return this.tediSidenavOpenItems.includes(id);
+      },
+      tediSidenavSetItemOpen(id, open) {
+        const isOpen = this.tediSidenavOpenItems.includes(id);
+        if (open && !isOpen) {
+          this.tediSidenavOpenItems = [...this.tediSidenavOpenItems, id];
+        } else if (!open && isOpen) {
+          this.tediSidenavOpenItems = this.tediSidenavOpenItems.filter((other) => other !== id);
+          if (this.tediSidenavOpenDropdownItemOwner === id) {
+            this.tediSidenavCloseOpenDropdownItem();
+          }
+        }
+      },
+      // ---- Dropdown items (3rd level) -----------------------------------
+      tediSidenavIsDropdownItemOpen(id, inline) {
+        return inline ? this.tediSidenavInlineOpen.includes(id) : this.tediSidenavOpenDropdownItem === id;
+      },
+      /** `toggle()` / `setOpenDropdownItem()` / `clearOpenDropdownItem()`. */
+      tediSidenavSetDropdownItemOpen(id, open, inline, owner = null) {
+        if (inline) {
+          const isOpen = this.tediSidenavInlineOpen.includes(id);
+          if (open && !isOpen) {
+            this.tediSidenavInlineOpen = [...this.tediSidenavInlineOpen, id];
+          } else if (!open && isOpen) {
+            this.tediSidenavInlineOpen = this.tediSidenavInlineOpen.filter((other) => other !== id);
+          }
+          return;
+        }
+        if (open) {
+          this.tediSidenavOpenDropdownItem = id;
+          this.tediSidenavOpenDropdownItemOwner = owner;
+        } else if (this.tediSidenavOpenDropdownItem === id) {
+          this.tediSidenavOpenDropdownItem = null;
+          this.tediSidenavOpenDropdownItemOwner = null;
+        }
+      },
+      tediSidenavCloseDropdownItem(id) {
+        this.tediSidenavSetDropdownItemOpen(id, false, true);
+        this.tediSidenavSetDropdownItemOpen(id, false, false);
+      },
+      tediSidenavCloseOpenDropdownItem() {
+        this.tediSidenavOpenDropdownItem = null;
+        this.tediSidenavOpenDropdownItemOwner = null;
+      },
+      /** `handleGoToMainMenu()`. */
+      tediSidenavGoToMainMenu() {
+        this.tediSidenavCloseOpenDropdownItem();
+        this.tediSidenavOpenItems = [];
+      },
+      /** `closeSecondary()`. */
+      tediSidenavCloseSecondary() {
+        if (this.tediSidenavCollapsedItemOpen) {
+          this.tediSidenavGoToMainMenu();
+        } else {
+          this.tediSidenavCloseOpenDropdownItem();
+        }
+      },
+      /** `keepsSecondaryOpenOnClick()`. */
+      tediSidenavKeepsSecondaryOpenOnClick(target) {
+        return !this.tediSidenavShowSecondaryOverlay && !this._tediSidenavRoot.contains(target);
+      },
+      // ---- Collapse ----------------------------------------------------
+      /** `toggleCollapse()` → `handleCollapse()`, then focus the collapse button that shows. */
+      tediSidenavToggleCollapse() {
+        this.tediSidenavGoToMainMenu();
+        this.tediSidenavInlineOpen = [];
+        this.tediSidenavCollapsed = !this.tediSidenavCollapsed;
+        if (!this.tediSidenavCollapsed) {
+          this.tediSidenavOpenItems = Array.from(items.entries()).filter(([, entry]) => entry.reopen).map(([id]) => id);
+        }
+        const nav = this._tediSidenavRoot;
+        this.$nextTick(() => {
+          var _a2;
+          (_a2 = firstVisible(nav, ".tedi-sidenav__collapse, .tedi-sidenav-header__collapse")) == null ? void 0 : _a2.focus();
+        });
+      },
+      // ---- Mobile drawer -----------------------------------------------
+      tediSidenavDrawerChanged(open) {
+        if (open !== wasDrawerOpen) {
+          this.tediSidenavGoToMainMenu();
+          if (open) {
+            this.tediSidenavOpenItems = Array.from(items.entries()).filter(([, entry]) => entry.selectedLevel).map(([id]) => id);
+            for (const [id, entry] of dropdownItems) {
+              if (entry.selectedLevel && this.tediSidenavOpenItems.includes(entry.owner)) {
+                this.tediSidenavOpenDropdownItem = id;
+                this.tediSidenavOpenDropdownItemOwner = entry.owner;
+              }
+            }
+          }
+        }
+        wasDrawerOpen = open;
+        this.tediSidenavLockScroll(open);
+        this.tediSidenavTrapFocus(open);
+      },
+      tediSidenavLockScroll(lock) {
+        if (lock && previousOverflow === null) {
+          previousOverflow = document.body.style.overflow;
+          document.body.style.overflow = "hidden";
+        } else if (!lock && previousOverflow !== null) {
+          document.body.style.overflow = previousOverflow;
+          previousOverflow = null;
+        }
+      },
+      /** The drawer-open effect: focus in, Tab wraps, page inert. */
       tediSidenavTrapFocus(open) {
-        if (open && !this._tediSidenavTrap) {
+        if (open && !trapRelease) {
           const nav = this._tediSidenavRoot;
           const toggle = document.querySelector(TOGGLE_SELECTOR);
           const showOutside = hideOutside(toggle ? [nav, toggle] : [nav]);
           const onKeydown = (event) => {
-            if (event.key === "Escape") {
-              this.tediSidenavCloseDrawer();
-              return;
-            }
             if (event.key !== "Tab" || !nav.contains(document.activeElement)) return;
-            const focusable = getFocusableElements(nav);
+            const focusable = visibleFocusable(nav);
             if (!focusable.length) return;
             const first = focusable[0];
             const last = focusable[focusable.length - 1];
@@ -5555,7 +6496,7 @@
             }
           };
           document.addEventListener("keydown", onKeydown);
-          this._tediSidenavTrap = () => {
+          trapRelease = () => {
             document.removeEventListener("keydown", onKeydown);
             showOutside();
             const active2 = document.activeElement;
@@ -5564,32 +6505,316 @@
             }
           };
           this.$nextTick(() => {
-            if (!this._tediSidenavTrap || nav.contains(document.activeElement)) return;
-            const target = nav.querySelector("[cdkFocusInitial], [cdkfocusinitial]") || getFocusableElements(nav)[0];
+            if (!trapRelease || nav.contains(document.activeElement)) return;
+            const target = nav.querySelector("[cdkFocusInitial], [cdkfocusinitial]") || visibleFocusable(nav)[0];
             if (target) target.focus();
           });
-        } else if (!open && this._tediSidenavTrap) {
-          const release = this._tediSidenavTrap;
-          this._tediSidenavTrap = null;
+        } else if (!open && trapRelease) {
+          const release = trapRelease;
+          trapRelease = null;
           release();
         }
       },
-      /** sidenav.service.ts `closeMobileDrawer()`; focus follows from the trap release. */
+      /** `closeMobileDrawer()`; focus goes back to the toggle when the trap is released. */
       tediSidenavCloseDrawer() {
         this.tediSidenavMobileOpen = false;
-        this.$dispatch("tedi-sidenav:toggle", { open: false });
-        this.tediSidenavCloseAll();
+        window.dispatchEvent(new CustomEvent("tedi-sidenav:toggle", { detail: { open: false } }));
+      },
+      // ---- Back buttons --------------------------------------------------
+      /** `handleBackToMainMenu()`. */
+      tediSidenavBackToMain() {
+        const entry = items.get(this.tediSidenavOpenItems[0]);
+        this.tediSidenavGoToMainMenu();
+        this.$nextTick(() => {
+          var _a2;
+          return entry && ((_a2 = firstVisible(entry.el, ".tedi-sidenav-item__title")) == null ? void 0 : _a2.focus());
+        });
+      },
+      /** `handleBackToParentMenu()`. */
+      tediSidenavBackToParent() {
+        const entry = dropdownItems.get(this.tediSidenavOpenDropdownItem);
+        this.tediSidenavCloseOpenDropdownItem();
+        this.$nextTick(() => {
+          var _a2;
+          return entry && ((_a2 = firstVisible(
+            entry.el,
+            ":scope > .tedi-sidenav-dropdown-parent__toggle, :scope > .tedi-sidenav-dropdown-parent__row--trigger, :scope > .tedi-sidenav-dropdown-parent__row > .tedi-sidenav-dropdown-parent__toggle"
+          )) == null ? void 0 : _a2.focus());
+        });
+      },
+      // ---- Listeners -----------------------------------------------------
+      tediSidenavOnKeydown(event) {
+        if (event.key !== "Escape") return;
+        if (this.tediSidenavDrawerOpen) {
+          this.tediSidenavCloseDrawer();
+          return;
+        }
+        if (this.tediSidenavDesktopDropdownItemOpen) {
+          const entry = dropdownItems.get(this.tediSidenavOpenDropdownItem);
+          this.tediSidenavCloseOpenDropdownItem();
+          this.$nextTick(() => {
+            var _a2;
+            return entry && ((_a2 = firstVisible(
+              entry.el,
+              ".tedi-sidenav-dropdown-parent__toggle, .tedi-sidenav-dropdown-parent__row--trigger"
+            )) == null ? void 0 : _a2.focus());
+          });
+          return;
+        }
+        if (this.tediSidenavCollapsedItemOpen) {
+          const open = this.tediSidenavOpenItems.map((id) => items.get(id)).filter(Boolean);
+          this.tediSidenavGoToMainMenu();
+          setTimeout(() => open.forEach((entry) => {
+            var _a2;
+            return (_a2 = firstVisible(entry.el, ".tedi-sidenav-item__title")) == null ? void 0 : _a2.focus();
+          }), 0);
+        }
+      },
+      tediSidenavOnDocumentClick(event) {
+        const target = event.target;
+        if (!(target instanceof Node) || !target.isConnected) return;
+        if (this.tediSidenavKeepsSecondaryOpenOnClick(target)) return;
+        if (this.tediSidenavCollapsedItemOpen) {
+          for (const id of this.tediSidenavOpenItems) {
+            const entry = items.get(id);
+            if (entry && !entry.el.contains(target)) {
+              this.tediSidenavSetItemOpen(id, false);
+            }
+          }
+        }
+        if (this.tediSidenavDesktopDropdownItemOpen) {
+          const entry = dropdownItems.get(this.tediSidenavOpenDropdownItem);
+          if (entry && !entry.el.contains(target)) {
+            this.tediSidenavCloseOpenDropdownItem();
+          }
+        }
+      },
+      tediSidenavOnNavClick(event) {
+        const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+        if (!link) return;
+        if (this.tediSidenavSecondaryOpen && link.closest(".tedi-sidenav-dropdown-wrapper--open, .tedi-sidenav-dropdown-parent__panel--open")) {
+          this.tediSidenavCloseSecondary();
+        }
+        const keepsPage = event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.hasAttribute("download") || !!link.getAttribute("target") && link.getAttribute("target") !== "_self";
+        if (!keepsPage && this.tediSidenavDrawerOpen) {
+          this.tediSidenavCloseDrawer();
+        }
+      },
+      // ---- Secondary sidenav position ------------------------------------
+      /** The service's `navRect` effect and `secondaryPosition()`. */
+      tediSidenavMeasureSecondary(open) {
+        if (secondaryRelease) {
+          secondaryRelease();
+          secondaryRelease = null;
+        }
+        if (!open) {
+          this.tediSidenavSecondaryPos = null;
+          return;
+        }
+        const nav = this._tediSidenavRoot;
+        const probe = nav.ownerDocument.createElement("div");
+        probe.style.cssText = "position:fixed;top:0;left:0;width:var(--navigation-vertical-item-width-default);height:0;visibility:hidden;pointer-events:none";
+        nav.appendChild(probe);
+        const measure = () => {
+          const { top: navTop, right, bottom } = nav.getBoundingClientRect();
+          const origin = probe.getBoundingClientRect();
+          const viewportHeight = nav.ownerDocument.documentElement.clientHeight;
+          const viewportWidth = nav.ownerDocument.documentElement.clientWidth;
+          const top = Math.max(0, navTop);
+          const left = viewportWidth && origin.width ? Math.max(0, Math.min(right, viewportWidth - origin.width)) : right;
+          const next = {
+            top: top - origin.top,
+            left: left - origin.left,
+            height: Math.max(0, Math.min(bottom, viewportHeight) - top)
+          };
+          const prev = this.tediSidenavSecondaryPos;
+          if (!prev || prev.top !== next.top || prev.left !== next.left || prev.height !== next.height) {
+            this.tediSidenavSecondaryPos = next;
+          }
+        };
+        let frame = 0;
+        const handleScroll = () => {
+          frame || (frame = requestAnimationFrame(() => {
+            frame = 0;
+            measure();
+          }));
+        };
+        measure();
+        window.addEventListener("resize", measure);
+        window.addEventListener("scroll", handleScroll, { capture: true, passive: true });
+        const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+        observer == null ? void 0 : observer.observe(nav);
+        observer == null ? void 0 : observer.observe(nav.ownerDocument.body);
+        secondaryRelease = () => {
+          cancelAnimationFrame(frame);
+          window.removeEventListener("resize", measure);
+          window.removeEventListener("scroll", handleScroll, { capture: true });
+          observer == null ? void 0 : observer.disconnect();
+          probe.remove();
+        };
+      },
+      /** Inline `top` / `left` / `height` for an open secondary panel. */
+      tediSidenavPanelStyle(active2) {
+        const pos = active2 ? this.tediSidenavSecondaryPos : null;
+        return {
+          top: pos ? pos.top + "px" : "",
+          left: pos ? pos.left + "px" : "",
+          height: pos ? pos.height + "px" : ""
+        };
+      }
+    };
+  }
+  function sidenavItem(config = {}) {
+    const { id, hasDropdown = false, open = false, reopen = false, selectedLevel = false, text = "" } = config;
+    return {
+      sidenavItemId: id,
+      sidenavItemHasDropdown: !!hasDropdown,
+      sidenavItemLocalOpen: !!open,
+      _sidenavItemEl: null,
+      init() {
+        this._sidenavItemEl = this.$el;
+        if (typeof this.tediSidenavRegisterItem === "function") {
+          this.tediSidenavRegisterItem(id, {
+            el: this._sidenavItemEl,
+            open: !!open && !!hasDropdown,
+            reopen: !!reopen && !!hasDropdown,
+            selectedLevel: !!selectedLevel && !!hasDropdown,
+            text
+          });
+        }
       },
       destroy() {
-        this.tediSidenavLockScroll(false);
-        this.tediSidenavTrapFocus(false);
+        if (typeof this.tediSidenavUnregisterItem === "function") {
+          this.tediSidenavUnregisterItem(id);
+        }
       },
-      tediSidenavItemToggled(isOpen) {
-        this.tediSidenavOpenCount = Math.max(0, this.tediSidenavOpenCount + (isOpen ? 1 : -1));
+      get sidenavItemInNav() {
+        return typeof this.tediSidenavIsItemOpen === "function";
       },
-      tediSidenavCloseAll() {
-        this.tediSidenavOpenCount = 0;
-        this.$dispatch("tedi-sidenav:close-all");
+      get sidenavItemOpen() {
+        if (!this.sidenavItemHasDropdown) return false;
+        return this.sidenavItemInNav ? this.tediSidenavIsItemOpen(id) : this.sidenavItemLocalOpen;
+      },
+      /** `isCollapsedSecondary()`. */
+      get sidenavItemCollapsedSecondary() {
+        return !!this.tediSidenavCollapsed && !this.tediSidenavMobile;
+      },
+      get sidenavItemPanelStyle() {
+        return this.sidenavItemInNav ? this.tediSidenavPanelStyle(this.sidenavItemCollapsedSecondary) : {};
+      },
+      /** `toggleDropdown()`. */
+      sidenavItemToggle() {
+        if (!this.sidenavItemHasDropdown) return;
+        const wasOpen = this.sidenavItemOpen;
+        const el = this._sidenavItemEl;
+        if (this.sidenavItemInNav) {
+          this.tediSidenavSetItemOpen(id, !wasOpen);
+        } else {
+          this.sidenavItemLocalOpen = !wasOpen;
+        }
+        if (this.tediSidenavCollapsed || this.tediSidenavMobile) {
+          this.$nextTick(() => {
+            var _a2, _b;
+            if (!wasOpen) {
+              const dropdown2 = el.querySelector(".tedi-sidenav-dropdown");
+              dropdown2 && ((_a2 = firstVisible(
+                dropdown2,
+                ".tedi-sidenav-dropdown-item__trigger, .tedi-sidenav-dropdown-parent__row"
+              )) == null ? void 0 : _a2.focus());
+            } else {
+              (_b = firstVisible(el, ".tedi-sidenav-item__title")) == null ? void 0 : _b.focus();
+            }
+          });
+        }
+      }
+    };
+  }
+  function sidenavDropdownItem(config = {}) {
+    const { id, open = false, selectedLevel = false } = config;
+    return {
+      sidenavDdId: id,
+      sidenavDdLocalOpen: !!open,
+      _sidenavDdEl: null,
+      init() {
+        var _a2;
+        this._sidenavDdEl = this.$el;
+        if (typeof this.tediSidenavRegisterDropdownItem === "function") {
+          this.tediSidenavRegisterDropdownItem(id, {
+            el: this.$el,
+            open: !!open,
+            selectedLevel: !!selectedLevel,
+            owner: (_a2 = this.sidenavItemId) != null ? _a2 : null
+          });
+        }
+      },
+      destroy() {
+        if (typeof this.tediSidenavUnregisterDropdownItem === "function") {
+          this.tediSidenavUnregisterDropdownItem(id);
+        }
+      },
+      get sidenavDdInNav() {
+        return typeof this.tediSidenavIsDropdownItemOpen === "function";
+      },
+      /** `isInlineToggle()`. */
+      get sidenavDdInline() {
+        return !this.tediSidenavMobile && !!this.tediSidenavCollapsed;
+      },
+      /** `hasSecondary()`. */
+      get sidenavDdSecondary() {
+        return !this.tediSidenavMobile && !this.tediSidenavCollapsed;
+      },
+      get sidenavDdOpen() {
+        return this.sidenavDdInNav ? this.tediSidenavIsDropdownItemOpen(id, this.sidenavDdInline) : this.sidenavDdLocalOpen;
+      },
+      /** `isSecondaryOpen()`. */
+      get sidenavDdSecondaryOpen() {
+        return this.sidenavDdSecondary && this.sidenavDdOpen;
+      },
+      get sidenavDdPanelStyle() {
+        return this.sidenavDdInNav ? this.tediSidenavPanelStyle(this.sidenavDdSecondaryOpen) : {};
+      },
+      /** `toggle()`: opens or closes the children. */
+      sidenavDdToggle() {
+        var _a2;
+        const next = !this.sidenavDdOpen;
+        const inline = this.sidenavDdInline;
+        if (!this.sidenavDdInNav) {
+          this.sidenavDdLocalOpen = next;
+          return;
+        }
+        this.tediSidenavSetDropdownItemOpen(id, next, inline, (_a2 = this.sidenavItemId) != null ? _a2 : null);
+        if (inline || !next) return;
+        const host = this._sidenavDdEl;
+        this.$nextTick(() => {
+          var _a3, _b;
+          if (this.tediSidenavMobile && host.matches(".tedi-sidenav-dropdown-parent:not(.tedi-sidenav-dropdown-parent--plain)")) {
+            (_a3 = firstVisible(host, ":scope > .tedi-sidenav-dropdown-parent__row > a.tedi-sidenav-dropdown-item__trigger")) == null ? void 0 : _a3.focus();
+            return;
+          }
+          (_b = firstVisible(
+            host,
+            ".tedi-sidenav-dropdown-parent__panel :is(.tedi-sidenav-dropdown-item__trigger, .tedi-sidenav-dropdown-parent__row)"
+          )) == null ? void 0 : _b.focus();
+        });
+      },
+      /** `close(focusTrigger)`. */
+      sidenavDdClose(focusTrigger = false) {
+        if (!this.sidenavDdOpen) return;
+        if (this.sidenavDdInNav) {
+          this.tediSidenavCloseDropdownItem(id);
+        } else {
+          this.sidenavDdLocalOpen = false;
+        }
+        if (focusTrigger) {
+          const host = this._sidenavDdEl;
+          this.$nextTick(() => {
+            var _a2;
+            return (_a2 = firstVisible(
+              host,
+              ".tedi-sidenav-dropdown-parent__toggle, .tedi-sidenav-dropdown-parent__row--trigger"
+            )) == null ? void 0 : _a2.focus();
+          });
+        }
       }
     };
   }
@@ -5997,8 +7222,8 @@
         if (!next || !this.$root.contains(next)) this.closePanel();
       },
       onKeydown: function(event) {
-        var footer = this.$refs.footer;
-        if (footer && footer.contains(event.target)) {
+        var footer2 = this.$refs.footer;
+        if (footer2 && footer2.contains(event.target)) {
           this._onFooterKeydown(event);
           return;
         }
@@ -6125,8 +7350,8 @@
         }
       },
       _footerFocusables: function() {
-        var footer = this.$refs.footer;
-        return footer ? getFocusableElements2(footer) : [];
+        var footer2 = this.$refs.footer;
+        return footer2 ? getFocusableElements2(footer2) : [];
       },
       /** Upstream's focusAfterField(). */
       _focusAfterField: function() {
@@ -6384,8 +7609,102 @@
   function tableOfContentsCollapsible(config) {
     var settings = config || {};
     var base = tableOfContents(config);
+    var p = { bar: null, sheet: null, panel: null, nav: null, observer: null, onPanelPress: null, swipe: null };
+    function sheetScope() {
+      return p.sheet && window.Alpine ? window.Alpine.$data(p.sheet) : null;
+    }
+    function isOpen() {
+      var scope = sheetScope();
+      return !!scope && scope.open;
+    }
+    function setOpen(value) {
+      var scope = sheetScope();
+      if (scope) scope.open = value;
+    }
+    function measure() {
+      var overlay2 = p.panel.parentElement;
+      var bar = p.bar.getBoundingClientRect();
+      var bounds = overlay2.getBoundingClientRect();
+      var bottom = bounds.bottom - bar.bottom;
+      var travel = Math.max(0, p.nav.getBoundingClientRect().height - bottom);
+      p.panel.style.setProperty("--tedi-table-of-contents-bar-left", bar.left - bounds.left + "px");
+      p.panel.style.setProperty("--tedi-table-of-contents-bar-right", bounds.right - bar.right + "px");
+      p.panel.style.setProperty("--tedi-table-of-contents-bar-bottom", bottom + "px");
+      p.panel.style.setProperty("--tedi-table-of-contents-travel", travel + "px");
+      return travel;
+    }
+    function updateSwipe() {
+      var swipe = p.swipe;
+      if (!swipe || !swipe.panel) return;
+      var progress = swipe.travel > 0 ? Math.min(1, swipe.distance / swipe.travel) : 0;
+      swipe.panel.style.setProperty("--tedi-table-of-contents-row", progress + "fr");
+      swipe.panel.style.setProperty("--tedi-table-of-contents-remaining", String(1 - progress));
+      swipe.panel.setAttribute("data-swiping", "");
+    }
+    function resetSwipe() {
+      var swipe = p.swipe;
+      if (!swipe) return;
+      p.swipe = null;
+      swipe.listeners.abort();
+      if (swipe.panel) {
+        swipe.panel.style.removeProperty("--tedi-table-of-contents-row");
+        swipe.panel.style.removeProperty("--tedi-table-of-contents-remaining");
+        swipe.panel.removeAttribute("data-swiping");
+      }
+      var target = swipe.panel || p.bar;
+      if (target.hasPointerCapture(swipe.pointerId)) target.releasePointerCapture(swipe.pointerId);
+    }
+    function onSwipeMove(event) {
+      var swipe = p.swipe;
+      if (!swipe || swipe.pointerId !== event.pointerId) return;
+      var up = swipe.startY - event.clientY;
+      if (!isOpen()) {
+        var sideways = Math.abs(event.clientX - swipe.startX);
+        if (Math.max(Math.abs(up), sideways) < dragStartThreshold(event)) return;
+        if (up <= sideways) {
+          resetSwipe();
+          return;
+        }
+        setOpen(true);
+      }
+      swipe.distance = Math.max(0, up);
+      updateSwipe();
+    }
+    function onSwipeEnd(event) {
+      var swipe = p.swipe;
+      if (!swipe || swipe.pointerId !== event.pointerId) return;
+      if (event.type === "lostpointercapture" && swipe.panel && event.currentTarget !== swipe.panel) return;
+      var up = swipe.startY - event.clientY;
+      resetSwipe();
+      if (event.type !== "pointerup" || up <= DRAG_EXPAND_THRESHOLD || up <= Math.abs(event.clientX - swipe.startX)) {
+        setOpen(false);
+      }
+    }
+    function captureSwipe(target) {
+      var swipe = p.swipe;
+      if (!swipe) return;
+      var options = { signal: swipe.listeners.signal };
+      target.setPointerCapture(swipe.pointerId);
+      target.addEventListener("pointermove", onSwipeMove, options);
+      target.addEventListener("pointerup", onSwipeEnd, options);
+      target.addEventListener("pointercancel", onSwipeEnd, options);
+      target.addEventListener("lostpointercapture", onSwipeEnd, options);
+    }
+    function onStatus() {
+      var status = p.panel.getAttribute("data-status");
+      var open = isOpen();
+      if (!open) resetSwipe();
+      if (status === "closed") return;
+      var travel = measure();
+      if (!open) return;
+      var swipe = p.swipe;
+      if (!swipe || swipe.panel) return;
+      swipe.travel = travel;
+      swipe.panel = p.panel;
+      updateSwipe();
+      if (p.bar.hasPointerCapture(swipe.pointerId)) captureSwipe(p.panel);
+    }
     return Object.assign(base, {
-      open: false,
       barHidden: false,
       hideOnScroll: settings.hideOnScroll === true,
       scrollContainer: settings.scrollContainer || null,
@@ -6393,9 +7712,9 @@
       _ticking: false,
       _scrollTarget: null,
       _onScroll: null,
-      _onKeydown: null,
       init: function() {
         var self = this;
+        var root = this.$el;
         var container = null;
         if (this.scrollContainer) {
           try {
@@ -6410,33 +7729,43 @@
           self._handleScroll();
         };
         this._scrollTarget.addEventListener("scroll", this._onScroll, { passive: true });
-        this._onKeydown = function(event) {
-          if (self.open && event.key === "Escape") self.close();
+        p.bar = root.querySelector(".tedi-table-of-contents__bar");
+        p.sheet = root.querySelector(".tedi-sheet");
+        p.panel = root.querySelector(".tedi-table-of-contents__panel");
+        p.nav = p.panel ? p.panel.querySelector(".tedi-table-of-contents__sheet") : null;
+        if (!p.bar || !p.sheet || !p.panel || !p.nav) return;
+        p.observer = new MutationObserver(onStatus);
+        p.observer.observe(p.panel, { attributes: true, attributeFilter: ["data-status"] });
+        p.onPanelPress = function() {
+          if (isOpen()) measure();
         };
-        document.addEventListener("keydown", this._onKeydown);
-        this.$watch("open", function(open) {
-          self.$nextTick(function() {
-            if (open) {
-              var first = self.$refs.sheet && self.$refs.sheet.querySelector(
-                'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-              );
-              if (first) first.focus();
-            } else if (self.$refs.trigger) {
-              var trigger = self.$refs.trigger.querySelector("button") || self.$refs.trigger;
-              trigger.focus();
-            }
-          });
-        });
+        p.panel.addEventListener("pointerdown", p.onPanelPress);
       },
       destroy: function() {
+        resetSwipe();
         if (this._scrollTarget) this._scrollTarget.removeEventListener("scroll", this._onScroll);
-        document.removeEventListener("keydown", this._onKeydown);
+        if (p.observer) p.observer.disconnect();
+        if (p.panel && p.onPanelPress) p.panel.removeEventListener("pointerdown", p.onPanelPress);
       },
-      close: function() {
-        this.open = false;
+      /** A press on the bar, outside its button, may become a swipe that opens the sheet. */
+      onSwipeStart: function(event) {
+        if (p.swipe || !p.bar || !event.isPrimary || event.button !== 0 || event.ctrlKey || event.target instanceof Element && event.target.closest("button")) {
+          return;
+        }
+        p.swipe = {
+          pointerId: event.pointerId,
+          startX: event.clientX,
+          startY: event.clientY,
+          listeners: new AbortController(),
+          distance: 0,
+          travel: 0,
+          panel: null
+        };
+        captureSwipe(p.bar);
       },
+      /** A link or button in the list closes the sheet. */
       onListClick: function(event) {
-        if (event.target.closest("a, button")) this.close();
+        if (event.target.closest("a, button")) setOpen(false);
       },
       _currentScrollY: function() {
         return this._scrollTarget && this._scrollTarget !== window ? this._scrollTarget.scrollTop : window.scrollY;
@@ -6777,10 +8106,11 @@
   var FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
   function withFreeNames(listedNames, incoming, extensions) {
     const taken = new Set(listedNames.map((name) => name.toLowerCase()));
-    return incoming.map((file) => {
+    const copies = /* @__PURE__ */ new Map();
+    incoming.forEach((file) => {
       if (!taken.has(file.name.toLowerCase())) {
         taken.add(file.name.toLowerCase());
-        return file;
+        return;
       }
       const lower = file.name.toLowerCase();
       const configured = extensions.filter((candidate) => lower.endsWith(candidate)).sort((a, b) => b.length - a.length)[0];
@@ -6797,12 +8127,14 @@
       const renamed = new File([file], name, { type: file.type, lastModified: file.lastModified });
       if (file.webkitRelativePath) {
         Object.defineProperty(renamed, "webkitRelativePath", {
-          value: file.webkitRelativePath.replace(/[^/]+$/, name),
+          // A callback, so a `$` in the name is not read as a replacement pattern.
+          value: file.webkitRelativePath.replace(/[^/]+$/, () => name),
           configurable: true
         });
       }
-      return renamed;
+      copies.set(file, renamed);
     });
+    return copies;
   }
   var hasFiles = (event) => {
     var _a2;
@@ -6818,11 +8150,17 @@
       duplicates = "skip",
       validator = null,
       required = false,
+      warnRequired = false,
       labels = {}
     } = config;
     const acceptTokens2 = acceptTokens(accept);
     const extensions = acceptTokens2.filter((token) => token.startsWith("."));
     const keepsRejected = !!keepRejectedFiles && !!multiple;
+    const duplicateStrategy = !multiple && duplicates === "rename" ? "skip" : duplicates;
+    const uploadStates = /* @__PURE__ */ new Map();
+    let pendingSelection = null;
+    let pendingResults = [];
+    let warnedWithoutAsterisk = false;
     return {
       dragDepth: 0,
       _addTimeout: null,
@@ -6844,6 +8182,7 @@
         const input = this.$refs.input;
         this._held = input ? Array.from(input.files || []) : [];
         this._serverCount = this._state().count;
+        this._trackUploads();
         this._listen(this._root, "click", (event) => {
           if (event.target === this.$refs.input && !this._livewireAppends()) this._held = Array.from(event.target.files || []);
         });
@@ -6917,21 +8256,29 @@
       },
       // -- the pipeline -------------------------------------------------------
       handleSelection(event) {
+        var _a2;
         const input = this.$refs.input;
         if (!input || event.target !== input) return;
         const selected = Array.from(input.files || []);
         if (!selected.length) return;
         const { duplicates: skipped, fresh } = this._resolveDuplicates(selected);
+        const checked = fresh.map((file) => {
+          const reasons = rejectionReasons(file, acceptTokens2, maxSize);
+          const message = runValidator(this._root, validator, file, "tedi:file-dropzone");
+          return { file, reasons, message, isValid: !reasons.length && !message };
+        });
+        const freeNames = duplicateStrategy === "rename" ? withFreeNames(
+          this._listedNames(),
+          checked.filter((entry) => entry.isValid || keepsRejected).map((entry) => entry.file),
+          extensions
+        ) : null;
         const rejections = [];
         const accepted = [];
         const rejected = [];
-        for (const file of fresh) {
-          const rejection2 = {
-            name: file.name,
-            reasons: rejectionReasons(file, acceptTokens2, maxSize),
-            message: runValidator(this._root, validator, file, "tedi:file-dropzone")
-          };
-          if (!rejection2.reasons.length && !rejection2.message) {
+        for (const { file: picked, reasons, message, isValid } of checked) {
+          const file = (_a2 = freeNames == null ? void 0 : freeNames.get(picked)) != null ? _a2 : picked;
+          const rejection2 = { name: file.name, reasons, message };
+          if (isValid) {
             accepted.push(file);
           } else {
             rejections.push(rejection2);
@@ -6942,7 +8289,7 @@
         const trimmed = !multiple && accepted.length > 1 ? single : null;
         if (accepted.length) {
           this._held = multiple ? [...this._retained(accepted), ...accepted] : [single];
-          if (multiple && duplicates === "replace") this._rejected = this._retainedRejected(accepted);
+          if (multiple && duplicateStrategy === "replace") this._rejected = this._retainedRejected(accepted);
           setInputFiles(input, multiple && this._livewireAppends() ? accepted : this._held);
         } else {
           setInputFiles(input, this._held);
@@ -6966,8 +8313,23 @@
         }
         this.apply();
         clearTimeout(this._addTimeout);
-        const message = messages.join(". ");
-        this._addTimeout = setTimeout(() => announce(message, "assertive"), ADD_ANNOUNCE_DELAY);
+        pendingSelection = messages.join(". ");
+        this._addTimeout = setTimeout(() => this._announce(pendingSelection), ADD_ANNOUNCE_DELAY);
+      },
+      /** Every announcement: the text, then the upload results queued behind a selection message. */
+      _announce(text) {
+        const message = [text, ...pendingResults].filter(Boolean).join(". ");
+        clearTimeout(this._addTimeout);
+        pendingSelection = null;
+        pendingResults = [];
+        if (message) announce(message, "polite");
+      },
+      /** upload-results.js against the server's list; announced or queued. */
+      _trackUploads() {
+        const message = uploadResultsMessage(uploadStates, this._state().files, labels);
+        if (!message) return;
+        if (pendingSelection === null) this._announce(message);
+        else pendingResults.push(message);
       },
       /** Whether Livewire's `wire:model` binds the input (and so appends uploads). */
       _livewireAppends() {
@@ -6986,10 +8348,7 @@
         return [...this._state().names, ...this._held.map((file) => file.name), ...this._rejected.map((entry) => entry.file.name)];
       },
       _resolveDuplicates(selected) {
-        if (duplicates === "rename") {
-          return { duplicates: [], fresh: withFreeNames(this._listedNames(), selected, extensions) };
-        }
-        if (duplicates === "replace") return { duplicates: [], fresh: selected };
+        if (duplicateStrategy !== "skip") return { duplicates: [], fresh: selected };
         const listed = new Set([...this._held, ...this._rejected.map((entry) => entry.file)].map((file) => fileIdentityWithPath(file)));
         return {
           duplicates: selected.filter((file) => listed.has(fileIdentityWithPath(file))),
@@ -6998,7 +8357,7 @@
       },
       /** `retained()`: with `replace`, only a file that passed displaces its namesake. */
       _retained(accepted) {
-        if (duplicates !== "replace") return this._held;
+        if (duplicateStrategy !== "replace") return this._held;
         const displaced = new Set(accepted.map((file) => file.name.toLowerCase()));
         return this._held.filter((file) => !displaced.has(file.name.toLowerCase()));
       },
@@ -7045,8 +8404,7 @@
         if (serverCount <= 0 && !this._rejected.length) this._selectionError = null;
       },
       _announceRemoval(name) {
-        clearTimeout(this._addTimeout);
-        announce((labels.removed || "").replace(":file", name || ""), "polite");
+        this._announce((labels.removed || "").replace(":file", name || ""));
       },
       _rows() {
         return Array.from(this._root.querySelectorAll(".tedi-file-dropzone__file"));
@@ -7087,6 +8445,7 @@
         this._ownRemoval = false;
         this.applyLabel();
         this.apply();
+        this._trackUploads();
         if (this._pendingFocus !== null) {
           const index = this._pendingFocus;
           this._pendingFocus = null;
@@ -7096,7 +8455,7 @@
       /** The server render's state, refreshed by every morph. */
       _state() {
         var _a2;
-        const fallback = { count: 0, invalidCount: 0, names: [], describedBy: [] };
+        const fallback = { count: 0, invalidCount: 0, names: [], files: [], describedBy: [] };
         const raw = (_a2 = this.$refs.prototypes) == null ? void 0 : _a2.dataset.state;
         try {
           return __spreadValues(__spreadValues({}, fallback), raw ? JSON.parse(raw) : {});
@@ -7198,6 +8557,17 @@
         this._label = label || null;
         const ids = label ? [label.id, `${inputId}-instructions`, required ? `${inputId}-required` : null].filter(Boolean) : [];
         this._setOrRemove(this.$refs.zone, "aria-labelledby", ids.join(" ") || null);
+        this._warnWithoutAsterisk(label);
+      },
+      // Required fields are marked with an asterisk everywhere, and here only
+      // the label can carry it. A label that is not a `tedi:form.label` is
+      // left to draw its own. Upstream warns in dev mode; here, when the
+      // server rendered with `app.debug`.
+      _warnWithoutAsterisk(label) {
+        const hasAsterisk = !!label && (!label.classList.contains("tedi-label") || !!label.querySelector(".tedi-label--required"));
+        if (!warnRequired || warnedWithoutAsterisk || !required || hasAsterisk) return;
+        warnedWithoutAsterisk = true;
+        console.warn("[tedi:file-dropzone] `required` needs a visible `tedi:form.label` marked `required`, which carries the asterisk.");
       },
       _listen(target, type, handler) {
         target.addEventListener(type, handler, true);
@@ -8382,6 +9752,152 @@
     };
   }
 
+  // resources/js/src/top-nav.js
+  function topNav(config = {}) {
+    const { openKey = null, submenuFit = "full" } = config;
+    let root = null;
+    let pointerFocus = false;
+    const listeners = [];
+    const listen = (target, type, handler) => {
+      target.addEventListener(type, handler);
+      listeners.push([target, type, handler]);
+    };
+    const links = () => Array.from(root.querySelectorAll(".tedi-top-nav__link"));
+    return {
+      openKey,
+      init() {
+        root = this.$el;
+        if (this.openKey === null) {
+          const selected = root.querySelector(".tedi-top-nav__link[data-top-nav-selected][data-top-nav-key]");
+          if (selected) this.openKey = selected.dataset.topNavKey;
+        }
+        listen(document, "mousedown", (event) => {
+          if (this.openKey !== null && !event.composedPath().includes(root)) this.closeSubmenu();
+        });
+        listen(document, "keydown", (event) => this.handleEscape(event));
+        if (submenuFit === "content") {
+          const fit = () => this.fitInlineSubmenu();
+          listen(window, "resize", fit);
+          this.$watch("openKey", () => this.$nextTick(fit));
+          this.$nextTick(fit);
+        }
+      },
+      destroy() {
+        listeners.splice(0).forEach(([target, type, handler]) => target.removeEventListener(type, handler));
+      },
+      isOpen(key) {
+        return this.openKey === key;
+      },
+      toggleSubmenu(key) {
+        this.openKey = this.openKey === key ? null : key;
+      },
+      closeSubmenu() {
+        this.openKey = null;
+      },
+      /** A link of the bar leads away, so an open submenu closes with it. */
+      follow() {
+        if (this.openKey !== null) this.closeSubmenu();
+      },
+      /**
+       * Closes the submenu. Focus goes back to the submenu's button, as the
+       * subitem it was on is gone, unless a click handler has moved it
+       * elsewhere (into a dialog).
+       */
+      activateSubitem() {
+        const active2 = document.activeElement;
+        const inPanel = !!active2 && root.contains(active2) && !!active2.closest(".tedi-top-nav__submenu");
+        const button = root.querySelector('.tedi-top-nav__link[aria-expanded="true"]');
+        this.closeSubmenu();
+        if (inPanel) button == null ? void 0 : button.focus();
+      },
+      handleEscape(event) {
+        var _a2;
+        if (event.key !== "Escape" || event.defaultPrevented || this.openKey === null) return;
+        const active2 = document.activeElement;
+        if (active2 && active2 !== document.body && !root.contains(active2)) return;
+        (_a2 = root.querySelector('.tedi-top-nav__link[aria-expanded="true"]')) == null ? void 0 : _a2.focus();
+        this.closeSubmenu();
+      },
+      /**
+       * The open full-width submenu's parts in the order Tab should follow,
+       * or null when there is no such submenu to lead Tab through.
+       */
+      _fullSubmenuOrder() {
+        if (submenuFit !== "full" || this.openKey === null) return null;
+        const bar = links();
+        const button = bar.find((link) => link.getAttribute("aria-expanded") === "true");
+        const panel = button ? document.getElementById(button.getAttribute("aria-controls") || "") : null;
+        const subitems = panel ? Array.from(panel.querySelectorAll(".tedi-top-nav__subitem-link")) : [];
+        if (!button || !subitems.length) return null;
+        return {
+          button,
+          first: subitems[0],
+          last: subitems[subitems.length - 1],
+          next: bar[bar.indexOf(button) + 1],
+          lastInBar: bar[bar.length - 1]
+        };
+      },
+      handleTab(event) {
+        const order = event.key === "Tab" ? this._fullSubmenuOrder() : null;
+        if (!order) return;
+        const { button, first, last, next, lastInBar } = order;
+        const from = event.target;
+        if (!event.shiftKey && from === lastInBar && lastInBar !== button) {
+          last.focus();
+          return;
+        }
+        const forward = /* @__PURE__ */ new Map([
+          [button, first],
+          [last, next]
+        ]);
+        const backward = /* @__PURE__ */ new Map([
+          [first, button],
+          [next != null ? next : null, next ? last : void 0]
+        ]);
+        const target = (event.shiftKey ? backward : forward).get(from);
+        if (target) {
+          event.preventDefault();
+          target.focus();
+        }
+      },
+      pointerDown() {
+        pointerFocus = true;
+      },
+      pointerUp() {
+        pointerFocus = false;
+      },
+      handleFocusIn(event) {
+        const viaPointer = pointerFocus;
+        pointerFocus = false;
+        const order = viaPointer ? null : this._fullSubmenuOrder();
+        const from = event.relatedTarget;
+        if (order && event.target === order.last && order.lastInBar !== order.button && from instanceof Node && !root.contains(from)) {
+          order.lastInBar.focus();
+        }
+      },
+      handleFocusOut(event) {
+        var _a2, _b;
+        const next = event.relatedTarget;
+        if (submenuFit !== "content" || this.openKey === null || !(next instanceof Node)) return;
+        const item = (_b = (_a2 = event.target).closest) == null ? void 0 : _b.call(_a2, ".tedi-top-nav__item--has-inline-submenu");
+        if (item && !item.contains(next)) this.closeSubmenu();
+      },
+      fitInlineSubmenu() {
+        if (this.openKey === null) return;
+        const panel = Array.from(root.querySelectorAll(".tedi-top-nav__submenu--inline")).find(
+          (candidate) => candidate.dataset.topNavPanel === this.openKey
+        );
+        if (!panel) return;
+        const viewport2 = document.documentElement.clientWidth;
+        panel.style.setProperty("--_top-nav-submenu-shift", "0px");
+        panel.style.maxWidth = `${viewport2}px`;
+        const { left, right } = panel.getBoundingClientRect();
+        const overflow = right - viewport2;
+        if (overflow > 0) panel.style.setProperty("--_top-nav-submenu-shift", `${Math.min(overflow, left)}px`);
+      }
+    };
+  }
+
   // resources/js/tedi.js
   function register(Alpine) {
     Alpine.data("tediBreakpoint", breakpoint);
@@ -8401,11 +9917,15 @@
     Alpine.data("tediScrollVisibility", scrollVisibility);
     Alpine.data("tediHashTrigger", hashTrigger);
     Alpine.data("tediSheet", sheet);
+    Alpine.data("tediSheetGroup", sheetGroup);
     Alpine.data("tediProgressBar", progressBar);
     Alpine.data("tediProcessTimeline", processTimeline);
     Alpine.data("tediRating", rating);
     Alpine.data("tediDateField", dateField);
     Alpine.data("tediTimeField", timeField);
+    Alpine.data("tediFooter", footer);
+    Alpine.data("tediFooterBottom", footerBottom);
+    Alpine.data("tediFooterList", footerList);
     Alpine.data("tediFieldOverlay", fieldOverlay);
     Alpine.data("tediPagination", pagination);
     Alpine.data("tediToastContainer", toastContainer);
@@ -8415,6 +9935,8 @@
     Alpine.data("tediResizer", resizer);
     Alpine.data("tediSplitPane", splitPane);
     Alpine.data("tediSidenav", sidenav);
+    Alpine.data("tediSidenavItem", sidenavItem);
+    Alpine.data("tediSidenavDropdownItem", sidenavDropdownItem);
     Alpine.data("tediSkipLinks", skipLinks);
     Alpine.data("tediFileDropzone", fileDropzone);
     Alpine.data("tediInlineEdit", inlineEdit);
@@ -8431,6 +9953,7 @@
     Alpine.data("tediMapComparison", mapComparison);
     Alpine.data("tediMapTimeline", mapTimeline);
     Alpine.data("tediMapDirections", mapDirections);
+    Alpine.data("tediTopNav", topNav);
   }
   installPickerEvents();
   if (window.Alpine) {

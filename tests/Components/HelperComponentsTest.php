@@ -229,6 +229,15 @@ class HelperComponentsTest extends TestCase
         $this->assertStringNotContainsString('tedi-scroll-fade__content', $html);
     }
 
+    /** Angular 11 (#978): 1px one-sided tolerance on both edges. */
+    public function test_scroll_fade_edges_have_a_one_sided_tolerance(): void
+    {
+        $html = Blade::render('<tedi:scroll-fade>content</tedi:scroll-fade>');
+
+        $this->assertStringContainsString('const atTop = el.scrollTop <= 1;', $html);
+        $this->assertStringContainsString('const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= 1;', $html);
+    }
+
     public function test_scroll_fade_default_scrollbar_omits_custom_class(): void
     {
         $html = Blade::render('<tedi:scroll-fade scroll-bar="default">content</tedi:scroll-fade>');

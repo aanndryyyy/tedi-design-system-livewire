@@ -1,0 +1,1 @@
+The 2nd level's parent ("Tervise ajalugu") has its own page. On desktop it stays a link and a separate arrow button expands its subitems inline; on mobile it drills into its own view, with the parent link as the first row.

@@ -5,36 +5,39 @@
     Divergences (documented per CONVENTIONS.md §7):
     - THE COMPACT PICKER (`useCompactPicker()` = `isBelowBreakpoint('md')`).
       Below `md` Angular swaps the page list for a `current / total` trigger
-      and the page-size select for a trigger of its own, each opening
-      `pagination-option-picker-modal` through `ModalService`. Both halves are
-      rendered here and the bundled `tediPagination` (resources/js/src/
-      pagination.js) shows one: a `matchMedia` query off core's
-      `$grid-breakpoints`, the mechanism `tediDateField` / `tediBreakpoint`
-      use (CONVENTIONS.md §7 item 1's exception: the choice is between whole
-      branches, not a class). Without JS the desktop list and `<select>` show
-      and the triggers stay `x-cloak`ed, so paging still works by links.
-    - The two modals compose `tedi:modal` (width `360px`, position `bottom`,
-      size `default`, `aria-label` = the `ariaLabel` / `pageSize` label as
-      upstream passes it), `tedi:modal-header` (small close button, the
-      `pageTitle` / `pageSizeTitle` `<h2>` when `showModalTitle`) and
-      `tedi:modal-content` holding the picker rows. The host carries
-      `tedi-pagination-option-picker-modal`, which upstream puts on the
-      component wrapping its service-mode modal.
+      and the page-size select for a trigger of its own, each the
+      `tediSheetTrigger` of a `tedi-sheet` (Angular 11, #977; before that a
+      `ModalService` modal). Both halves are rendered here and the bundled
+      `tediPagination` (resources/js/src/pagination.js) shows one: a
+      `matchMedia` query off core's `$grid-breakpoints`, the mechanism
+      `tediDateField` / `tediBreakpoint` use (CONVENTIONS.md §7 item 1's
+      exception: the choice is between whole branches, not a class). Without
+      JS the desktop list and `<select>` show and the triggers stay
+      `x-cloak`ed, so paging still works by links. A sheet closes when its
+      trigger goes away (above `md`), as upstream's effect does.
+    - The two sheets compose `tedi:sheet` around the trigger,
+      `tedi:sheet-content` (`aria-label` = the `ariaLabel` / `pageSize`
+      label), `tedi:sheet-header` (close button, the `pageTitle` /
+      `pageSizeTitle` title when `showModalTitle`, which then names the
+      sheet) and `tedi:sheet-body padding="none"
+      class="tedi-pagination__picker-body"` holding
+      `pagination-option-picker` — rendered as the literal
+      `tedi-pagination-option-picker` element (CONVENTIONS.md §4).
     - Page rows are `<a href>`s built from `page-url`, like the desktop list
-      (without `page-url` they are inert, as the list's are). Upstream's
-      `cdk-virtual-scroll-viewport` becomes the same windowing in Alpine: only
-      the rows in view plus CDK's 240–480px buffer exist, so the 5000-page
-      story stays light. Their hrefs and labels are built in the browser from
-      one call of `page-url` / `pageAriaLabel` with a sentinel page number
-      (`PHP_INT_MAX`); a `page-url` whose result does not contain it exactly
-      once is called for every page instead. The selected row is scrolled
-      to the middle before the viewport is revealed (`--ready`), as upstream.
+      (without `page-url` they are inert, as the list's are), and close the
+      sheet. Upstream's `cdk-virtual-scroll-viewport` becomes the same
+      windowing in Alpine: only the rows in view plus CDK's 240–480px buffer
+      exist, so the 5000-page story stays light. Their hrefs and labels are
+      built in the browser from one call of `page-url` / `pageAriaLabel` with
+      a sentinel page number (`PHP_INT_MAX`); a `page-url` whose result does
+      not contain it exactly once is called for every page instead. The
+      selected row is scrolled to the middle before the viewport is revealed
+      (`--ready`), as upstream.
     - Page-size rows are buttons that write the value into the page-size
       `<select>` and fire `input` and `change` on it, so `wire:model` (in
       `page-size-attributes`) follows — upstream emits `pageSizeChange`.
-    - Focus: `tediModal` focuses the dialog on open and gives focus back to
-      the trigger on close; CDK's focus trap and its first-tabbable autofocus
-      (the close button) are not ported (see modal.blade.php).
+    - Focus is `tediSheet`'s: the first tabbable element (the close button)
+      on open, back to the trigger on close.
     - `hideResults` / `hidePageSize` / `hidePager` / `hideArrows` accept only
       `boolean` here, not the Angular `PaginationVisibility` breakpoint-name
       union — the vendored SCSS has no per-breakpoint hide classes for them
@@ -120,7 +123,7 @@
     'previousIcon' => 'arrow_back',
     /** Material Symbols icon name for the next-page arrow. */
     'nextIcon' => 'arrow_forward',
-    /** Show a heading in the mobile page-jump / page-size picker modals. */
+    /** Show a heading in the mobile page-jump / page-size picker sheets. */
     'showModalTitle' => true,
     /** Closure(int $page): ?string building the href for a page link. Required for pages to be real links. */
     'pageUrl' => null,
@@ -327,21 +330,72 @@
                     @endforeach
                 </ul>
 
-                {{-- useCompactPicker(): below md, in place of the list. --}}
-                <button
-                    type="button"
-                    class="tedi-pagination__mobile-trigger"
-                    aria-haspopup="dialog"
-                    aria-expanded="false"
-                    aria-label="{{ $currentPage }} / {{ $pageCount }}, {{ $mergedLabels['ariaLabel'] }}"
-                    x-show="compact"
-                    x-cloak
-                    x-bind:aria-expanded="picker === 'page' ? 'true' : 'false'"
-                    x-on:click="picker = 'page'"
+                {{-- useCompactPicker(): below md, in place of the list, the page-jump sheet. --}}
+                <tedi:sheet
+                    x-effect="if (! compact) open = false"
+                    x-init="$watch('open', (value) => value ? pickerShown($el, 'page') : pickerHidden())"
                 >
-                    <span class="tedi-pagination__mobile-trigger-label" aria-hidden="true"><strong>{{ $currentPage }}</strong><span>/</span><span>{{ $pageCount }}</span></span>
-                    <tedi:icon name="arrow_drop_down" />
-                </button>
+                    <tedi:sheet-trigger>
+                        <button
+                            type="button"
+                            class="tedi-pagination__mobile-trigger"
+                            aria-haspopup="dialog"
+                            aria-expanded="false"
+                            aria-label="{{ $currentPage }} / {{ $pageCount }}, {{ $mergedLabels['ariaLabel'] }}"
+                            x-show="compact"
+                            x-cloak
+                        >
+                            <span class="tedi-pagination__mobile-trigger-label" aria-hidden="true"><strong>{{ $currentPage }}</strong><span>/</span><span>{{ $pageCount }}</span></span>
+                            <tedi:icon name="arrow_drop_down" />
+                        </button>
+                    </tedi:sheet-trigger>
+                    <tedi:sheet-content :aria-label="$mergedLabels['ariaLabel']">
+                        <tedi:sheet-header close-button :title="$showModalTitle ? $mergedLabels['pageTitle'] : null" />
+                        <tedi:sheet-body padding="none" class="tedi-pagination__picker-body">
+                            <tedi-pagination-option-picker class="tedi-pagination-option-picker">
+                                <div
+                                    class="tedi-pagination-option-picker__viewport"
+                                    style="--_tedi-pagination-option-picker-count: {{ $pageCount }}; position: relative; overflow-y: auto"
+                                    x-bind:class="{ 'tedi-pagination-option-picker__viewport--ready': pickerReady }"
+                                    x-on:scroll="pickerScroll = $el.scrollTop"
+                                    {{-- Read on every open, not at init: a Livewire morph keeps
+                                         the scope but patches this attribute. --}}
+                                    data-tedi-pagination-picker="{{ json_encode($pickerConfig) }}"
+                                >
+                                    <div style="position: relative" x-bind:style="{ height: pageRowsHeight() }">
+                                        <div style="position: absolute; top: 0; left: 0; width: 100%" x-bind:style="{ transform: pageRowsOffset() }">
+                                            <template x-for="row in pageRows()" x-bind:key="row">
+                                                {{-- Upstream's rows are buttons, which the vendored rule
+                                                     styles; an <a> also needs the UA underline off. --}}
+                                                <a
+                                                    class="tedi-pagination-option-picker__item"
+                                                    style="text-decoration: none"
+                                                    x-bind:class="{
+                                                        'tedi-pagination-option-picker__item--selected': row === pickerPage,
+                                                        'tedi-pagination-option-picker__item--last': row === pickerPageCount,
+                                                    }"
+                                                    x-bind:href="pageHref(row)"
+                                                    x-bind:aria-disabled="pageHref(row) === null ? 'true' : null"
+                                                    x-bind:role="pageHref(row) === null ? 'link' : null"
+                                                    x-bind:aria-current="row === pickerPage ? 'true' : null"
+                                                    x-bind:aria-label="pageLabel(row)"
+                                                    x-on:click="close()"
+                                                >
+                                                    <span
+                                                        class="tedi-pagination-option-picker__radio"
+                                                        x-bind:class="{ 'tedi-pagination-option-picker__radio--selected': row === pickerPage }"
+                                                        aria-hidden="true"
+                                                    ></span>
+                                                    <span class="tedi-pagination-option-picker__label" x-text="row"></span>
+                                                </a>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </div>
+                            </tedi-pagination-option-picker>
+                        </tedi:sheet-body>
+                    </tedi:sheet-content>
+                </tedi:sheet>
 
                 @if ($showNext)
                     <tedi:button
@@ -377,127 +431,62 @@
                         @endforeach
                     </select>
                 </div>
-                <button
-                    type="button"
-                    class="tedi-pagination__page-size-trigger"
-                    aria-haspopup="dialog"
-                    aria-expanded="false"
-                    aria-label="{{ $selectedPageSizeLabel }}, {{ $mergedLabels['pageSize'] }}"
-                    x-show="compact"
-                    x-cloak
-                    x-bind:aria-expanded="picker === 'pageSize' ? 'true' : 'false'"
-                    x-bind:aria-label="pageSizeLabel + ', ' + {{ \Illuminate\Support\Js::from($mergedLabels['pageSize']) }}"
-                    x-on:click="picker = 'pageSize'"
+                {{-- useCompactPicker(): below md, in place of the select, the page-size sheet. --}}
+                <tedi:sheet
+                    x-effect="if (! compact) open = false"
+                    x-init="$watch('open', (value) => value ? pickerShown($el, 'pageSize') : pickerHidden())"
                 >
-                    <span aria-hidden="true" x-text="pageSizeLabel">{{ $selectedPageSizeLabel }}</span>
-                    <tedi:icon name="arrow_drop_down" />
-                </button>
+                    <tedi:sheet-trigger>
+                        <button
+                            type="button"
+                            class="tedi-pagination__page-size-trigger"
+                            aria-haspopup="dialog"
+                            aria-expanded="false"
+                            aria-label="{{ $selectedPageSizeLabel }}, {{ $mergedLabels['pageSize'] }}"
+                            x-show="compact"
+                            x-cloak
+                            x-bind:aria-label="pageSizeLabel + ', ' + {{ \Illuminate\Support\Js::from($mergedLabels['pageSize']) }}"
+                        >
+                            <span aria-hidden="true" x-text="pageSizeLabel">{{ $selectedPageSizeLabel }}</span>
+                            <tedi:icon name="arrow_drop_down" />
+                        </button>
+                    </tedi:sheet-trigger>
+                    <tedi:sheet-content :aria-label="$mergedLabels['pageSize']">
+                        <tedi:sheet-header close-button :title="$showModalTitle ? $mergedLabels['pageSizeTitle'] : null" />
+                        <tedi:sheet-body padding="none" class="tedi-pagination__picker-body">
+                            <tedi-pagination-option-picker class="tedi-pagination-option-picker">
+                                <div
+                                    class="tedi-pagination-option-picker__viewport"
+                                    style="--_tedi-pagination-option-picker-count: {{ count($pageSizeSelectOptions) }}; position: relative; overflow-y: auto"
+                                    x-bind:class="{ 'tedi-pagination-option-picker__viewport--ready': pickerReady }"
+                                >
+                                    @foreach ($pageSizeSelectOptions as $option)
+                                        @php $selected = $option['value'] === ($pageSize ?? $pageSizeSelectOptions[0]['value']); @endphp
+                                        <button
+                                            type="button"
+                                            @class([
+                                                'tedi-pagination-option-picker__item',
+                                                'tedi-pagination-option-picker__item--selected' => $selected,
+                                                'tedi-pagination-option-picker__item--last' => $loop->last,
+                                            ])
+                                            @if ($selected) aria-current="true" @endif
+                                            aria-label="{{ $mergedLabels['pageSize'] }}, {{ $option['label'] }}"
+                                            x-on:click="selectPageSize({{ \Illuminate\Support\Js::from((string) $option['value']) }}, {{ \Illuminate\Support\Js::from((string) $option['label']) }}); close()"
+                                        >
+                                            <span @class([
+                                                'tedi-pagination-option-picker__radio',
+                                                'tedi-pagination-option-picker__radio--selected' => $selected,
+                                            ]) aria-hidden="true"></span>
+                                            <span class="tedi-pagination-option-picker__label">{{ $option['label'] }}</span>
+                                        </button>
+                                    @endforeach
+                                </div>
+                            </tedi-pagination-option-picker>
+                        </tedi:sheet-body>
+                    </tedi:sheet-content>
+                </tedi:sheet>
             </div>
         @endif
     </div>
 
-    @if ($showPager)
-        {{-- pagination-option-picker-modal, the page jump. --}}
-        <tedi:modal
-            class="tedi-pagination-option-picker-modal"
-            width="360px"
-            position="bottom"
-            :aria-label="$mergedLabels['ariaLabel']"
-            x-effect="picker === 'page' ? show() : close()"
-            x-init="$watch('open', (value) => value ? pickerShown($el, 'page') : pickerHidden('page'))"
-        >
-            <tedi:modal-header close-button-size="small">
-                @if ($showModalTitle)
-                    <h2>{{ $mergedLabels['pageTitle'] }}</h2>
-                @endif
-            </tedi:modal-header>
-            <tedi:modal-content>
-                <div
-                    class="tedi-pagination-option-picker-modal__viewport"
-                    style="--_tedi-pagination-option-picker-count: {{ $pageCount }}; position: relative; overflow-y: auto"
-                    x-bind:class="{ 'tedi-pagination-option-picker-modal__viewport--ready': pickerReady }"
-                    x-on:scroll="pickerScroll = $el.scrollTop"
-                    {{-- Read on every open, not at init: a Livewire morph keeps
-                         the scope but patches this attribute. --}}
-                    data-tedi-pagination-picker="{{ json_encode($pickerConfig) }}"
-                >
-                    <div style="position: relative" x-bind:style="{ height: pageRowsHeight() }">
-                        <div style="position: absolute; top: 0; left: 0; width: 100%" x-bind:style="{ transform: pageRowsOffset() }">
-                            <template x-for="row in pageRows()" x-bind:key="row">
-                                {{-- Upstream's rows are buttons, which the vendored rule
-                                     styles; an <a> also needs the UA underline off. --}}
-                                <a
-                                    class="tedi-pagination-option-picker-modal__item"
-                                    style="text-decoration: none"
-                                    x-bind:class="{
-                                        'tedi-pagination-option-picker-modal__item--selected': row === pickerPage,
-                                        'tedi-pagination-option-picker-modal__item--last': row === pickerPageCount,
-                                    }"
-                                    x-bind:href="pageHref(row)"
-                                    x-bind:aria-disabled="pageHref(row) === null ? 'true' : null"
-                                    x-bind:role="pageHref(row) === null ? 'link' : null"
-                                    x-bind:aria-current="row === pickerPage ? 'true' : null"
-                                    x-bind:aria-label="pageLabel(row)"
-                                    x-on:click="picker = null"
-                                >
-                                    <span
-                                        class="tedi-pagination-option-picker-modal__radio"
-                                        x-bind:class="{ 'tedi-pagination-option-picker-modal__radio--selected': row === pickerPage }"
-                                        aria-hidden="true"
-                                    ></span>
-                                    <span class="tedi-pagination-option-picker-modal__label" x-text="row"></span>
-                                </a>
-                            </template>
-                        </div>
-                    </div>
-                </div>
-            </tedi:modal-content>
-        </tedi:modal>
-    @endif
-
-    @if ($showPageSizeSelect)
-        {{-- pagination-option-picker-modal, the page size. --}}
-        <tedi:modal
-            class="tedi-pagination-option-picker-modal"
-            width="360px"
-            position="bottom"
-            :aria-label="$mergedLabels['pageSize']"
-            x-effect="picker === 'pageSize' ? show() : close()"
-            x-init="$watch('open', (value) => value ? pickerShown($el, 'pageSize') : pickerHidden('pageSize'))"
-        >
-            <tedi:modal-header close-button-size="small">
-                @if ($showModalTitle)
-                    <h2>{{ $mergedLabels['pageSizeTitle'] }}</h2>
-                @endif
-            </tedi:modal-header>
-            <tedi:modal-content>
-                <div
-                    class="tedi-pagination-option-picker-modal__viewport"
-                    style="--_tedi-pagination-option-picker-count: {{ count($pageSizeSelectOptions) }}; position: relative; overflow-y: auto"
-                    x-bind:class="{ 'tedi-pagination-option-picker-modal__viewport--ready': pickerReady }"
-                >
-                    @foreach ($pageSizeSelectOptions as $option)
-                        @php $selected = $option['value'] === ($pageSize ?? $pageSizeSelectOptions[0]['value']); @endphp
-                        <button
-                            type="button"
-                            @class([
-                                'tedi-pagination-option-picker-modal__item',
-                                'tedi-pagination-option-picker-modal__item--selected' => $selected,
-                                'tedi-pagination-option-picker-modal__item--last' => $loop->last,
-                            ])
-                            @if ($selected) aria-current="true" @endif
-                            aria-label="{{ $mergedLabels['pageSize'] }}, {{ $option['label'] }}"
-                            x-on:click="selectPageSize({{ \Illuminate\Support\Js::from((string) $option['value']) }}, {{ \Illuminate\Support\Js::from((string) $option['label']) }})"
-                        >
-                            <span @class([
-                                'tedi-pagination-option-picker-modal__radio',
-                                'tedi-pagination-option-picker-modal__radio--selected' => $selected,
-                            ]) aria-hidden="true"></span>
-                            <span class="tedi-pagination-option-picker-modal__label">{{ $option['label'] }}</span>
-                        </button>
-                    @endforeach
-                </div>
-            </tedi:modal-content>
-        </tedi:modal>
-    @endif
 </div>

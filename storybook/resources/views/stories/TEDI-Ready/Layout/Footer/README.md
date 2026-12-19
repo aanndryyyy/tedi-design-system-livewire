@@ -1,11 +1,10 @@
-<a href="https://www.figma.com/design/jWiRIXhHRxwVdMSimKX2FF/TEDI-READY-2.12.16--work-in-progress-?node-id=6459-181755&m=dev" target="_BLANK">Figma ↗</a><br/>
-<a href="https://www.tedi.ee/1ee8444b7/p/512563-footer" target="_BLANK">Zeroheight ↗</a>
+<a href="https://www.figma.com/design/jWiRIXhHRxwVdMSimKX2FF/TEDI-READY?node-id=6459-181755&m=dev" target="_blank">Figma ↗</a><br>
+<a href="https://www.tedi.ee/1ee8444b7/p/512563-footer" target="_blank">Zeroheight ↗</a>
 
-The footer component is used to display the footer of the page. It can contain links, logos, and other content. The footer is responsive and adapts to different screen sizes.
-It can be customized with different headings, icons, and link colors.
+- `tedi-footer-body`: the row of sections.
+- `tedi-footer-section`: a heading with links and an optional icon; becomes an accordion on mobile with `collapsible`.
+- `tedi-footer-list`: wraps links so assistive technology announces them as a list. Project one `<li tedi-footer-list-item>` per link. `separator` adds dots between items and `navigationLabel` wraps the list in a labelled `<nav>`; both are opt-in.
+- `tedi-footer-side`: logo slot before or after the body.
+- `tedi-footer-bottom`: strip below the footer for extra links or a logo.
 
-It consists of several sub-components:
-- `FooterBodyComponent`: Contains the main content of the footer, including links and headings.
-- `FooterSectionComponent`: Collapsable section of content with a heading and an optional icon.
-- `FooterSideComponent`: Used for displaying logos or additional content on the sides of the footer.
-- `FooterBottomComponent`: Displays additional links or information at the bottom of the footer.
+<!-- Blade port: the parts are tedi:footer.body, tedi:footer.section, tedi:footer.list with tedi:footer.list-item, tedi:footer.side and tedi:footer.bottom (in tedi:footer's bottom slot). The mobile layout below mobileBreakpoint is resolved in the browser; the breakpoint inputs (xs … xxl) are not ported. -->

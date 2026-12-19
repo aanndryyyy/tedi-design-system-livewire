@@ -12,8 +12,10 @@
         'showDefaultExpandAction' => true,
         'expandActionPosition' => 'end',
         'expandActionArrowType' => 'default',
-        'expandActionInverted' => false,
+        'expandActionInverted' => '',
         'expandActionUnderline' => false,
+        'headerBackgroundColor' => '',
+        'contentBackgroundColor' => '',
         'defaultExpanded' => false,
         'showIconCard' => false,
         'selected' => false,
@@ -85,14 +87,27 @@
             'table' => ['category' => 'Accordion Item Header', 'type' => ['summary' => "'default' | 'secondary'"], 'defaultValue' => ['summary' => 'default']],
         ],
         'expandActionInverted' => [
-            'control' => 'boolean',
-            'description' => 'Use the inverted (light-on-dark) palette for the default expand action. Only effective when `headerClickable` is `false`.',
-            'table' => ['category' => 'Accordion Item Header', 'type' => ['summary' => 'boolean'], 'defaultValue' => ['summary' => 'false']],
+            'control' => 'select',
+            'options' => ['', 'true', 'false'],
+            'description' => 'Use the inverted (light-on-dark) palette for the default expand action, for placement on a dark or brand background. Only effective when `headerClickable` is `false`. When omitted, it is `true` on `brand-primary` and `brand-secondary` backgrounds.',
+            'table' => ['category' => 'Accordion Item Header', 'type' => ['summary' => 'boolean | undefined']],
         ],
         'expandActionUnderline' => [
             'control' => 'boolean',
             'description' => "Whether the default expand action's label is underlined. Only effective when `headerClickable` is `false` and `showExpandLabel` is `true`.",
             'table' => ['category' => 'Accordion Item Header', 'type' => ['summary' => 'boolean'], 'defaultValue' => ['summary' => 'false']],
+        ],
+        'headerBackgroundColor' => [
+            'control' => 'select',
+            'options' => ['', 'primary', 'secondary', 'tertiary', 'accent', 'brand-primary', 'brand-secondary', 'brand-tertiary', 'brand-quaternary', 'danger-primary', 'danger-secondary', 'success-primary', 'success-secondary', 'info-primary', 'info-secondary', 'warning-primary', 'warning-secondary', 'neutral-primary', 'neutral-secondary'],
+            'description' => 'Background color of the header. Same values as `tedi-card-header`. `brand-primary` and `brand-secondary` switch the title and expand indicator to white. Hover and active backgrounds are not applied when set.',
+            'table' => ['category' => 'Accordion Item Header', 'type' => ['summary' => 'CardBackground']],
+        ],
+        'contentBackgroundColor' => [
+            'control' => 'select',
+            'options' => ['', 'primary', 'secondary', 'tertiary', 'accent', 'brand-primary', 'brand-secondary', 'brand-tertiary', 'brand-quaternary', 'danger-primary', 'danger-secondary', 'success-primary', 'success-secondary', 'info-primary', 'info-secondary', 'warning-primary', 'warning-secondary', 'neutral-primary', 'neutral-secondary'],
+            'description' => 'Background color of the content. Same values as `tedi-card-content`.',
+            'table' => ['category' => 'Accordion Item Content', 'type' => ['summary' => 'CardBackground']],
         ],
     ],
 ])
@@ -101,7 +116,7 @@
     The accordion item is composed of three parts, each owning its own configuration:
     - tedi:accordion-item: owns the item's state (expanded) and inputs shared by header/content (selected, showIconCard, defaultExpanded).
     - tedi:accordion-item-header: owns header appearance/interaction (titleLayout, headerClickable, expand labels, etc.). Put the title and any extras in the corresponding named slots.
-    - tedi:accordion-item-content: owns content styling (contentClass).
+    - tedi:accordion-item-content: owns content styling (contentClass, backgroundColor).
 --}}
 <tedi:accordion :allow-multiple="(bool) $allowMultiple" :default-expanded="(bool) $accordionDefaultExpanded">
     <tedi:accordion-item :default-expanded="(bool) $defaultExpanded" :show-icon-card="(bool) $showIconCard" :selected="(bool) $selected" :disabled="(bool) $disabled">
@@ -118,15 +133,16 @@
             :show-default-expand-action="(bool) $showDefaultExpandAction"
             :expand-action-position="$expandActionPosition"
             :expand-action-arrow-type="$expandActionArrowType"
-            :expand-action-inverted="(bool) $expandActionInverted"
+            :expand-action-inverted="($expandActionInverted ?? '') === '' ? null : filter_var($expandActionInverted, FILTER_VALIDATE_BOOLEAN)"
             :expand-action-underline="(bool) $expandActionUnderline"
+            :background-color="$headerBackgroundColor ?: null"
         >
             <x-slot:title>Pealkiri</x-slot:title>
             <x-slot:after-title>
                 <tedi:status-badge color="success" text="Kinnitatud" />
             </x-slot:after-title>
         </tedi:accordion-item-header>
-        <tedi:accordion-item-content>
+        <tedi:accordion-item-content :background-color="$contentBackgroundColor ?: null">
             Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt
             ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco
             laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in

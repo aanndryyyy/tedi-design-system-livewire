@@ -81,6 +81,17 @@
     Alpine scope — and pass their own initial `:selected`, which seeds the
     live value (`tediSeed`) when the group itself was given no `value`.
 
+    TABS BEHAVIOUR (Angular 11, #522). `behavior="tabs"` makes the group a
+    single-select tab list for `role="tabpanel"` content: the root is
+    `role="tablist"`, each item is `role="tab"` with `aria-selected` (instead
+    of `aria-pressed`, which the vendored sheet now styles alike), an item's
+    `controls` sets `aria-controls`, and only the selected item (else the first
+    enabled one) is a Tab stop. Clicking the selected tab keeps it selected;
+    ArrowLeft / ArrowRight (wrapping), Home and End move focus AND selection
+    (upstream's `navigateTablist()` + `toggle()`). Here the move clicks the
+    target tab, so a consumer's click listener sees keyboard selection too.
+    `multiple` is ignored in tabs behaviour, as upstream's `isMultiple()`.
+
     `output()` (`selectionChange`) is not re-emitted (§7.2); the Alpine state is
     the source of truth after hydration. A consumer needing the server to know
     binds `wire:click` on the items through `$attributes`.
@@ -100,6 +111,8 @@
     'stretch' => false,
     /** Accessible name for the group. */
     'ariaLabel' => null,
+    /** toggle|tabs — `tabs` makes the group a single-select tab list (see the note above). */
+    'behavior' => 'toggle',
     /** Renders the collapsed dropdown branch — see the note above. */
     'dropdownMode' => false,
     /** Label for the dropdown trigger. Falls back to the `buttonGroup.menu` translation. */
@@ -112,6 +125,10 @@
     $groupItems = array_values($items);
 
     // isSelected() from button-group.component.ts.
+    // isMultiple(): tabs are single-select.
+    $isTabs = $behavior === 'tabs';
+    $multiple = (bool) $multiple && ! $isTabs;
+
     $isSelected = function (array $item) use ($multiple, $value): bool {
         $itemValue = $item['value'] ?? null;
 
@@ -173,6 +190,7 @@
     x-data="{
         tediValue: @js($initialValue),
         tediMultiple: @js((bool) $multiple),
+        tediTabs: @js($isTabs),
         {{-- Slot-written buttons that render :selected seed the live value, so
              Alpine does not overwrite their server state with an empty group
              value. Only when the group was given no value: then it wins. --}}
@@ -205,7 +223,30 @@
                 ? Array.isArray(this.tediValue) && this.tediValue.includes(value)
                 : this.tediValue === value;
         },
+        {{-- tabStopValue(): the selected enabled tab, else the first enabled. --}}
+        tediIsTabStop(value) {
+            const tabs = [...this.$root.querySelectorAll('[role=tab]:not([disabled])')].map((t) => t.dataset.value);
+            return (tabs.includes(this.tediValue) ? this.tediValue : tabs[0]) === value;
+        },
+        {{-- navigateTablist(): arrows wrap, Home / End; the target is focused and clicked. --}}
+        tediTabKeydown(event) {
+            if (! this.tediTabs || ! ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+            const tabs = [...this.$root.querySelectorAll('[role=tab]:not([disabled]):not([aria-disabled=true])')]
+                .filter((tab) => getComputedStyle(tab).display !== 'none');
+            const current = tabs.indexOf(event.currentTarget);
+            if (current === -1) return;
+            const count = tabs.length;
+            const next = { ArrowLeft: current === 0 ? count - 1 : current - 1, ArrowRight: current === count - 1 ? 0 : current + 1, Home: 0, End: count - 1 }[event.key];
+            event.preventDefault();
+            tabs[next].focus();
+            tabs[next].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            tabs[next].click();
+        },
         tediToggle(value) {
+            if (this.tediTabs) {
+                this.tediValue = value;
+                return;
+            }
             if (this.tediMultiple) {
                 const current = Array.isArray(this.tediValue) ? [...this.tediValue] : [];
                 const index = current.indexOf(value);
@@ -222,7 +263,7 @@
     'tedi-button-group--dropdown-mode' => $dropdownMode,
     'tedi-button-group--segmented' => $isButtonGroupVariant,
 ])->merge(array_filter([
-    'role' => $dropdownMode ? null : 'group',
+    'role' => $dropdownMode ? null : ($isTabs ? 'tablist' : 'group'),
     'aria-label' => $ariaLabel,
 ])) }}>
     @foreach ($groupItems as $item)
@@ -236,6 +277,7 @@
             :variant="$item['variant'] ?? $variant"
             :size="$item['size'] ?? $size"
             :selected="$isSelected($item)"
+            :controls="$item['controls'] ?? null"
         />
     @endforeach
 

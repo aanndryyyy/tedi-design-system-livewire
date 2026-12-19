@@ -66,11 +66,11 @@
         ],
         'labelsPageTitle' => [
             'control' => 'text',
-            'description' => 'Override for labels.pageTitle — the page-jump modal heading below md.',
+            'description' => 'Override for labels.pageTitle — the page-jump sheet title below md.',
         ],
         'labelsPageSizeTitle' => [
             'control' => 'text',
-            'description' => 'Override for labels.pageSizeTitle — the page-size modal heading below md.',
+            'description' => 'Override for labels.pageSizeTitle — the page-size sheet title below md.',
         ],
     ],
 ])

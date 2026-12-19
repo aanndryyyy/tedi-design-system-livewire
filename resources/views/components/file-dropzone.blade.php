@@ -2,7 +2,8 @@
     TEDI File Dropzone (TEDI-Ready) — DOCUMENTED SUBSET.
     Port of angular/src/tedi/components/form/file-dropzone/
     {file-dropzone.component.ts,html}, file-dropzone.types.ts,
-    file-dropzone-file.directive.ts and utils/file.util.ts (Angular 10.0.0).
+    file-dropzone-file.directive.ts, file-upload/upload-results.ts and
+    utils/file.util.ts (Angular 11.0.0).
 
     Replaces the community dropzone at this tag; that one is deprecated
     upstream and lives on as `<tedi:community-file-dropzone>`.
@@ -21,7 +22,13 @@
     success / hint ids (upstream's `controlDescribedBy()`). Do not put
     `required` on the input: a hidden invalid control blocks a native submit.
     Use the `required` prop, which joins the zone's name as upstream (ARIA
-    gives a button no `aria-required`), and mark the label required.
+    gives a button no `aria-required`), and mark the label required: with
+    `app.debug` on, the behaviour warns in the console when a required zone's
+    `tedi:form.label` has no asterisk, as upstream does in dev mode.
+
+    `zone-class` (Angular 11's `zoneClass`) puts classes on the drop zone
+    alone, not its file list or messages: to make the zone narrower while the
+    files keep the full width.
 
     THE FILE LIST IS SERVER STATE, as in `tedi:file-upload`. Upstream's
     `files` is a two-way `model()` and a ControlValueAccessor; here it is
@@ -33,8 +40,12 @@
          'error' => 'Fail on liiga suur', 'isLoading' => false,
          'removeAttributes' => ['wire:click' => "removeFile('a.pdf')"]]
 
-    Rejected entries (`isValid => false`) are listed first, in their order,
-    then the rest, as upstream's `fileRows()`. `size` is shown with
+    Rejected entries (`isValid => false`, or since Angular 11 any entry
+    carrying an `error`) are listed first, in their order, then the rest, as
+    upstream's `fileRows()`. Clearing `isLoading` on a later render announces
+    the file as uploaded, or as failed when it is rejected by then; files are
+    followed by `id`, else by `name` (with `size` and `lastModified` when
+    names repeat). `size` is shown with
     `show-file-size`, formatted by `Tedi::formatFileSize()` (upstream's
     `formatFileSize()`, file.util.ts). `removeAttributes` is this port's: it is
     forwarded to the row's remove button, because removing a file is the
@@ -47,7 +58,8 @@
     `replace`), the `accept` / `max-size` / `validator` checks, appending or
     replacing `input.files`, drag and drop into the input, the rejection
     summary or the kept rejected rows, announcements, and focus after a
-    removal. See that file's header. Under `wire:model` a multiple zone sends
+    removal. See that file's header. A single-file zone treats
+    `duplicates="rename"` as `skip` (Angular 11). Under `wire:model` a multiple zone sends
     only the new files (Livewire 4 appends each multiple upload to the bound
     array), so `duplicates="replace"` cannot drop the listed namesake there:
     do it on the server. Server validation still decides: the
@@ -123,6 +135,8 @@
     'showRestrictions' => true,
     /** Shows each file's size next to its name. */
     'showFileSize' => false,
+    /** Class names for the drop zone alone, not its file list or messages. */
+    'zoneClass' => null,
     /** Guidance of your own, shown after the allowed types and maximum size. */
     'hint' => null,
     /** An error of your own, joined after the dropzone's own rejection message. Marks the zone invalid. */
@@ -146,7 +160,8 @@
     $duplicates = in_array($duplicates, ['skip', 'rename', 'replace'], true) ? $duplicates : 'skip';
 
     $files = array_values($files ?? []);
-    $isRejected = fn ($file) => ($file['isValid'] ?? null) === false;
+    // isRejectedFile(): marked invalid, or carrying an error (Angular 11).
+    $isRejected = fn ($file) => ($file['isValid'] ?? null) === false || filled($file['error'] ?? null);
     // fileRows(): rejected files lead the list, each group in its own order.
     $rows = array_merge(
         array_values(array_filter($files, $isRejected)),
@@ -227,6 +242,7 @@
     [$extensionRejected, $extensionRejectedPlural] = $choice('extension-rejected');
     [$sizeRejected, $sizeRejectedPlural] = $choice('size-rejected');
     [$duplicatesSkipped, $duplicatesSkippedPlural] = $choice('duplicates-skipped');
+    [$uploaded, $uploadedPlural] = $choice('uploaded');
 
     $alpine = \Illuminate\Support\Js::from([
         'inputId' => $inputId,
@@ -237,6 +253,7 @@
         'duplicates' => $duplicates,
         'validator' => filled($validator) ? (string) $validator : null,
         'required' => $required,
+        'warnRequired' => $required && (bool) config('app.debug'),
         'labels' => [
             'added' => $added,
             'addedPlural' => $addedPlural,
@@ -251,6 +268,9 @@
             'fileRejectedExtension' => __('tedi::tedi.file-dropzone.file-rejected-extension'),
             'fileRejectedSize' => __('tedi::tedi.file-dropzone.file-rejected-size'),
             'remove' => $removeWord,
+            'uploaded' => $uploaded,
+            'uploadedPlural' => $uploadedPlural,
+            'uploadFailed' => __('tedi::tedi.file-upload.upload-failed', ['file' => ':file']),
         ],
     ]);
 
@@ -259,6 +279,16 @@
         'count' => count($files),
         'invalidCount' => count(array_filter($files, $isRejected)),
         'names' => array_map(fn ($file) => (string) ($file['name'] ?? ''), $files),
+        // What upload-results.js follows the files by, and their upload state.
+        'files' => array_map(fn ($file) => array_filter([
+            'id' => $file['id'] ?? null,
+            'name' => isset($file['name']) ? (string) $file['name'] : null,
+            'size' => $file['size'] ?? null,
+            'lastModified' => $file['lastModified'] ?? null,
+            'isLoading' => (bool) ($file['isLoading'] ?? false),
+            'isValid' => $file['isValid'] ?? null,
+            'error' => filled($file['error'] ?? null) ? (string) $file['error'] : null,
+        ], fn ($value) => $value !== null), $files),
         'error' => $errorText,
         'success' => $successText !== null,
         'hint' => $hintText !== null,
@@ -277,6 +307,7 @@
         role="button"
         @class([
             'tedi-file-dropzone__zone',
+            $zoneClass => filled($zoneClass),
             'tedi-file-dropzone__zone--invalid' => $isInvalid,
             'tedi-file-dropzone__zone--valid' => $isValid,
         ])

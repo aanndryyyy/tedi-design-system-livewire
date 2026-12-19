@@ -11,7 +11,7 @@
     'argTypes' => [
         'size' => [
             'control' => 'radio',
-            'options' => [10, 16, 48],
+            'options' => [8, 10, 12, 16, 18, 24, 36, 48],
             'description' => 'Size of the spinner in px.',
             'table' => [
                 'category' => 'inputs',

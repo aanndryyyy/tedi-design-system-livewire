@@ -39,8 +39,10 @@
         bottom: false,
         update() {
             const el = this.$refs.inner;
-            const atTop = el.scrollTop === 0;
-            const atBottom = Math.abs(el.scrollHeight - el.scrollTop - el.clientHeight) <= 1;
+            // Angular 11 (#978): 1px tolerance on both edges, one-sided so a
+            // rubber-band overscroll past an edge still counts as that edge.
+            const atTop = el.scrollTop <= 1;
+            const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= 1;
             this.top = !atTop;
             this.bottom = !atBottom;
         },

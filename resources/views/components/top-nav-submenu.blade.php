@@ -1,23 +1,18 @@
 {{--
-    TEDI Top Nav Submenu panel.
-    Blade-only piece of react/src/tedi/components/layout/top-nav/top-nav.tsx
-    (CONVENTIONS.md §13).
+    TEDI Top Nav Submenu panel (the full-width fit).
+    Blade-only piece of angular/src/tedi/components/layout/top-nav/top-nav.component.html
+    (Angular 11.0.0): the `submenuFit === "full"` panel Angular renders after
+    the bar for the open item, from that item's groups.
 
-    The full-width mega-menu panel — the `submenuFit="full"` branch that
-    upstream renders inline inside `TopNav`, having first found the open item
-    and hoisted its `submenu` children up out of it.
+    Blade cannot move a descendant's slot (CONVENTIONS.md §5/§13.5), so the
+    groups are written where Angular RENDERS them: in `tedi:top-nav`'s
+    `submenu` slot, one panel per submenu item, each naming its item's `key`
+    in `for`. The markup, classes and the inner max-width are upstream's; the
+    difference is N panels in the document instead of the open one, which §8
+    wants anyway, each `x-show`n on the nav's open key.
 
-    Blade cannot read a descendant's slot (CONVENTIONS.md §5/§13.5), so the
-    hoisting cannot happen and the panel is written where upstream *renders* it
-    instead of where upstream *declares* it: in `tedi:top-nav`'s `submenu` slot,
-    one panel per submenu item, each addressed by the same `key` its item
-    carries. The markup, the classes and the inline max-width are upstream's;
-    the only difference is N panels in the document rather than one — which is
-    what CONVENTIONS.md §8 asks for anyway, since a closed panel then exists
-    with its real class list instead of being conjured by JS.
-
-    There is no `--inline` modifier here. That pair of classes belongs to the
-    `content` fit, which renders inside the item — see `tedi:top-nav-item`.
+    The content-width fit renders inside its item instead; see
+    `tedi:top-nav-item`'s `submenu` slot.
 --}}
 @props([
     /** The `key` of the item this panel belongs to. */
@@ -29,21 +24,23 @@
     'panelId' => 'top-nav-submenu',
     /** Matches tedi:top-nav's default. */
     'maxWidth' => 'xxl',
+    /** Matches tedi:top-nav's default. */
+    'openKey' => null,
 ])
 
 @php
-    $innerStyle = ($resolved = \Tedi\Livewire\Tedi::maxWidth($maxWidth))
-        ? ['max-width: '.$resolved]
-        : [];
+    $resolvedMaxWidth = \Tedi\Livewire\Tedi::maxWidth($maxWidth);
+    $open = $openKey !== null && (string) $openKey === (string) $for;
 @endphp
 
 <div
     id="{{ $panelId }}-{{ $for }}"
     {{ $attributes->class(['tedi-top-nav__submenu']) }}
-    x-show="openKey === {{ \Illuminate\Support\Js::from($for) }}"
-    x-cloak
+    data-top-nav-panel="{{ $for }}"
+    x-show="isOpen({{ \Illuminate\Support\Js::from((string) $for) }})"
+    @unless ($open) x-cloak @endunless
 >
-    <div @class(['tedi-top-nav__submenu-inner']) @style($innerStyle)>
+    <div class="tedi-top-nav__submenu-inner" @style(['max-width: '.$resolvedMaxWidth => $resolvedMaxWidth !== null])>
         {{ $slot }}
     </div>
 </div>

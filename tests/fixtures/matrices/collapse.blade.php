@@ -18,6 +18,18 @@
     </div>
 
     <div class="gx-case">
+        <div class="gx-case__label">underline: false / headingLevel: h2–h6 (tedi-collapse__heading)</div>
+        <div class="gx-case__demo">
+            <tedi:collapse :underline="false" open-text="Ava" close-text="Sulge">Sisu</tedi:collapse>
+            <tedi:collapse heading-level="h2" open-text="Ava" close-text="Sulge">Sisu</tedi:collapse>
+            <tedi:collapse heading-level="h3" open-text="Ava" close-text="Sulge">Sisu</tedi:collapse>
+            <tedi:collapse heading-level="h4" open-text="Ava" close-text="Sulge">Sisu</tedi:collapse>
+            <tedi:collapse heading-level="h5" open-text="Ava" close-text="Sulge">Sisu</tedi:collapse>
+            <tedi:collapse heading-level="h6" open-text="Ava" close-text="Sulge">Sisu</tedi:collapse>
+        </div>
+    </div>
+
+    <div class="gx-case">
         <div class="gx-case__label">size: default / small</div>
         <div class="gx-case__demo">
             <tedi:collapse size="default" open-text="Ava" close-text="Sulge">Sisu</tedi:collapse>

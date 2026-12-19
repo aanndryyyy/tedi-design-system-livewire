@@ -401,6 +401,35 @@ class FilterComponentsTest extends TestCase
         $this->assertStringNotContainsString('role="listbox"', $html);
     }
 
+    public function test_max_height_caps_the_option_list(): void
+    {
+        $options = "[['label' => 'A', 'value' => 'a']]";
+
+        $none = Blade::render('<tedi:filter text="T" :options="'.$options.'" />');
+        $this->assertDoesNotMatchRegularExpression('/max-height/', $none);
+
+        // A number is px.
+        $px = Blade::render('<tedi:filter text="T" :options="'.$options.'" :max-height="280" />');
+        $this->assertMatchesRegularExpression('/class="tedi-filter-dropdown__options"\s+style="max-height: 280px"/', $px);
+
+        // A string is used as written, in the multi-select list too.
+        $rem = Blade::render('<tedi:filter text="T" :options="'.$options.'" allow-multiple :value="[]" max-height="20rem" />');
+        $this->assertMatchesRegularExpression('/class="tedi-filter-dropdown__options"\s+style="max-height: 20rem"/', $rem);
+    }
+
+    public function test_max_height_makes_custom_content_scrollable(): void
+    {
+        $plain = Blade::render('<tedi:filter text="T"><x-slot:content><p>x</p></x-slot:content> </tedi:filter>');
+        $this->assertSame(['tedi-filter-dropdown__custom-content'], $this->classesOf($plain, 'tedi-filter-dropdown__custom-content'));
+
+        $html = Blade::render('<tedi:filter text="T" :max-height="200"><x-slot:content><p>x</p></x-slot:content> </tedi:filter>');
+        $this->assertSame(
+            ['tedi-filter-dropdown__custom-content', 'tedi-filter-dropdown__custom-content--scrollable'],
+            $this->classesOf($html, 'tedi-filter-dropdown__custom-content'),
+        );
+        $this->assertStringContainsString('style="max-height: 200px"', $html);
+    }
+
     // -- filter: interactivity contract ---------------------------------
 
     public function test_filter_wires_its_own_alpine_component(): void

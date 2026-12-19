@@ -1,6 +1,6 @@
 @storybook([
     'name' => 'Padding',
-    'order' => 6,
+    'order' => 15,
     'status' => 'subset',
     'design' => 'https://www.figma.com/design/jWiRIXhHRxwVdMSimKX2FF/TEDI-READY-2.102.102?node-id=65376-125297&m=dev',
     'args' => [],

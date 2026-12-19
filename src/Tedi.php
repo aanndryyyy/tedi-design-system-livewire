@@ -44,14 +44,16 @@ class Tedi
     /**
      * Formats a byte count the way the language writes it — `"0,9 MB"` in
      * Estonian, `"0,9 МБ"` in Russian, `"0.9 MB"` in English. Port of
-     * angular/src/tedi/utils/file.util.ts `formatFileSize()` (Angular 10.0.0).
+     * angular/src/tedi/utils/file.util.ts `formatFileSize()` (Angular 11.0.0).
      *
      * Upstream calls `Intl.NumberFormat(lang, { style: 'unit', … })`. That is
      * restated here for the three languages TEDI ships, so the package does not
      * need ext-intl: the same unit labels, decimal separator, digit grouping
-     * (Estonian groups from five digits) and at most one fraction digit, with
-     * bytes in the narrow form (`100B` in English). Magnitudes stay binary, so a
-     * kilobyte is 1024 bytes while the unit reads `kB`.
+     * (Estonian groups from five digits) and at most one fraction digit, units
+     * up to TB, with bytes in the narrow form. Angular 11 puts a no-break space
+     * before every unit, so English bytes read `512 B` rather than Intl's
+     * `512B`. Magnitudes stay binary, so a kilobyte is 1024 bytes while the
+     * unit reads `kB`.
      *
      * `$locale` defaults to the app locale; anything other than en / et / ru
      * falls back to Estonian, as the translation service does upstream.
@@ -70,13 +72,14 @@ class Tedi
             $bytes < 1024 => [$bytes, 0],
             $bytes < 1024 ** 2 => [$bytes / 1024, 1],
             $bytes < 1024 ** 3 => [$bytes / 1024 ** 2, 2],
-            default => [$bytes / 1024 ** 3, 3],
+            $bytes < 1024 ** 4 => [$bytes / 1024 ** 3, 3],
+            default => [$bytes / 1024 ** 4, 4],
         };
 
         $units = [
-            'en' => ['B', 'kB', 'MB', 'GB'],
-            'et' => ['B', 'kB', 'MB', 'GB'],
-            'ru' => ['Б', 'кБ', 'МБ', 'ГБ'],
+            'en' => ['B', 'kB', 'MB', 'GB', 'TB'],
+            'et' => ['B', 'kB', 'MB', 'GB', 'TB'],
+            'ru' => ['Б', 'кБ', 'МБ', 'ГБ', 'ТБ'],
         ][$lang];
         [$decimal, $group, $minGrouping] = [
             'en' => ['.', ',', 4],
@@ -90,8 +93,9 @@ class Tedi
         $integer = strlen((string) $whole) >= $minGrouping ? number_format($whole, 0, '', $group) : (string) $whole;
         $number = $integer.($fraction ? $decimal.$fraction : '');
 
-        // Narrow bytes: no space in English, a plain space elsewhere.
-        $separator = $unit === 0 && $lang === 'en' ? '' : ' ';
+        // Intl's space everywhere, except narrow English bytes, which Intl
+        // writes without one and upstream joins with a no-break space.
+        $separator = $unit === 0 && $lang === 'en' ? "\u{00A0}" : ' ';
 
         return $number.$separator.$units[$unit];
     }
@@ -196,17 +200,18 @@ class Tedi
     /**
      * Resolve a TEDI max-width value to a CSS length.
      *
-     * Port of resolveMaxWidth() in react/src/tedi/components/layout/top-nav/top-nav.tsx,
-     * against BREAKPOINT_WIDTHS. A breakpoint name becomes that breakpoint's
+     * Port of `resolvedMaxWidth()` in
+     * angular/src/tedi/components/layout/top-nav/top-nav.component.ts, against
+     * BREAKPOINTS (Angular 11.0.0). A breakpoint name becomes that breakpoint's
      * min-width, a bare number becomes px, anything else passes through, and
-     * 'none' / 0 / null mean "no constraint" and return null.
+     * 'none' / 0 / 'xs' / null mean "no constraint" and return null.
      *
      * It lives here rather than in a template because <tedi:top-nav> and
      * <tedi:top-nav-submenu> both need the same answer for the same input.
      */
     public static function maxWidth(mixed $value): ?string
     {
-        // BREAKPOINT_WIDTHS, react/src/tedi/helpers.
+        // BREAKPOINTS, angular/src/tedi/services/breakpoint/breakpoint.service.ts.
         $breakpoints = [
             'sm' => '36rem',
             'md' => '48rem',
@@ -215,7 +220,7 @@ class Tedi
             'xxl' => '87.5rem',
         ];
 
-        if ($value === null || $value === 'none' || $value === 0 || $value === '0') {
+        if ($value === null || $value === 'none' || $value === 'xs' || (is_numeric($value) && (float) $value === 0.0)) {
             return null;
         }
 
@@ -224,6 +229,28 @@ class Tedi
         }
 
         if (is_numeric($value)) {
+            return $value.'px';
+        }
+
+        return (string) $value;
+    }
+
+    /**
+     * Resolve tedi:footer's `maxWidth` to a CSS length.
+     *
+     * Port of `maxWidthValue` in angular/src/tedi/components/layout/footer/footer.component.ts:
+     * null and '' mean no cap, numbers and number-only strings are pixels, any
+     * other string is used as a CSS length. Unlike maxWidth() above there are
+     * no breakpoint names. It lives here because tedi:footer and
+     * tedi:footer.bottom both need the same answer for the same input.
+     */
+    public static function footerMaxWidth(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (is_int($value) || is_float($value) || preg_match('/^\d+(\.\d+)?$/', (string) $value)) {
             return $value.'px';
         }
 

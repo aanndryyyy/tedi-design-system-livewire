@@ -1,99 +1,103 @@
 {{--
     TEDI SideNav (root).
     Port of angular/src/tedi/components/layout/sidenav/sidenav.component.{ts,html}
+    and angular/src/tedi/services/sidenav/sidenav.service.ts (Angular 11.0.0).
 
     Angular's selector is the attribute form `nav[tedi-sidenav]`, so the root is
-    a literal `<nav tedi-sidenav>` (CONVENTIONS.md §4's element/attribute
-    selector rule).
+    a literal `<nav tedi-sidenav>` (CONVENTIONS.md §4). Since Angular 11 the nav
+    hosts arbitrary content: the items go in `tedi:sidenav.list`
+    (`ul[tedi-sidenav-list]`), beside an optional `tedi:sidenav.header` and
+    `tedi:sidenav.footer`.
 
-    STATE: Angular drives everything through the injectable `SideNavService`
-    (`isCollapsed`, `isMobile`, `isMobileOpen`, `isMobileItemOpen`, plus a
-    registry of every `tedi-sidenav-item`). A service is not portable, so per
-    CONVENTIONS.md §5 each signal becomes an explicit prop here, and per §8 an
-    inline Alpine layer is added on top so the collapse/mobile toggles actually
-    work. A consumer who strips the JS still gets the correct static markup —
-    every class the props imply is in the real `class` attribute, and the
-    Alpine bindings (which per §4 are written *after* `$attributes->class()`)
-    only flip them afterwards.
+    STATE. Upstream's root `SideNavService` becomes the `tediSidenav` Alpine
+    scope on this element (resources/js/src/sidenav.js): collapse, the open
+    items and 3rd levels, the mobile drawer, the secondary sidenav. Items and
+    dropdown items are descendants and use it through Alpine's data stack; the
+    toggle and the overlay are siblings and use window events (see the JS).
+    The server renders the state the props describe, with every class in the
+    real `class` attribute (§8); Alpine takes over from there.
 
-    - `collapsed`      ← SideNavService.isCollapsed()
-    - `mobile`         ← SideNavService.isMobile()      (see §7 note below)
-    - `mobileOpen`     ← SideNavService.isMobileOpen()
-    - `mobileItemOpen` ← SideNavService.isMobileItemOpen()
+    - `isMobile()` is the `mobile` prop: Angular computes it from
+      `BreakpointService` and `desktopBreakpoint`, which a server render cannot
+      (§7 #1). `desktopBreakpoint` is therefore not declared.
+    - `isCollapsed()` starts as `collapsible && default-collapsed` (never while
+      mobile) and is then Alpine's.
+    - `isMobileOpen()` starts as `mobile-open`.
+    - Which items start open follows upstream's seeding: on the expanded
+      desktop nav an item opens when `default-open` says so, or else when it or
+      a dropdown item under it is `selected`; in a mobile drawer that starts
+      open, the levels down to the selected dropdown item are drilled open
+      (`openSelectedLevel()`). `isMobileItemOpen()`,
+      `isMobileDropdownItemOpen()` and the back button's parent text are read
+      back from what the items rendered (View\SidenavMarkers), because the
+      items render before this template does.
 
-    `mobile` is the §7 #1 translation of `isMobile()`, which Angular computes
-    from `BreakpointService` at runtime. Blade has no viewport, so the mobile
-    branch is an explicit opt-in prop. Angular's `desktopBreakpoint` input is
-    therefore NOT declared at all (§7 #1's ruling on inert breakpoint props) —
-    passing it leaves a visible stray attribute rather than a silent no-op.
+    COLLAPSING IN THE BROWSER. Upstream re-renders the items when the nav
+    collapses (tooltips, a linked parent turning into a button, the secondary
+    sidenav's header). A collapsible nav's items therefore render both the
+    expanded and the collapsed branch, and Alpine shows the one that applies;
+    a nav without `collapsible` can never collapse, so its items render only
+    the expanded markup. The same holds for the mobile drill-down: a mobile
+    item renders both its trigger and the heading it becomes when opened.
 
-    Angular's effect that forces `isCollapsed` back to false while `isMobile()`
-    is ported as the `! $mobile` guard on the `--collapsed` class, in both the
-    static list and the Alpine binding.
-
-    `<tedi:sidenav.toggle>` and `<tedi:sidenav.overlay>` are DOM *siblings* of
-    this element (that is how the Angular stories place them), so they cannot
-    reach this scope through Alpine nesting or `@aware`. They talk to it with
-    two window events, mirroring the fact that upstream's service is an
-    application-wide singleton — several sidenavs on one page therefore share
-    the toggle, exactly as they would in Angular:
-
-    - `tedi-sidenav:toggle`    `{ open: bool }` — the mobile drawer state.
-    - `tedi-sidenav:close-all`                  — collapse every item dropdown
-                                                  (`handleGoToMainMenu()`).
-
-    Items ARE descendants, so they read/write this scope directly through
-    Alpine's merged data stack (`$data.tediSidenavItemToggled`, …).
-
-    MOBILE DRAWER (Angular 8+): the mobile nav now overlays the page instead of
-    squishing it — `.tedi-sidenav--mobile` is `position: fixed`, and upstream
-    binds `style.top` to `SideNavService.drawerTop()`, the bottom edge of the
-    `<header>` that holds the toggle (or of the toggle itself). Here
-    `tedi:sidenav.toggle` measures that edge and sends it as `top` on the
-    `tedi-sidenav:toggle` event; this nav and the overlay bind it as an inline
-    `top` while the drawer is open. Upstream re-measures with a
-    `ResizeObserver` on the header; the toggle re-measures on window resize
-    instead, so a header that changes height without the window resizing keeps
-    the old offset until the next toggle or resize. While the drawer is open the
-    page behind it is scroll-locked (`body { overflow: hidden }`), restoring the
-    previous value on close or teardown, as upstream's effect does.
-
-    FOCUS TRAP (Angular 10.0.0-rc.26, #916): while the mobile drawer is open,
-    focus moves into it and Tab wraps inside it, the page behind it (except
-    the toggle, the overlay, the toast container and the announcer regions) is
-    `inert`, Escape closes it, and closing it returns focus to the toggle.
-    The state lives in `tediSidenav` (resources/js/src/sidenav.js), so the
-    sidenav needs the `@tediScripts` bundle; the property names the items read
-    are unchanged.
-
-    NOT PORTED: `handleBackToMainMenu()`'s focus restoration to the previously
-    open item, and the item-registry itself — the same focus-management
-    exclusion the overlay components make (CONVENTIONS.md §11).
+    `aria-label` is a plain attribute (upstream's `ariaLabel` input and the
+    static attribute both end up as the attribute).
 --}}
 @props([
-    /** Show dividers between items. */
-    'dividers' => true,
-    /** small|medium|large — size of navigation item. */
-    'size' => 'large',
-    /** Is navigation collapsible in desktop? Renders the collapse button. */
+    /** Draws a divider line between items. */
+    'divided' => true,
+    /** default|medium|compact — density of the items on desktop (72/56/40px). The mobile menu has its own. */
+    'density' => 'default',
+    /** default|small — text size of the items on desktop; `small` applies to `medium` and `compact` only. */
+    'textSize' => 'default',
+    /** Is navigation collapsible in desktop? */
     'collapsible' => false,
-    /** SideNavService.isCollapsed() as an explicit prop (§5). Ignored while `mobile`. */
-    'collapsed' => false,
+    /** Whether the nav starts collapsed on desktop; needs `collapsible`. */
+    'defaultCollapsed' => false,
+    /** Shows icons only while collapsed, without the item labels. */
+    'collapsedIconsOnly' => false,
+    /** Shows an item's icon in the heading of its mobile subitem view. */
+    'showMobileHeadingIcon' => false,
+    /** 0|100|200|300 — ms the pointer stays on a collapsed rail item before its tooltip opens. */
+    'tooltipDelay' => 300,
+    /** Dims the page behind an open secondary sidenav. */
+    'showSecondaryOverlay' => true,
+    /** Text of the mobile "back to main menu" button; defaults to the translation. */
+    'backToMainMenuLabel' => null,
+    /** Text of the mobile "back to parent menu" button; defaults to the parent item's text. */
+    'backToParentMenuLabel' => null,
     /** SideNavService.isMobile() as an explicit prop (§5/§7 — no viewport at render time). */
     'mobile' => false,
-    /** SideNavService.isMobileOpen() — is the mobile drawer open? */
+    /** SideNavService.isMobileOpen() — does the mobile drawer start open? */
     'mobileOpen' => false,
-    /** SideNavService.isMobileItemOpen() — is a sub-menu drilled into on mobile? */
-    'mobileItemOpen' => false,
 ])
 
 @php
-    $isCollapsed = $collapsed && ! $mobile;
-    // 'toggle' | tediTranslate: !isCollapsed(). Upstream's `toggle` key does not
-    // exist in translations.ts, so Angular renders the raw key here; the port
-    // uses the sidenav.toggle.{true,false} pair, which carries the intended text.
-    $collapseLabelOpen = __('tedi::tedi.sidenav.toggle.false');
-    $collapseLabelClose = __('tedi::tedi.sidenav.toggle.true');
+    use Tedi\Livewire\View\SidenavMarkers;
+
+    $isCollapsed = $collapsible && $defaultCollapsed && ! $mobile;
+    $isDrawerOpen = $mobile && $mobileOpen;
+
+    $html = (string) $slot;
+
+    // openItemText(): the items that render open report their text.
+    $openItemText = '';
+    while (($report = SidenavMarkers::take('open-item', $html)) !== null) {
+        $openItemText = $openItemText !== '' ? $openItemText : (string) ($report['text'] ?? '');
+    }
+
+    $mobileItemOpen = $mobile && SidenavMarkers::hasClass($html, 'tedi-sidenav-dropdown--open');
+    $mobileDropdownItemOpen = $mobile && SidenavMarkers::hasClass($html, 'tedi-sidenav-dropdown-parent--open');
+    $hasHeader = SidenavMarkers::hasClass($html, 'tedi-sidenav-header');
+
+    // Items rendered before the open one could not know to hide.
+    $html = SidenavMarkers::fill('hidden', $html, $mobileItemOpen ? 'tedi-sidenav-item--hidden' : '');
+
+    $showFloatingCollapse = ! $hasHeader || $isCollapsed;
+
+    $backToMainText = $backToMainMenuLabel ?: __('tedi::tedi.sidenav.backToMainMenu');
+
+    $collapseLabel = fn (bool $collapsed) => __('tedi::tedi.sidenav.collapse.'.($collapsed ? 'true' : 'false'));
 @endphp
 
 <nav
@@ -101,66 +105,99 @@
     {{ $attributes->class([
         'tedi-sidenav',
         'no-print',
-        'tedi-sidenav--'.$size,
-        'tedi-sidenav--dividers' => $dividers,
+        'tedi-sidenav--'.($mobile ? 'default' : $density),
+        'tedi-sidenav--text-small' => ! $mobile && $textSize === 'small',
+        'tedi-sidenav--divided' => $divided,
         'tedi-sidenav--collapsed' => $isCollapsed,
+        'tedi-sidenav--icons-only' => $isCollapsed && $collapsedIconsOnly,
         'tedi-sidenav--mobile' => $mobile,
         'tedi-sidenav--mobile-item-open' => $mobileItemOpen,
-        'tedi-sidenav--hidden' => $mobile && ! $mobileOpen,
+        'tedi-sidenav--mobile-dropdown-item-open' => $mobileDropdownItemOpen,
+        'tedi-sidenav--hidden' => $mobile && ! $isDrawerOpen,
     ]) }}
     x-data="tediSidenav({
+        collapsible: @js((bool) $collapsible),
         collapsed: @js($isCollapsed),
         mobile: @js((bool) $mobile),
         mobileOpen: @js((bool) $mobileOpen),
-        mobileItemOpen: @js((bool) $mobileItemOpen),
+        showSecondaryOverlay: @js((bool) $showSecondaryOverlay),
     })"
-    x-on:tedi-sidenav:toggle.window="tediSidenavMobileOpen = $event.detail.open; tediSidenavDrawerTop = $event.detail.top ?? null"
-    x-effect="tediSidenavLockScroll(tediSidenavDrawerOpen); tediSidenavTrapFocus(tediSidenavDrawerOpen)"
+    x-effect="tediSidenavBroadcast()"
     x-bind:style="{ top: tediSidenavDrawerOpen && tediSidenavDrawerTop !== null ? tediSidenavDrawerTop + 'px' : '' }"
-    x-on:tedi-sidenav:close-all.window="tediSidenavOpenCount = 0"
     x-bind:class="{
-        'tedi-sidenav--collapsed': {{ $mobile ? 'false' : 'true' }} && tediSidenavCollapsed,
+        'tedi-sidenav--collapsed': tediSidenavCollapsed,
+        'tedi-sidenav--icons-only': tediSidenavCollapsed && @js((bool) $collapsedIconsOnly),
         'tedi-sidenav--mobile-item-open': tediSidenavMobileItemOpen,
-        'tedi-sidenav--hidden': {{ $mobile ? 'true' : 'false' }} && ! tediSidenavDrawerOpen,
+        'tedi-sidenav--mobile-dropdown-item-open': tediSidenavMobileDropdownItemOpen,
+        'tedi-sidenav--hidden': tediSidenavMobile && ! tediSidenavDrawerOpen,
     }"
 >
     @if (! $mobile && $collapsible)
-        <button
-            type="button"
-            class="tedi-sidenav__collapse"
-            aria-label="{{ $isCollapsed ? $collapseLabelOpen : $collapseLabelClose }}"
-            x-on:click="tediSidenavCollapsed = ! tediSidenavCollapsed; tediSidenavCloseAll()"
-            x-bind:aria-label="tediSidenavCollapsed ? @js($collapseLabelOpen) : @js($collapseLabelClose)"
+        {{--
+            Upstream @ifs the floating button on `(!hasHeader() || isCollapsed())
+            && !isSecondaryOpen()`; it is x-shown here so the browser-side
+            collapse can bring it back.
+        --}}
+        <tedi:tooltip
+            position="right"
+            open-with="hover"
+            :track-position="true"
+            x-show="(! {{ $hasHeader ? 'true' : 'false' }} || tediSidenavCollapsed) && ! tediSidenavSecondaryOpen"
+            :style="$showFloatingCollapse ? null : 'display: none'"
         >
-            <tedi:icon
-                :name="$isCollapsed ? 'left_panel_open' : 'right_panel_open'"
-                color="brand"
-                x-text="tediSidenavCollapsed ? 'left_panel_open' : 'right_panel_open'"
-            />
-        </button>
+            <tedi:tooltip-trigger :interactive="false" class="tedi-sidenav__collapse-anchor">
+                <button
+                    type="button"
+                    class="tedi-sidenav__collapse"
+                    aria-label="{{ $collapseLabel($isCollapsed) }}"
+                    x-bind:aria-label="tediSidenavCollapsed ? @js($collapseLabel(true)) : @js($collapseLabel(false))"
+                    x-on:click="tediSidenavToggleCollapse()"
+                    x-on:focusin="if (! $event.target.matches(':focus-visible')) $event.stopPropagation()"
+                >
+                    <tedi:icon
+                        :name="$isCollapsed ? 'left_panel_open' : 'right_panel_open'"
+                        color="brand"
+                        :size="18"
+                        x-text="tediSidenavCollapsed ? 'left_panel_open' : 'right_panel_open'"
+                    />
+                </button>
+            </tedi:tooltip-trigger>
+            <tedi:tooltip-content x-text="tediSidenavCollapsed ? {{ \Illuminate\Support\Js::from($collapseLabel(true)) }} : {{ \Illuminate\Support\Js::from($collapseLabel(false)) }}">{{ $collapseLabel($isCollapsed) }}</tedi:tooltip-content>
+        </tedi:tooltip>
     @endif
 
     @if ($mobile)
         {{--
-            Angular structurally @ifs this button on isMobileItemOpen(). Keeping
-            it in the DOM behind x-show is what CONVENTIONS.md §8 requires so its
-            real class list is assertable; it is emitted only in the mobile
-            branch, so the desktop DOM stays identical to Angular's.
+            Upstream @ifs both back buttons on isMobileItemOpen() /
+            isMobileDropdownItemOpen(). They are x-shown here, in the mobile
+            branch only, so the desktop DOM stays upstream's.
         --}}
         <button
             type="button"
             class="tedi-sidenav-back"
-            style="display: none"
-            x-cloak
             x-show="tediSidenavMobileItemOpen"
-            x-on:click="tediSidenavCloseAll()"
+            x-on:click="tediSidenavBackToMain()"
+            @unless ($mobileItemOpen) style="display: none" @endunless
         >
             <tedi:icon name="arrow_back" color="white" />
-            {{ __('tedi::tedi.sidenav.backToMainMenu') }}
+            {{ $backToMainText }}
+        </button>
+        <button
+            type="button"
+            class="tedi-sidenav-back"
+            x-show="tediSidenavMobileDropdownItemOpen"
+            x-on:click="tediSidenavBackToParent()"
+            @unless ($mobileDropdownItemOpen) style="display: none" @endunless
+        >
+            <tedi:icon name="arrow_back" color="white" />
+            @if (! $backToParentMenuLabel)
+                <span class="tedi-sidenav-back__prefix">{{ __('tedi::tedi.sidenav.back') }}, </span>
+                <span x-text="tediSidenavOpenItemText">{{ $openItemText }}</span>
+            @else
+                {{ $backToParentMenuLabel }}
+            @endif
         </button>
     @endif
 
-    <ul class="tedi-sidenav__list">
-        {{ $slot }}
-    </ul>
+    {{ new \Illuminate\Support\HtmlString($html) }}
 </nav>

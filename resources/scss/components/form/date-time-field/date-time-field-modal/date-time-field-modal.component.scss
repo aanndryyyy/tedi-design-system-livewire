@@ -1,0 +1,181 @@
+@use "@tedi-design-system/core/bootstrap-utility/breakpoints";
+@use "../date-time-field-mixins" as dtf;
+
+.tedi-date-time-field-modal {
+  --_tedi-modal-body-padding: 0;
+
+  // Calendar and time picker sit side-by-side on wider screens and stack (time
+  // below calendar) once the row no longer fits — the modal itself shrink-wraps
+  // this content (see `width: "fit-content"` in date-time-field.component.ts).
+  //
+  // `.tedi-modal-dialog .tedi-modal-content` (modal.component.scss) forces a
+  // column layout with a large gap; the selector below (ancestor + compound
+  // classes) outweighs it so the row layout and the tight, separator-driven
+  // spacing win.
+  .tedi-date-time-field-modal__content.tedi-modal-content {
+    flex-direction: row;
+    gap: 0;
+    align-items: stretch;
+
+    @include breakpoints.media-breakpoint-down(md) {
+      flex-direction: column;
+      align-items: center;
+    }
+  }
+
+  // Range: stack the calendar over the two ends. Side-mounting the two time
+  // pickers left the calendar with a tall empty gap and overflowed into a
+  // horizontal scroll on tablet, and the calendar↔time link was lost. Stacking
+  // keeps the ends grouped as a set beneath the shared calendar.
+  .tedi-date-time-field-modal__content--range.tedi-modal-content {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .tedi-date-time-field-modal__content--single-month.tedi-modal-content {
+    @include breakpoints.media-breakpoint-up(md) {
+      flex-direction: row;
+      align-items: stretch;
+    }
+  }
+
+  &__calendar {
+    flex-shrink: 0;
+  }
+
+  // The separator only makes sense while the calendar and time picker sit
+  // side-by-side. Once they stack, hide it — a horizontal line plus its padding
+  // just adds dead space between the two.
+  &__separator {
+    display: flex;
+    flex-shrink: 0;
+    align-items: stretch;
+    padding: var(--card-padding-md-default) var(--separator-spacing-x-01);
+
+    @include breakpoints.media-breakpoint-down(md) {
+      display: none;
+    }
+  }
+
+  &__separator-line {
+    width: var(--tedi-borders-01);
+    background: var(--general-border-primary);
+  }
+
+  // The vertical separator belongs to the single side-by-side layout; range
+  // stacks vertically, so the two ends carry their own top divider instead.
+  &__content--range &__separator {
+    display: none;
+  }
+
+  &__times {
+    display: flex;
+    gap: var(--layout-grid-gutters-04);
+    justify-content: center;
+
+    @include breakpoints.media-breakpoint-down(md) {
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+    }
+  }
+
+  &__content--range &__times {
+    align-self: stretch;
+    padding-top: var(--card-padding-md-default);
+    border-top: var(--tedi-borders-01) solid var(--general-border-primary);
+  }
+
+  &__content--single-month {
+    @include breakpoints.media-breakpoint-up(md) {
+      .tedi-date-time-field-modal__separator {
+        display: flex;
+      }
+
+      .tedi-date-time-field-modal__times {
+        flex-direction: column;
+        gap: 0;
+        width: var(--tedi-containers-03);
+        padding-top: 0;
+        border-top: none;
+      }
+    }
+  }
+
+  &__content--step &__times {
+    flex-direction: column;
+    gap: 0;
+    width: var(--tedi-containers-03);
+    max-width: 100%;
+  }
+
+  // Two-month range: the ends sit side by side at the width the calendar step
+  // had, so the modal doesn't jump in size between the steps.
+  &__content--wide-step &__times {
+    @include breakpoints.media-breakpoint-up(md) {
+      flex-direction: row;
+      width: var(--_tedi-date-time-field-modal-step-width);
+    }
+  }
+
+  &__times &__time {
+    flex: 1 1 0;
+    align-self: stretch;
+  }
+
+  // A definite width for the slot grid to fit its columns into.
+  &__content > &__time {
+    width: var(--tedi-containers-03);
+    max-width: 100%;
+  }
+
+  &__times &__native-time {
+    max-width: none;
+  }
+
+  &__times .tedi-time-picker--scroll {
+    @include dtf.stacked-scroll-picker;
+  }
+
+  &__back {
+    margin-right: auto;
+  }
+
+  &__time-header {
+    @include dtf.range-time-header;
+  }
+
+  // Before a date is picked there is no date to sit opposite the heading.
+  &__time-header--centered {
+    justify-content: center;
+  }
+
+  &__time-header &__heading {
+    padding: 0;
+  }
+
+  &__date {
+    @include dtf.range-date;
+  }
+
+  &__time {
+    @include dtf.time-panel;
+  }
+
+  &__native-time {
+    @include dtf.native-time;
+  }
+
+  &__heading {
+    @include dtf.time-heading;
+  }
+
+  .tedi-time-picker--slots {
+    align-self: stretch;
+    width: auto;
+  }
+
+  .tedi-time-picker__grid {
+    @include dtf.slot-grid;
+  }
+}

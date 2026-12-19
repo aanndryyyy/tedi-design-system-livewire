@@ -240,8 +240,9 @@ class TooltipComponentsTest extends TestCase
 
         // On the synthesized text span, mirroring Angular, and NOT on the
         // tedi-tooltip-trigger element itself.
+        // Angular 11: only while open.
         $this->assertMatchesRegularExpression(
-            '/<span[^>]*class="tedi-tooltip-trigger__text[^"]*"[^>]*aria-describedby="tip-1"/s', $html
+            '/<span[^>]*class="tedi-tooltip-trigger__text[^"]*"[^>]*x-bind:aria-describedby="open \? \'tip-1\' : null"/s', $html
         );
         $this->assertDoesNotMatchRegularExpression(
             '/<tedi-tooltip-trigger[^>]*aria-describedby/s', $html
@@ -251,11 +252,12 @@ class TooltipComponentsTest extends TestCase
     public function test_text_trigger_span_points_at_the_description_id_from_the_tooltip(): void
     {
         $html = $this->tooltip('description-id="tip-2"', ':text="true"');
-        $this->assertStringContainsString('aria-describedby="tip-2"', $html);
+        $this->assertStringContainsString("x-bind:aria-describedby=\"open ? 'tip-2' : null\"", $html);
+        $this->assertDoesNotMatchRegularExpression('/\saria-describedby=/', $html);
 
         // No id known server-side: bound to the Alpine id the content also uses.
         $html = $this->tooltip('', ':text="true"');
-        $this->assertStringContainsString("x-bind:aria-describedby=\"\$id('tedi-tooltip')\"", $html);
+        $this->assertStringContainsString("x-bind:aria-describedby=\"open ? \$id('tedi-tooltip') : null\"", $html);
         $this->assertStringContainsString("x-bind:id=\"\$id('tedi-tooltip')\"", $html);
     }
 
@@ -267,7 +269,12 @@ class TooltipComponentsTest extends TestCase
         // browser can reach; it is never put on the trigger element itself.
         $this->assertDoesNotMatchRegularExpression('/<tedi-tooltip-trigger[^>]*\saria-describedby=/s', $html);
         $this->assertStringContainsString("const id = 'tip-1';", $html);
-        $this->assertStringContainsString("setAttribute('aria-describedby', id)", $html);
+        // Angular 11: added to the element's own ids only while open, and
+        // removed again on close.
+        $this->assertStringContainsString("filter((token) => token && token !== id)", $html);
+        $this->assertStringContainsString('if (open) ids.push(id);', $html);
+        $this->assertStringContainsString("el.removeAttribute('aria-describedby')", $html);
+        $this->assertStringContainsString("\$watch('open', apply);", $html);
 
         $html = $this->tooltip('', 'described-by="own"');
         $this->assertStringContainsString("const id = 'own';", $html);
@@ -485,7 +492,9 @@ class TooltipComponentsTest extends TestCase
         preg_match('/<tedi-tooltip-content[^>]*id="(tedi-tooltip-[0-9a-f]{8})"[^>]*role="tooltip"/s', $html, $m);
 
         $this->assertNotEmpty($m, 'Expected the content to carry the description id.');
-        $this->assertMatchesRegularExpression('/<button[^>]*aria-describedby="'.$m[1].'"/s', $html);
+        // Angular 11: the trigger adds it while open; nothing is server-rendered.
+        $this->assertDoesNotMatchRegularExpression('/<button[^>]*\saria-describedby=/s', $html);
+        $this->assertStringContainsString("const id = '".$m[1]."';", $html);
         $this->assertStringNotContainsString('sr-only', $html);
     }
 

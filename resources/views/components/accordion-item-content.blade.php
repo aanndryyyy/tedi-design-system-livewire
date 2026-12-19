@@ -11,6 +11,8 @@
 ])
 @props([
     'contentClass' => null,
+    /** Background colour; the same values as tedi:card-content (CardBackground). */
+    'backgroundColor' => null,
 ])
 
 @php
@@ -27,6 +29,7 @@
     {{ $attributes->class([
         'tedi-accordion-item-content',
         'tedi-accordion-item-content--with-icon-card' => (bool) $showIconCard,
+        'tedi-accordion-item-content--background--'.$backgroundColor => (bool) $backgroundColor,
         $contentClass => (bool) $contentClass,
     ]) }}
 >

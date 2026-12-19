@@ -1,0 +1,110 @@
+.tedi-sidenav-footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-grid-gutters-08);
+
+  // TODO(core#189): --navigation-vertical-footer-padding-y and -padding-x once core has them.
+  padding: var(--layout-grid-gutters-12)
+    var(--navigation-vertical-item-padding-left-level-1);
+  margin-top: auto;
+  border-top: var(--separator-thickness-md) solid
+    var(--navigation-vertical-item-border);
+
+  &--sticky {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    background-color: var(--navigation-vertical-item-background-default);
+  }
+}
+
+.tedi-sidenav--mobile .tedi-sidenav-footer {
+  padding-block: var(--layout-grid-gutters-08);
+}
+
+.tedi-sidenav-footer-collapsed {
+  display: none;
+}
+
+.tedi-sidenav--collapsed .tedi-sidenav-footer {
+  padding: 0;
+
+  // `!important`: projected content often carries a display utility class (e.g. `.flex`),
+  // which is itself `!important`.
+  > :not(.tedi-sidenav-footer-collapsed) {
+    display: none !important;
+  }
+
+  &:not(:has(> .tedi-sidenav-footer-collapsed)) {
+    display: none;
+  }
+
+  .tedi-sidenav-footer-collapsed {
+    display: flex;
+  }
+}
+
+.tedi-sidenav--mobile-item-open .tedi-sidenav-footer {
+  display: none;
+}
+
+.tedi-sidenav-footer-collapsed {
+  flex-direction: column;
+  gap: var(--navigation-vertical-item-inner-spacing-sm);
+  align-items: center;
+  width: 100%;
+  min-height: var(--navigation-vertical-item-min-height-large);
+  padding: var(--navigation-vertical-item-padding-y)
+    var(--navigation-vertical-item-padding-x-sm);
+  font-size: var(--navigation-vertical-text-size-sm);
+  line-height: var(--body-regular-line-height);
+  color: var(--navigation-vertical-item-text-default);
+  text-decoration: none;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+
+  &:hover {
+    background: var(--navigation-vertical-item-background-hover);
+  }
+
+  &:focus-visible {
+    outline: var(--_sidenav-focus-ring-band);
+    outline-offset: calc(-2 * var(--tedi-borders-02));
+    background: var(--navigation-vertical-item-background-focus);
+    box-shadow: var(--_sidenav-focus-ring-inset);
+  }
+
+  &__icon {
+    position: relative;
+    display: flex;
+  }
+
+  &__caret {
+    position: absolute;
+    top: 50%;
+    left: calc(100% + var(--layout-grid-gutters-04));
+    transform: translateY(-50%);
+  }
+
+  &__text {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.tedi-sidenav .tedi-sidenav-footer {
+  .tedi-label {
+    color: var(--general-text-white);
+  }
+
+  .tedi-separator {
+    border-color: var(--navigation-vertical-item-border);
+  }
+
+  .tedi-sidenav-group-title__text {
+    padding: var(--layout-grid-gutters-08) 0 var(--layout-grid-gutters-02);
+  }
+}

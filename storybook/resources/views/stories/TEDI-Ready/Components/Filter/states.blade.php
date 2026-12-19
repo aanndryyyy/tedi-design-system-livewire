@@ -1,6 +1,6 @@
 @storybook([
     'name' => 'States',
-    'order' => 6,
+    'order' => 7,
     'status' => 'stable',
     'args' => ['pseudoStates' => [
         'hover' => ['.pseudo-hover .tedi-filter__button'],

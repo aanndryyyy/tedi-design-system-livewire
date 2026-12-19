@@ -501,4 +501,20 @@ class FormToggleSliderComponentsTest extends TestCase
         );
         $this->assertStringContainsString('<div class="tedi-slider"', $html);
     }
+
+    /** Angular 11 (#984): host ids first, then the feedback text id, on the input. */
+    public function test_slider_merges_external_aria_describedby_with_its_feedback(): void
+    {
+        $html = Blade::render('<tedi:slider input-id="vol" aria-describedby="app-error" :feedback-text="[\'text\' => \'Vihje\']" />');
+
+        $this->assertSame(1, substr_count($html, 'aria-describedby='));
+        $this->assertMatchesRegularExpression('/<input[^>]*aria-describedby="app-error vol-feedback"/s', $html);
+    }
+
+    public function test_toggle_puts_external_aria_describedby_on_the_switch(): void
+    {
+        $html = Blade::render('<tedi:toggle aria-describedby="app-hint" />');
+
+        $this->assertMatchesRegularExpression('/<input[^>]*role="switch"[^>]*aria-describedby="app-hint"/s', $html);
+    }
 }

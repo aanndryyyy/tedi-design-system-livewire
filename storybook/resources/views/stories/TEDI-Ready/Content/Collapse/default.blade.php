@@ -11,6 +11,7 @@
         'arrowType' => 'default',
         'size' => 'default',
         'inverted' => false,
+        'underline' => true,
     ],
     'argTypes' => [
         'size' => [
@@ -26,6 +27,13 @@
             'description' => 'Render with inverted colors (white text/icon, tinted state backgrounds) for use on a brand-coloured surface.',
             'table' => [
                 'defaultValue' => ['summary' => 'false'],
+            ],
+        ],
+        'underline' => [
+            'control' => 'boolean',
+            'description' => 'Underlines the toggle text.',
+            'table' => [
+                'defaultValue' => ['summary' => 'true'],
             ],
         ],
         'openText' => [
@@ -75,6 +83,7 @@
     :arrow-type="$arrowType"
     :size="$size"
     :inverted="(bool) $inverted"
+    :underline="(bool) $underline"
 >
     Lorem ipsum dolor sit amet consectetur adipisicing elit. Tempora rerum
     perspiciatis consectetur blanditiis maxime, optio minus amet similique!

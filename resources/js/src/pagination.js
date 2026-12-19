@@ -1,18 +1,18 @@
 // `tediPagination` — the compact pager of `tedi:pagination` below `md`, and
-// its two `pagination-option-picker-modal`s.
+// the `pagination-option-picker` lists of its two sheets.
 //
-// Port of `useCompactPicker`, `openMobilePicker()` / `openPageSizePicker()` in
+// Port of `useCompactPicker` and the picker sheets in
 // `src/tedi/components/navigation/pagination/pagination.component.ts` and of
-// `pagination-option-picker-modal.component.ts`.
+// `pagination-option-picker/pagination-option-picker.component.ts`.
 //
 // `compact` is `isBelowBreakpoint('md')`: "`(min-width: BREAKPOINTS.md rem)`
 // does not match" (see `breakpoint.js`). The template renders both the page
 // list and the compact trigger, and the page-size `<select>` and its trigger,
 // and `x-show`s one of each off it.
 //
-// `picker` names the open modal (`'page'`, `'pageSize'` or null). Each modal's
-// `tediModal` follows it with an `x-effect`, and hands a close of its own
-// (Escape, backdrop, close button) back through `pickerHidden()`.
+// Each picker is a `tediSheet` nested in this scope. The sheet tells this
+// scope when it opens and closes (`pickerShown()` / `pickerHidden()`, from a
+// `$watch` on its `open`), and closes itself when `compact` turns false.
 //
 // The page rows are windowed, as upstream's `cdk-virtual-scroll-viewport`
 // (itemSize 48, minBufferPx 240, maxBufferPx 480): only the rows in view and a
@@ -52,8 +52,6 @@ export function pagination(config) {
 
     return {
         compact: false,
-        /** The open picker modal: 'page', 'pageSize' or null. */
-        picker: null,
         pickerReady: false,
         pickerScroll: 0,
         pickerViewportHeight: 0,
@@ -68,9 +66,6 @@ export function pagination(config) {
             query = window.matchMedia('(min-width: ' + BREAKPOINTS.md + 'rem)');
             onQuery = function () {
                 self.compact = !query.matches;
-                // Upstream closes nothing on a breakpoint change, but the
-                // trigger that opened a picker is gone above md.
-                if (!self.compact) self.picker = null;
             };
             onQuery();
             query.addEventListener('change', onQuery);
@@ -116,16 +111,16 @@ export function pagination(config) {
             return template ? fill(template, page) : String(page);
         },
 
-        // -- the modals ---------------------------------------------------
+        // -- the sheets ---------------------------------------------------
 
-        /** A picker modal has opened: centre the selected row, then reveal. */
-        pickerShown: function (modal, name) {
+        /** A picker sheet has opened: centre the selected row, then reveal. */
+        pickerShown: function (sheet, name) {
             var self = this;
             this.pickerReady = false;
 
             // Before the tick: the spacer has to be its full height by the
             // time the selected row is scrolled to.
-            var source = name === 'page' && modal.querySelector('[data-tedi-pagination-picker]');
+            var source = name === 'page' && sheet.querySelector('[data-tedi-pagination-picker]');
             if (source) {
                 rows = JSON.parse(source.dataset.tediPaginationPicker);
                 this.pickerPage = rows.page;
@@ -133,7 +128,7 @@ export function pagination(config) {
             }
 
             this.$nextTick(function () {
-                var viewport = modal.querySelector('.tedi-pagination-option-picker-modal__viewport');
+                var viewport = sheet.querySelector('.tedi-pagination-option-picker__viewport');
                 if (!viewport) {
                     self.pickerReady = true;
                     return;
@@ -144,8 +139,8 @@ export function pagination(config) {
                 var selected = name === 'page'
                     ? self.pickerPage - 1
                     : Array.prototype.indexOf.call(
-                        viewport.querySelectorAll('.tedi-pagination-option-picker-modal__item'),
-                        viewport.querySelector('.tedi-pagination-option-picker-modal__item--selected')
+                        viewport.querySelectorAll('.tedi-pagination-option-picker__item'),
+                        viewport.querySelector('.tedi-pagination-option-picker__item--selected')
                     );
 
                 var offset = selected < 0
@@ -158,9 +153,8 @@ export function pagination(config) {
             });
         },
 
-        /** A picker modal has closed, by any route. */
-        pickerHidden: function (name) {
-            if (this.picker === name) this.picker = null;
+        /** A picker sheet has closed, by any route. */
+        pickerHidden: function () {
             this.pickerReady = false;
             this.pickerScroll = 0;
         },
@@ -179,7 +173,6 @@ export function pagination(config) {
             }
 
             this.pageSizeLabel = label;
-            this.picker = null;
         },
     };
 }

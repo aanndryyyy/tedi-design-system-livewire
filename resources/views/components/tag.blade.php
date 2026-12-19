@@ -61,7 +61,7 @@
 
     @if ($loading)
         <span class="tedi-tag__spinner-wrapper">
-            <tedi:spinner :size="48" />
+            <tedi:spinner :size="12" />
         </span>
     @elseif ($closable)
         <tedi:closing-button

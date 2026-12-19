@@ -1,0 +1,25 @@
+$first: ":nth-child(1 of .tedi-table-card)";
+$last: ":nth-last-child(1 of .tedi-table-card)";
+
+.tedi-table-card-stack {
+  display: flex;
+  flex-direction: column;
+
+  /* The card above draws the shared border. */
+  > .tedi-table-card:not(#{$first}) > .tedi-table-card__card {
+    border-top: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+
+    --tedi-card-inner-radius-tl: 0;
+    --tedi-card-inner-radius-tr: 0;
+  }
+
+  > .tedi-table-card:not(#{$last}) > .tedi-table-card__card {
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+
+    --tedi-card-inner-radius-br: 0;
+    --tedi-card-inner-radius-bl: 0;
+  }
+}

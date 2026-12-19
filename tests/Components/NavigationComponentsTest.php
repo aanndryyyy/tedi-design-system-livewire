@@ -299,25 +299,36 @@ class NavigationComponentsTest extends TestCase
             'aria-label="3 / 10, Pages"',
             'x-show="compact"',
             'x-cloak',
-            'x-bind:aria-expanded="picker === &#039;page&#039; ? &#039;true&#039; : &#039;false&#039;"',
         ] as $attribute) {
-            $this->assertStringContainsString(str_replace('&#039;', "'", $attribute), $trigger);
+            $this->assertStringContainsString($attribute, $trigger);
         }
+        // tediSheetTrigger: the sheet owns the trigger's aria-expanded.
+        $this->assertStringNotContainsString('x-bind:aria-expanded', $trigger);
+        $this->assertMatchesRegularExpression('/<span\s+data-tedi-contents data-tedi-sheet-trigger x-ref="trigger" x-on:click="activateFromTrigger\(true\)">\s*<button\s+type="button"\s+class="tedi-pagination__mobile-trigger"/', $html);
         $this->assertMatchesRegularExpression('/<span class="tedi-pagination__mobile-trigger-label" aria-hidden="true"><strong>3<\/strong><span>\/<\/span><span>10<\/span><\/span>/', $html);
     }
 
-    /** The page picker: a 360px bottom modal labelled like the nav, its rows built in the browser. */
-    public function test_pagination_page_picker_modal(): void
+    /** The page picker: a sheet labelled like the nav (Angular 11, #977), its rows built in the browser. */
+    public function test_pagination_page_picker_sheet(): void
     {
         $html = Blade::render('<tedi:pagination :page-count="10" :page="3" :page-url="fn (int $p) => \'/list?page=\'.$p" />');
 
-        $modal = $this->tagOf('/<tedi-modal\s[^>]*>/s', $html);
-        $this->assertSame(['tedi-modal', 'tedi-modal--default', 'tedi-modal--center', 'tedi-pagination-option-picker-modal'], $this->classesOf($modal));
-        $this->assertStringContainsString('x-effect="picker === \'page\' ? show() : close()"', $modal);
-        $this->assertStringContainsString('aria-label="Pages"', $this->tagOf('/<div\s+class="tedi-modal__dialog"[^>]*>/s', $html));
-        $this->assertStringContainsString('style="width: 360px; top: auto; bottom: var(--modal-top-margin); transform: translateX(-50%)"', $html);
-        $this->assertMatchesRegularExpression('/<h2>\s*Select page\s*<\/h2>/', $html);
+        $sheet = $this->tagOf('/<div\s+class="tedi-sheet"[^>]*>/s', $html);
+        // Closes when its trigger goes away above md; tells the pager when it opens and closes.
+        $this->assertStringContainsString('x-effect="if (! compact) open = false"', $sheet);
+        $this->assertStringContainsString("x-init=\"\$watch('open', (value) => value ? pickerShown(\$el, 'page') : pickerHidden())\"", $html);
+
+        $panel = $this->tagOf('/<div\s[^>]*role="dialog"[^>]*>/s', $html);
+        // The title names the sheet; the aria-label is upstream's fallback.
+        $this->assertMatchesRegularExpression('/aria-labelledby="tedi-sheet-title-[^"]+"/', $panel);
+        $this->assertMatchesRegularExpression('/<h3[^>]*class="tedi-text--inherit tedi-text--h6 tedi-sheet-header__title"[^>]*>\s*Select page\s*<\/h3>/', $html);
+        $this->assertHasClass('tedi-sheet-header__close', $html, on: 'tedi-closing-button');
+        $this->assertSame(['tedi-sheet-body', 'tedi-sheet-body--no-padding', 'tedi-pagination__picker-body'], $this->classesOf($html, 'tedi-sheet-body'));
+        $this->assertStringContainsString('<tedi-pagination-option-picker class="tedi-pagination-option-picker">', $html);
         $this->assertStringContainsString('--_tedi-pagination-option-picker-count: 10;', $html);
+        $this->assertStringContainsString("'tedi-pagination-option-picker__item--selected': row === pickerPage", $html);
+        $this->assertStringNotContainsString('tedi-modal', $html);
+        $this->assertStringNotContainsString('option-picker-modal', $html);
 
         $sentinel = (string) PHP_INT_MAX;
         $this->assertSame([
@@ -329,6 +340,10 @@ class NavigationComponentsTest extends TestCase
             'pageLabel' => 'Page '.$sentinel,
             'currentPageLabel' => 'Page '.$sentinel,
         ], $this->paginationConfig($html)['picker']);
+
+        // Without a title the sheet is named by the nav label.
+        $untitled = Blade::render('<tedi:pagination :page-count="10" :show-modal-title="false" />');
+        $this->assertStringContainsString('aria-label="Pages"', $this->tagOf('/<div\s[^>]*role="dialog"[^>]*>/s', $untitled));
     }
 
     /** A page-url that does not echo the page back verbatim is called for every page instead. */
@@ -350,7 +365,7 @@ class NavigationComponentsTest extends TestCase
         $this->assertNull($picker['hrefs']);
     }
 
-    public function test_pagination_page_size_compact_trigger_and_modal(): void
+    public function test_pagination_page_size_compact_trigger_and_sheet(): void
     {
         $html = Blade::render('<tedi:pagination :page-count="10" :page="1" :page-size="50" :page-size-options="[10, 25, 50, [\'value\' => 97, \'label\' => \'Kuva kõik\']]" />');
 
@@ -360,33 +375,35 @@ class NavigationComponentsTest extends TestCase
         $this->assertStringContainsString('x-cloak', $trigger);
         $this->assertSame('50', $this->paginationConfig($html)['pageSizeLabel']);
 
-        // The second modal: labelled by the page-size label, one row per option.
-        preg_match_all('/<tedi-modal\s[^>]*>/s', $html, $modals);
-        $this->assertCount(2, $modals[0]);
-        $this->assertStringContainsString('x-effect="picker === \'pageSize\' ? show() : close()"', $modals[0][1]);
-        $this->assertMatchesRegularExpression('/<h2>\s*Results per page\s*<\/h2>/', $html);
+        // The second sheet: labelled by the page-size label, one row per option.
+        preg_match_all('/<div\s+class="tedi-sheet"[^>]*>/s', $html, $sheets);
+        $this->assertCount(2, $sheets[0]);
+        $this->assertStringContainsString("pickerShown(\$el, 'pageSize')", $html);
+        $this->assertMatchesRegularExpression('/>\s*Results per page\s*<\/h3>/', $html);
+        $this->assertMatchesRegularExpression('/<span\s+data-tedi-contents data-tedi-sheet-trigger x-ref="trigger" x-on:click="activateFromTrigger\(true\)">\s*<button\s+type="button"\s+class="tedi-pagination__page-size-trigger"/', $html);
 
-        preg_match_all('/<button\s+type="button"\s+class="tedi-pagination-option-picker-modal__item[^"]*"[^>]*>/s', $html, $rows);
+        preg_match_all('/<button\s+type="button"\s+class="tedi-pagination-option-picker__item[^"]*"[^>]*>/s', $html, $rows);
         $this->assertCount(4, $rows[0]);
-        $this->assertSame(['tedi-pagination-option-picker-modal__item', 'tedi-pagination-option-picker-modal__item--selected'], $this->classesOf($rows[0][2]));
+        $this->assertSame(['tedi-pagination-option-picker__item', 'tedi-pagination-option-picker__item--selected'], $this->classesOf($rows[0][2]));
         $this->assertStringContainsString('aria-current="true"', $rows[0][2]);
         $this->assertStringContainsString('aria-label="Show per page, 50"', $rows[0][2]);
         $this->assertStringContainsString('aria-label="Show per page, Kuva kõik"', $rows[0][3]);
-        $this->assertSame(['tedi-pagination-option-picker-modal__item', 'tedi-pagination-option-picker-modal__item--last'], $this->classesOf($rows[0][3]));
-        $this->assertStringContainsString("selectPageSize('97', 'Kuva kõik')", $html);
+        $this->assertSame(['tedi-pagination-option-picker__item', 'tedi-pagination-option-picker__item--last'], $this->classesOf($rows[0][3]));
+        // selectPageSize(), then the sheet closes (upstream's selectPageSize()).
+        $this->assertStringContainsString("selectPageSize('97', 'Kuva kõik'); close()", $html);
         $this->assertStringContainsString('data-tedi-pagination-page-size', $html);
     }
 
-    /** showModalTitle drops the headings; hidden slots render no modal. */
-    public function test_pagination_picker_modals_follow_the_slots(): void
+    /** showModalTitle drops the titles; hidden slots render no sheet. */
+    public function test_pagination_picker_sheets_follow_the_slots(): void
     {
         $html = Blade::render('<tedi:pagination :page-count="10" :page-size="10" :page-size-options="[10, 25]" :show-modal-title="false" />');
-        $this->assertStringNotContainsString('<h2>', $html);
+        $this->assertStringNotContainsString('tedi-sheet-header__title', $html);
 
-        $modals = fn (string $html) => preg_match_all('/<tedi-modal\s/', $html);
-        $this->assertSame(0, $modals(Blade::render('<tedi:pagination :page-count="1" />')));
-        $this->assertSame(0, $modals(Blade::render('<tedi:pagination :page-count="10" :hide-pager="true" />')));
-        $this->assertSame(1, $modals(Blade::render('<tedi:pagination :page-count="10" :page-size="10" :page-size-options="[10, 25]" :hide-pager="true" />')));
+        $sheets = fn (string $html) => preg_match_all('/<div\s+class="tedi-sheet"/', $html);
+        $this->assertSame(0, $sheets(Blade::render('<tedi:pagination :page-count="1" />')));
+        $this->assertSame(0, $sheets(Blade::render('<tedi:pagination :page-count="10" :hide-pager="true" />')));
+        $this->assertSame(1, $sheets(Blade::render('<tedi:pagination :page-count="10" :page-size="10" :page-size-options="[10, 25]" :hide-pager="true" />')));
     }
 
     public function test_pagination_background_classes(): void

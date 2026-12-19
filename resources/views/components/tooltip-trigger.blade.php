@@ -40,15 +40,21 @@
     `a[href]`, else its first `button, a[href], [tabindex]` descendant, else the
     child itself. It points at the content's `role="tooltip"` element: the
     tooltip's `description-id` (via `@aware`) or Alpine's `$id('tedi-tooltip')`.
-    `described-by` overrides it. On the `:text="true"` span the attribute is
-    rendered directly (or bound, for the Alpine id).
+    `described-by` overrides it. Since Angular 11 the id is there only while
+    the tooltip is open, and is added to the element's own ids rather than
+    replacing them (a `$watch` on `open`). On the `:text="true"` span the
+    attribute is bound (`open ? id : null`).
 
     Livewire's morph removes every attribute the server HTML lacks, and
     `x-init` does not re-run, so the `x-init` also re-applies the attribute
     from Livewire's `morph.updated` hook once morph has patched the resolved
     element (guarded when Livewire is absent), and chains the unregister into
     the tooltip scope's `destroy()`. The `:text="true"` span needs neither:
-    its attribute is in the server HTML, or `x-bind`, which morph re-evaluates.
+    its attribute is an `x-bind`, which morph re-evaluates.
+
+    Angular 11's #1008 (a late `[routerLink]` href drops the synthesized
+    `role="button"` and `--focus`) has nothing to port: those are written by
+    the consumer here (above), not synthesized.
 
     Enter / Space on a non-native trigger (Angular 9, #585): the synthesized
     span, or a consumer `role="button"` element, has no native click on those
@@ -104,8 +110,15 @@
         x-init="(() => {
             const id = {!! $idExpression !!};
             const target = () => { const c = $el.firstElementChild; return ! c ? null : (c.matches('button, a[href]') ? c : (c.querySelector('button, a[href], [tabindex]') ?? c)) };
-            const apply = () => target()?.setAttribute('aria-describedby', id);
+            const apply = () => {
+                const el = target();
+                if (! el) return;
+                const ids = (el.getAttribute('aria-describedby') ?? '').split(/\s+/).filter((token) => token && token !== id);
+                if (open) ids.push(id);
+                ids.length ? el.setAttribute('aria-describedby', ids.join(' ')) : el.removeAttribute('aria-describedby');
+            };
             apply();
+            $watch('open', apply);
             const off = window.Livewire?.hook?.('morph.updated', ({ el }) => { if (el && el === target()) apply() });
             if (typeof off !== 'function') return;
             const hostDestroy = destroy;
@@ -129,7 +142,7 @@
             class="tedi-tooltip-trigger__text tedi-tooltip-trigger--focus"
             tabindex="0"
             role="button"
-            @if ($targetId) aria-describedby="{{ $targetId }}" @else x-bind:aria-describedby="$id('tedi-tooltip')" @endif
+            x-bind:aria-describedby="open ? {!! $idExpression !!} : null"
         >{{ $slot }}</span>
     @else
         {{ $slot }}

@@ -31,3 +31,16 @@
         @endforeach
     </tedi:sheet-content>
 </tedi:sheet>
+<tedi:sheet-group class="flex gap-3">
+    @foreach (['default', 'brand'] as $variant)
+        <tedi:sheet open collapsed>
+            <tedi:sheet-trigger :toggle="false"><tedi:button>Ava</tedi:button></tedi:sheet-trigger>
+            <tedi:sheet-content>
+                <tedi:sheet-header title="Mõõtmine" :variant="$variant" title-position="center" collapsible close-button docked-close-button>
+                    <x-slot:end>E</x-slot:end>
+                </tedi:sheet-header>
+                <tedi:sheet-body>Sisu</tedi:sheet-body>
+            </tedi:sheet-content>
+        </tedi:sheet>
+    @endforeach
+</tedi:sheet-group>

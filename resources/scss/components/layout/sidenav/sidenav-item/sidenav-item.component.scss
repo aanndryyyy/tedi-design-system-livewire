@@ -1,3 +1,31 @@
+@use "../sidenav-secondary" as secondary;
+
+.tedi-sidenav-dropdown-wrapper {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--_sidenav-transition-duration) ease;
+
+  &:has(.tedi-sidenav-dropdown--open) {
+    grid-template-rows: 1fr;
+  }
+}
+
+.tedi-sidenav-dropdown-wrapper--secondary {
+  @include secondary.panel;
+
+  &.tedi-sidenav-dropdown-wrapper--open {
+    display: flex;
+  }
+
+  .tedi-sidenav-item__panel-header {
+    @include secondary.header;
+  }
+
+  .tedi-sidenav-item__panel-title {
+    @include secondary.title;
+  }
+}
+
 .tedi-sidenav-item {
   position: relative;
   display: flex;
@@ -10,8 +38,18 @@
   }
 
   &--selected {
-    .tedi-sidenav-item__trigger {
-      background: var(--navigation-vertical-item-background-active);
+    .tedi-sidenav-item__trigger,
+    .tedi-sidenav-item__trigger:has(> .tedi-sidenav-item__caret-button) {
+      &,
+      &:hover,
+      &:has(> .tedi-sidenav-item__title:focus-visible) {
+        background: var(--navigation-vertical-item-background-active);
+      }
+
+      > .tedi-sidenav-item__title:not(:only-child):hover,
+      > .tedi-sidenav-item__caret-button:hover {
+        background: var(--_sidenav-item-background-selected-hover);
+      }
     }
 
     .tedi-sidenav-item__text {
@@ -20,7 +58,7 @@
   }
 
   &__trigger {
-    --_gap: var(--navigation-vertical-item-inner-spacing);
+    --_gap: var(--_sidenav-item-gap);
 
     position: relative;
     display: flex;
@@ -32,8 +70,56 @@
       background: var(--navigation-vertical-item-background-hover);
     }
 
-    &:has(> .tedi-sidenav-item__caret-button:hover) {
-      background: transparent;
+    &:has(> .tedi-sidenav-item__title:focus-visible) {
+      z-index: 1;
+      outline: var(--_sidenav-focus-ring-band);
+      outline-offset: calc(-2 * var(--tedi-borders-02));
+      background: var(--navigation-vertical-item-background-focus);
+      box-shadow: var(--_sidenav-focus-ring-inset);
+    }
+
+    &:has(> .tedi-sidenav-item__caret-button) {
+      --_link-min-height: calc(
+        1.5rem + 2 * var(--_sidenav-item-link-padding-y)
+      );
+
+      // TODO(core#189): --navigation-vertical-item-link-inner-spacing once core has it.
+      gap: var(--layout-grid-gutters-04);
+      padding: calc(
+          (var(--_sidenav-item-min-height) - var(--_link-min-height)) / 2
+        )
+        var(--layout-grid-gutters-08);
+      cursor: default;
+
+      &,
+      &:hover,
+      &:has(> .tedi-sidenav-item__title:focus-visible) {
+        outline: none;
+        background: transparent;
+        box-shadow: none;
+      }
+
+      > .tedi-sidenav-item__title {
+        flex: 1;
+        width: auto;
+        min-width: 0;
+        max-width: none;
+        min-height: var(--_link-min-height);
+        padding: var(--_sidenav-item-link-padding-y)
+          var(--_sidenav-item-link-padding-right)
+          var(--_sidenav-item-link-padding-y) var(--layout-grid-gutters-08);
+        border-radius: var(--button-radius-sm);
+
+        &:hover {
+          background: var(--navigation-vertical-item-background-hover);
+        }
+
+        &:focus-visible {
+          outline: var(--_sidenav-focus-ring-band);
+          outline-offset: calc(-2 * var(--tedi-borders-02));
+          box-shadow: var(--_sidenav-focus-ring-inset);
+        }
+      }
     }
   }
 
@@ -46,6 +132,7 @@
     padding: var(--_sidenav-item-padding-y) var(--_sidenav-item-padding-right)
       var(--_sidenav-item-padding-y) var(--_sidenav-item-padding-left);
     font-size: inherit;
+    line-height: inherit;
     color: var(--navigation-vertical-item-text-default);
     text-align: start;
     text-decoration: none;
@@ -54,11 +141,7 @@
     border: 0;
 
     &:focus-visible {
-      position: relative;
-      z-index: 1;
       outline: none;
-      background: var(--navigation-vertical-item-background-focus);
-      box-shadow: var(--_sidenav-focus-ring);
     }
 
     &:not(:only-child) {
@@ -77,34 +160,31 @@
 
   &__caret-button {
     display: flex;
-    place-items: center center;
-    min-height: var(--_sidenav-item-min-height);
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: var(--_sidenav-item-caret-button-size);
     padding: 0;
     font-size: inherit;
     cursor: pointer;
     background: transparent;
     border: 0;
+    border-radius: var(--button-radius-sm);
 
     &:hover {
-      .tedi-sidenav-item__caret-container {
-        background-color: var(
-          --navigation-vertical-item-background-arrow-button-active
-        );
-      }
+      background-color: var(--navigation-vertical-item-background-hover);
+    }
+
+    &:active {
+      background-color: var(--navigation-vertical-item-background-active);
     }
 
     &:focus-visible {
       position: relative;
       z-index: 1;
-      outline: none;
-
-      .tedi-sidenav-item__caret-container {
-        box-shadow: var(--_sidenav-focus-ring);
-      }
-    }
-
-    &:last-child {
-      padding-right: var(--_sidenav-item-padding-right);
+      outline: var(--_sidenav-focus-ring-band);
+      outline-offset: calc(-2 * var(--tedi-borders-02));
+      box-shadow: var(--_sidenav-focus-ring-inset);
     }
   }
 
@@ -120,10 +200,14 @@
   &__caret {
     margin-left: auto;
     font-size: var(--_sidenav-item-caret-size) !important;
-    transition: transform var(--_sidenav-transition-duration) ease;
+    transition: transform 0.2s ease-in-out;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
 
     &[data-open="true"] {
-      transform: rotate(180deg);
+      transform: rotate(-180deg);
     }
   }
 
@@ -134,7 +218,14 @@
     animation: enable-wrap 0s var(--_sidenav-transition-duration) forwards;
   }
 
+  &__collapsed-label {
+    display: none;
+  }
+
   &__link {
+    display: flex;
+    gap: var(--_sidenav-item-gap);
+    align-items: center;
     padding: var(--_sidenav-item-padding-y) var(--_sidenav-item-padding-right)
       var(--_sidenav-item-padding-y) var(--_sidenav-item-padding-left);
     color: var(--navigation-vertical-item-text-default);
@@ -147,9 +238,10 @@
     &:focus-visible {
       position: relative;
       z-index: 1;
-      outline: none;
+      outline: var(--_sidenav-focus-ring-band);
+      outline-offset: calc(-2 * var(--tedi-borders-02));
       background: var(--navigation-vertical-item-background-focus);
-      box-shadow: var(--_sidenav-focus-ring);
+      box-shadow: var(--_sidenav-focus-ring-inset);
     }
 
     .tedi-sidenav-item__text {

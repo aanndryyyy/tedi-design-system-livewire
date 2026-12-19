@@ -10,8 +10,8 @@
     `.tedi-info-tooltip` host class.
 
     The tooltip-content id is generated here and passed down as the tooltip's
-    `description-id`, so the info button's `aria-describedby` points at the
-    `role="tooltip"` content server-side, as Angular 9 wires it (#45 / #585).
+    `description-id`; the trigger points the info button's `aria-describedby`
+    at the `role="tooltip"` content while the tooltip is open (Angular 11).
     The former `description` prop (sr-only text mirroring the content) is
     removed along with upstream's sr-only mirror: BREAKING.
 
@@ -46,7 +46,6 @@
             <tedi:info-button
                 :color="$color"
                 :aria-label="$ariaLabel"
-                :aria-describedby="$descriptionId"
             />
         </tedi:tooltip-trigger>
 

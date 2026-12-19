@@ -395,6 +395,41 @@ class PromotedComponentsTest extends TestCase
         $this->assertStringContainsString('x-data="tediTableOfContentsCollapsible(', $html);
         $this->assertStringContainsString('aria-hidden="true">1.</span>', $html);
         $this->assertStringContainsString(' aria-current="location"', $html);
+
+        // Angular 11 (#977): the list opens in a tedi-sheet that grows out of the bar.
+        $this->assertStringContainsString('x-data="tediSheet(', $html);
+        $this->assertSame(['tedi-sheet__panel', 'tedi-table-of-contents__panel', 'tedi-sheet__panel--draggable'], $this->classesOf($html, 'tedi-sheet__panel'));
+        $this->assertSame(['tedi-text--primary', 'tedi-text--h6', 'tedi-table-of-contents__bar-title'], $this->classesOf($html, 'tedi-table-of-contents__bar-title'));
+        $this->assertStringContainsString("'tedi-table-of-contents__bar--hidden': open,", $html);
+        $this->assertStringContainsString("'tedi-table-of-contents__bar--covered': status !== 'closed',", $html);
+        // Tucked only with a sticky bar and hide-on-scroll.
+        $this->assertStringContainsString("'tedi-table-of-contents__bar--tucked': false,", $html);
+        $this->assertStringContainsString('x-on:pointerdown="onSwipeStart($event)"', $html);
+        // The bar's collapse button is the sheet trigger; both expand upwards.
+        $this->assertMatchesRegularExpression('/<button\s+tedi-collapse-button\s+x-on:click="open = ! open"[^>]*x-ref="trigger"/s', $html);
+        $this->assertSame(2, substr_count($html, '>expand_less</tedi-icon>'));
+        // The sheet header carries the title, which names the sheet; the nav keeps its own label.
+        $this->assertMatchesRegularExpression('/<h3[^>]*class="tedi-text--inherit tedi-text--h6 tedi-sheet-header__title"[^>]*>\s*Sisukord\s*<\/h3>/', $html);
+        $this->assertMatchesRegularExpression('/role="dialog"[^>]*aria-labelledby="tedi-sheet-title-/s', $html);
+        $this->assertMatchesRegularExpression('/<nav\s+class="tedi-table-of-contents tedi-table-of-contents__sheet"\s+aria-label="Sisukord"/', $html);
+        $this->assertSame(['tedi-sheet-body', 'tedi-sheet-body--no-padding'], $this->classesOf($html, 'tedi-sheet-body'));
+        foreach (['__sheet-header', '__sheet-nav', '__sheet-panel', '__backdrop'] as $removed) {
+            $this->assertStringNotContainsString('tedi-table-of-contents'.$removed, $html);
+        }
+    }
+
+    public function test_table_of_contents_collapsible_hide_on_scroll_needs_a_sticky_bar(): void
+    {
+        $sticky = Blade::render('<tedi:table-of-contents-collapsible hide-on-scroll><tedi:table-of-contents-item item-id="a">A</tedi:table-of-contents-item></tedi:table-of-contents-collapsible>');
+        $this->assertStringContainsString("'tedi-table-of-contents__bar--tucked': barHidden,", $sticky);
+
+        $inline = Blade::render('<tedi:table-of-contents-collapsible hide-on-scroll :sticky="false"><tedi:table-of-contents-item item-id="a">A</tedi:table-of-contents-item></tedi:table-of-contents-collapsible>');
+        $this->assertStringContainsString("'tedi-table-of-contents__bar--tucked': false,", $inline);
+
+        // The swipe uses the sheet's drag thresholds (upstream's sheet-drag.ts).
+        $module = file_get_contents(__DIR__.'/../../resources/js/src/table-of-contents.js');
+        $this->assertStringContainsString("import { DRAG_EXPAND_THRESHOLD, dragStartThreshold } from './sheet.js';", $module);
+        $this->assertStringContainsString("if (event.type !== 'pointerup' || up <= DRAG_EXPAND_THRESHOLD || up <= Math.abs(event.clientX - swipe.startX)) {", $module);
     }
 
     public function test_table_of_contents_collapsible_static_bar_divided_sheet_and_title_fallback(): void

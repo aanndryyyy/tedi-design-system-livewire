@@ -448,7 +448,48 @@ BLADE);
         $this->assertStringContainsString('aria-labelledby="terms-header"', $withId);
     }
 
+    public function test_accordion_item_header_background_color(): void
+    {
+        $plain = Blade::render('<tedi:accordion-item-header><x-slot:title>t</x-slot:title></tedi:accordion-item-header>');
+        $this->assertSame(['tedi-accordion-item-header'], $this->classesOf($plain, 'tedi-accordion-item-header'));
+
+        $html = Blade::render('<tedi:accordion-item-header background-color="success-primary" header-class="extra"><x-slot:title>t</x-slot:title></tedi:accordion-item-header>');
+        $this->assertSame(
+            ['tedi-accordion-item-header', 'tedi-accordion-item-header--colored', 'tedi-accordion-item-header--background--success-primary', 'extra'],
+            $this->classesOf($html, 'tedi-accordion-item-header'),
+        );
+        // The vendored [tedi-text] rules for coloured headers need the literal attribute.
+        $this->assertMatchesRegularExpression('/<span tedi-text class="tedi-text tedi-text--secondary text-normal">/', $html);
+        $this->assertMatchesRegularExpression('/<div\s+tedi-text\s+class="tedi-text tedi-accordion-item-header__expand-indicator"/', $html);
+    }
+
+    public function test_accordion_item_header_expand_action_inverted_defaults_from_brand_background(): void
+    {
+        foreach (['brand-primary' => true, 'brand-secondary' => true, 'brand-tertiary' => false, 'primary' => false] as $color => $inverted) {
+            $html = Blade::render('<tedi:accordion-item-header :header-clickable="false" background-color="'.$color.'"><x-slot:title>t</x-slot:title></tedi:accordion-item-header>');
+            $inverted
+                ? $this->assertHasClass('tedi-collapse-button--inverted', $html, on: 'tedi-collapse-button')
+                : $this->assertMissingClass('tedi-collapse-button--inverted', $html, on: 'tedi-collapse-button');
+        }
+
+        // An explicit value wins over the background-derived default.
+        $off = Blade::render('<tedi:accordion-item-header :header-clickable="false" background-color="brand-primary" :expand-action-inverted="false"><x-slot:title>t</x-slot:title></tedi:accordion-item-header>');
+        $this->assertMissingClass('tedi-collapse-button--inverted', $off, on: 'tedi-collapse-button');
+
+        $default = Blade::render('<tedi:accordion-item-header :header-clickable="false"><x-slot:title>t</x-slot:title></tedi:accordion-item-header>');
+        $this->assertMissingClass('tedi-collapse-button--inverted', $default, on: 'tedi-collapse-button');
+    }
+
     // -- accordion-item-content ----------------------------------------------
+
+    public function test_accordion_item_content_background_color(): void
+    {
+        $html = Blade::render('<tedi:accordion-item-content background-color="brand-primary" content-class="extra">c</tedi:accordion-item-content>');
+        $this->assertSame(
+            ['tedi-accordion-item-content', 'tedi-accordion-item-content--background--brand-primary', 'extra'],
+            $this->classesOf($html, 'tedi-accordion-item-content'),
+        );
+    }
 
     public function test_accordion_item_content_with_icon_card_and_custom_class(): void
     {

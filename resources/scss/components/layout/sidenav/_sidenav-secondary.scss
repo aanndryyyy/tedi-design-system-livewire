@@ -1,0 +1,137 @@
+// Shared look of the secondary sidenav: the white panel beside the nav that holds
+// a dropdown item's children (desktop) or a collapsed item's dropdown.
+// TODO(core#189): use the --navigation-vertical-*-secondary tokens once core has them;
+// general tokens with the same values stand in for them.
+
+@mixin panel {
+  position: fixed;
+  bottom: 0;
+  z-index: 2;
+  display: none;
+  flex-direction: column;
+  width: var(--navigation-vertical-item-width-default);
+  max-width: 100vw;
+  overflow-y: auto;
+  color: var(--general-text-primary);
+  background: var(--general-surface-primary);
+  border-top: var(--general-border-width-default) solid
+    var(--general-border-primary);
+  box-shadow: 0 1px 5px 0 var(--general-effect-colors-elevation-general-primary);
+}
+
+@mixin header {
+  display: flex;
+  gap: var(--layout-grid-gutters-08);
+  align-items: center;
+  padding: var(--modal-heading-padding-y-sm) var(--modal-heading-padding-x-sm);
+  background: var(--modal-background);
+
+  .tedi-closing-button {
+    margin-left: auto;
+  }
+}
+
+@mixin title {
+  flex: 1 0 0;
+  font-size: var(--heading-subtitle-small-size);
+  font-weight: var(--heading-subtitle-regular-weight);
+  line-height: var(--heading-subtitle-small-line-height);
+  color: var(--general-text-secondary);
+  text-transform: uppercase;
+}
+
+// `.tedi-sidenav-dropdown-item` inside the panel.
+@mixin item {
+  min-height: auto;
+  font-weight: var(--body-regular-weight);
+  color: var(--dropdown-item-default-text);
+  background: var(--dropdown-item-default-background);
+
+  &::before,
+  &::after {
+    display: none;
+  }
+
+  &:hover {
+    color: var(--dropdown-item-hover-text);
+    background: var(--dropdown-item-hover-background);
+
+    .tedi-icon {
+      color: inherit;
+    }
+  }
+
+  &.tedi-sidenav-dropdown-item--selected,
+  &.tedi-sidenav-dropdown-item--selected:hover {
+    font-weight: var(--body-bold-weight);
+    color: var(--dropdown-item-active-text);
+    background: var(--dropdown-item-active-background);
+
+    .tedi-icon {
+      color: inherit;
+    }
+  }
+}
+
+// `.tedi-sidenav-dropdown-item__trigger` inside the panel.
+@mixin trigger {
+  display: flex;
+  align-items: center;
+  min-height: var(--navigation-vertical-item-min-height-small);
+  padding: var(--navigation-vertical-item-padding-y-sm)
+    var(--navigation-vertical-item-padding-right)
+    var(--navigation-vertical-item-padding-y-sm)
+    var(--navigation-vertical-item-padding-left-level-1);
+  font-size: var(--_sidenav-secondary-font-size);
+  line-height: var(--_sidenav-secondary-line-height);
+  color: inherit;
+
+  &:focus-visible {
+    outline: var(--_sidenav-focus-ring-band);
+    outline-offset: calc(-2 * var(--tedi-borders-02));
+    background: inherit;
+    box-shadow: var(--_sidenav-focus-ring-inset);
+  }
+}
+
+// 3rd-level `.tedi-sidenav-dropdown-item` in the collapsed rail's secondary sidenav: on a neutral
+// tree under its parent. The expanded nav's secondary sidenav shows the 3rd level without a tree.
+@mixin tree-item {
+  --_tree-center: calc(
+    var(--navigation-vertical-item-padding-left-level-2) +
+      var(--_sidenav-secondary-tree-width) / 2
+  );
+
+  &::before,
+  &::after {
+    left: var(--_tree-center);
+    display: block;
+    background-color: var(--navigation-vertical-tree-neutral-default);
+  }
+
+  &::before {
+    top: 0;
+    width: var(--tedi-borders-01);
+    height: 100%;
+  }
+
+  &::after {
+    top: 50%;
+    width: calc(var(--_sidenav-secondary-tree-width) / 2);
+    height: var(--tedi-borders-01);
+    transform: none;
+  }
+
+  &:last-child::before {
+    height: 50%;
+  }
+
+  .tedi-sidenav-dropdown-item__trigger {
+    min-height: auto;
+    padding-left: calc(
+      var(--navigation-vertical-item-padding-left-level-2) +
+        var(--_sidenav-secondary-tree-width) +
+        var(--navigation-vertical-item-inner-spacing-sm)
+    );
+  }
+}

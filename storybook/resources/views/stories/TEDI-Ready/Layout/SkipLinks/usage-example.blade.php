@@ -46,24 +46,26 @@
     <tedi:sidenav.overlay />
     <div class="flex flex-fill">
         <tedi:sidenav aria-label="Peamenüü">
-            <tedi:sidenav.item icon="dashboard" href="#" label="Minu töölaud">Minu töölaud</tedi:sidenav.item>
-            <tedi:sidenav.item icon="calendar_today" href="#" label="Vastuvõtud ja saatekirjad">Vastuvõtud ja saatekirjad</tedi:sidenav.item>
-            <tedi:sidenav.item icon="medication" href="#" label="Retseptid ja meditsiiniseadmed">Retseptid ja meditsiiniseadmed</tedi:sidenav.item>
-            <tedi:sidenav.item icon="history" label="Minu tervise ajalugu" :has-dropdown="true">
-                Minu tervise ajalugu
-                <x-slot:dropdown>
-                    <tedi:sidenav.dropdown parent-label="Minu tervise ajalugu">
-                        <tedi:sidenav.dropdown-item href="#">Eelmised retseptid</tedi:sidenav.dropdown-item>
-                        <tedi:sidenav.dropdown-item href="#">Haiguslugu</tedi:sidenav.dropdown-item>
-                    </tedi:sidenav.dropdown>
-                </x-slot:dropdown>
-            </tedi:sidenav.item>
-            <tedi:sidenav.item icon="dentistry" href="#" label="Hammaste tervis">Hammaste tervis</tedi:sidenav.item>
-            <tedi:sidenav.item icon="vaccines" href="#" label="Vaktsineerimine">Vaktsineerimine</tedi:sidenav.item>
-            <tedi:sidenav.item icon="assignment" href="#" label="Tervisetõendid ja -deklaratsioonid">Tervisetõendid ja -&#8288;deklaratsioonid</tedi:sidenav.item>
-            <tedi:sidenav.item icon="business_center" href="#" label="Töövõime">Töövõime</tedi:sidenav.item>
-            <tedi:sidenav.item icon="credit_card" href="#" label="Raviarved">Raviarved</tedi:sidenav.item>
-            <tedi:sidenav.item icon="settings" href="#" label="Minu seaded">Minu seaded</tedi:sidenav.item>
+            <tedi:sidenav.list>
+                <tedi:sidenav.item icon="dashboard" href="#">Minu töölaud</tedi:sidenav.item>
+                <tedi:sidenav.item icon="calendar_today" href="#">Vastuvõtud ja saatekirjad</tedi:sidenav.item>
+                <tedi:sidenav.item icon="medication" href="#">Retseptid ja meditsiiniseadmed</tedi:sidenav.item>
+                <tedi:sidenav.item icon="history">
+                    Minu tervise ajalugu
+                    <x-slot:dropdown>
+                        <tedi:sidenav.dropdown>
+                            <tedi:sidenav.dropdown-item href="#">Eelmised retseptid</tedi:sidenav.dropdown-item>
+                            <tedi:sidenav.dropdown-item href="#">Haiguslugu</tedi:sidenav.dropdown-item>
+                        </tedi:sidenav.dropdown>
+                    </x-slot:dropdown>
+                </tedi:sidenav.item>
+                <tedi:sidenav.item icon="dentistry" href="#">Hammaste tervis</tedi:sidenav.item>
+                <tedi:sidenav.item icon="vaccines" href="#">Vaktsineerimine</tedi:sidenav.item>
+                <tedi:sidenav.item icon="assignment" href="#">Tervisetõendid ja -&#8288;deklaratsioonid</tedi:sidenav.item>
+                <tedi:sidenav.item icon="business_center" href="#">Töövõime</tedi:sidenav.item>
+                <tedi:sidenav.item icon="credit_card" href="#">Raviarved</tedi:sidenav.item>
+                <tedi:sidenav.item icon="settings" href="#">Minu seaded</tedi:sidenav.item>
+            </tedi:sidenav.list>
         </tedi:sidenav>
         <main id="usage-example-main" class="flex flex-column flex-fill" style="padding: var(--layout-grid-gutters-24) var(--layout-grid-gutters-32); background-color: var(--general-surface-tertiary)">
             <tedi:vertical-spacing :size="1" class="flex flex-column flex-fill">

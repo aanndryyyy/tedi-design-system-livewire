@@ -1,3 +1,5 @@
+@use "../../card/card-mixins";
+
 .tedi-accordion-item-header {
   position: relative;
   display: flex;
@@ -25,6 +27,17 @@
   &--hoverable {
     cursor: pointer;
 
+    &:has(.tedi-accordion-item-header__trigger:focus-visible) {
+      z-index: 1;
+      outline: none;
+      box-shadow:
+        0 0 0 1px var(--general-effect-colors-focus-outset-inner-shadow),
+        0 0 0 3px var(--general-effect-colors-focus-outset-outer-shadow);
+    }
+  }
+
+  // Hover/active colors for backgroundColor are pending design: https://github.com/TEDI-Design-System/design/issues/478
+  &--hoverable:not(.tedi-accordion-item-header--colored) {
     &:hover {
       background: var(--general-state-hover);
     }
@@ -34,13 +47,8 @@
     }
 
     &:has(.tedi-accordion-item-header__trigger:focus-visible) {
-      z-index: 1;
-      outline: none;
       background: var(--card-background-primary);
       border: 1px solid var(--card-border-primary);
-      box-shadow:
-        0 0 0 1px var(--tedi-neutral-100),
-        0 0 0 3px var(--tedi-primary-500);
     }
   }
 
@@ -53,6 +61,32 @@
       color: inherit;
     }
   }
+}
+
+// After the base block so modifiers win over the default background.
+@include card-mixins.card-backgrounds("tedi-accordion-item-header");
+
+.tedi-accordion-item-header--background--brand-primary,
+.tedi-accordion-item-header--background--brand-secondary {
+  .tedi-accordion-item-header__title-main [tedi-text],
+  .tedi-accordion-item-header__expand-indicator {
+    color: inherit;
+  }
+}
+
+// Disabled wins over the white text of brand backgrounds.
+.tedi-accordion-item-header--colored.tedi-accordion-item-header--disabled {
+  color: var(--general-text-disabled);
+}
+
+// Secondary text is below AA contrast on the dark-mode warning background.
+.tedi-theme--dark
+  .tedi-accordion-item-header--background--warning-primary:not(
+    .tedi-accordion-item-header--disabled
+  )
+  .tedi-accordion-item-header__title-main
+  [tedi-text] {
+  color: var(--general-text-primary);
 }
 
 .tedi-accordion-item-header__heading-wrapper {

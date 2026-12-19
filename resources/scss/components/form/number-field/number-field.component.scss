@@ -4,7 +4,7 @@
   display: flex;
 
   &:hover:not(.tedi-number-field--disabled) {
-    .tedi-number-field__button:not(:disabled),
+    .tedi-number-field__button:not(:disabled, [aria-disabled="true"]),
     .tedi-number-field__input-wrapper:not(:disabled) {
       border-color: var(--form-input-border-hover);
     }
@@ -15,12 +15,12 @@
 
     width: var(--form-field-height);
     height: var(--form-field-height);
-    border: var(--tedi-borders-01) solid var(--form-input-border-default);
+    border: var(--tedi-borders-01) solid var(--button-main-secondary-border-default);
 
-    &:disabled {
+    &:disabled,
+    &[aria-disabled="true"] {
       background-color: var(--form-input-background-disabled);
       border: var(--tedi-borders-01) solid var(--form-input-border-disabled);
-      opacity: 0.5;
     }
 
     &--decrement {
@@ -47,6 +47,7 @@
   &--invalid:not(.tedi-number-field--disabled) {
     .tedi-number-field__button,
     .tedi-number-field__button:disabled,
+    .tedi-number-field__button[aria-disabled="true"],
     .tedi-number-field__button:hover,
     .tedi-number-field__input-wrapper {
       border-color: var(--form-general-feedback-error-border);
@@ -76,9 +77,9 @@
 
     .tedi-number-field__input-wrapper {
       background-color: var(--form-input-background-disabled);
-      opacity: 0.5;
 
       .tedi-number-field__input {
+        color: var(--form-input-text-disabled);
         background-color: var(--form-input-background-disabled);
       }
     }

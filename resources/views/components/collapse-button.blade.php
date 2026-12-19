@@ -64,7 +64,8 @@
     // own text content stays the accessible name (WCAG 2.5.3).
     $resolvedAriaLabel = $hideText ? ($ariaLabel ?? $label) : null;
 
-    $iconSize = $hideText ? 24 : 16;
+    // Angular 11 (#961): 18px beside a default-size label, 16px beside a small one.
+    $iconSize = $hideText ? 24 : ($size === 'small' ? 16 : 18);
     $iconVariant = $hideText ? 'filled' : 'outlined';
     $iconName = $expandDirection === 'up' ? 'expand_less' : 'expand_more';
 @endphp

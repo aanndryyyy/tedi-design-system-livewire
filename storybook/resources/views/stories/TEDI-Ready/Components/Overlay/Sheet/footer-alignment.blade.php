@@ -1,6 +1,6 @@
 @storybook([
     'name' => 'Footer alignment',
-    'order' => 7,
+    'order' => 16,
     'status' => 'subset',
     'design' => 'https://www.figma.com/design/jWiRIXhHRxwVdMSimKX2FF/TEDI-READY-2.102.102?node-id=65376-125297&m=dev',
     'args' => [],

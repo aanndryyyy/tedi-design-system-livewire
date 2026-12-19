@@ -1,6 +1,6 @@
 .tedi-sidenav-dropdown-item {
   --_padding-left: var(--navigation-vertical-item-padding-left-level-2);
-  --_gap: var(--navigation-vertical-item-inner-spacing);
+  --_gap: var(--_sidenav-item-gap);
 
   position: relative;
   display: block;
@@ -14,21 +14,30 @@
   &--selected {
     font-weight: var(--body-bold-weight);
     background: var(--navigation-vertical-item-background-active);
+
+    &:hover {
+      background: var(--navigation-vertical-item-background-active);
+    }
+
+    .tedi-sidenav-dropdown-item__trigger:focus-visible {
+      background: var(--navigation-vertical-item-background-active);
+    }
   }
 
   &__trigger {
     display: block;
-    padding: var(--_sidenav-item-padding-y) var(--_sidenav-item-padding-right)
-      var(--_sidenav-item-padding-y)
+    padding: var(--_sidenav-subitem-padding-y)
+      var(--_sidenav-item-padding-right) var(--_sidenav-subitem-padding-y)
       calc(var(--_padding-left) + var(--_sidenav-tree-container) + var(--_gap));
     color: inherit;
     text-decoration: none;
     cursor: pointer;
 
     &:focus-visible {
-      outline: none;
+      outline: var(--_sidenav-focus-ring-band);
+      outline-offset: calc(-2 * var(--tedi-borders-02));
       background: var(--navigation-vertical-item-background-focus);
-      box-shadow: var(--_sidenav-focus-ring);
+      box-shadow: var(--_sidenav-focus-ring-inset);
     }
   }
 
@@ -65,8 +74,8 @@
   }
 }
 
-tedi-sidenav-dropdown-item:last-child > .tedi-sidenav-dropdown-item::before,
-tedi-sidenav-dropdown-item:has(+ tedi-sidenav-dropdown-group)
-  > .tedi-sidenav-dropdown-item::before {
+.tedi-sidenav-dropdown-item:last-child::before,
+.tedi-sidenav-dropdown-item:has(+ .tedi-sidenav-dropdown-parent)::before,
+.tedi-sidenav-dropdown-item:has(+ .tedi-sidenav-group-title)::before {
   height: 50%;
 }

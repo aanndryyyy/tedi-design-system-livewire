@@ -78,6 +78,8 @@ import { coordsFor, parsePlacement, pickConnectedPosition, viewport } from './po
  * @param {string}   [config.returnFocus] selector in the host focused after Escape or a server close
  * @param {string}   [config.escapeFocus] selector focused after Escape instead, when it differs
  * @param {string}   [config.initialFocus] selector(s) in the panel focused on open, first match wins
+ * @param {boolean}  [config.maxHeight=false] bound the panel's height by the room on the roomier
+ *                                        side of the host (upstream's `overlayMaxHeight()`, 8px viewport margin)
  */
 export function fieldOverlay(config) {
     var cfg = config || {};
@@ -233,6 +235,14 @@ export function fieldOverlay(config) {
             panel.style.top = '0px';
             panel.style.right = 'auto';
             panel.style.bottom = 'auto';
+
+            // overlay.util.ts `overlayMaxHeight(origin)`: a panel taller than
+            // the room around the field scrolls instead of spilling past the
+            // viewport, where the page can't scroll to it (Angular 11, #522).
+            if (cfg.maxHeight) {
+                var hostRect = (host || anchor).getBoundingClientRect();
+                panel.style.maxHeight = Math.max(window.innerHeight - hostRect.bottom - 8, hostRect.top - 8) + 'px';
+            }
 
             var triggerRect = anchor.getBoundingClientRect();
             var panelRect = panel.getBoundingClientRect();

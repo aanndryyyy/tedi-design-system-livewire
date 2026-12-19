@@ -257,8 +257,12 @@ class FileUploadComponentsTest extends TestCase
             ['no-print', 'tedi-closing-button', 'tedi-closing-button--small', 'tedi-file-upload__clear'],
             $this->classesOf($html, 'tedi-file-upload__clear'),
         );
-        $this->assertStringContainsString('title="'.e(__('tedi::tedi.clear')).'"', $html);
+        // Angular 11: named "Remove", and "Remove all files" while files show as tags.
+        $this->assertStringContainsString('title="'.e(__('tedi::tedi.file-upload.remove-all')).'"', $html);
         $this->assertStringContainsString('x-on:click="clearFiles()"', $html);
+
+        $single = $this->render(":files=\"[['name' => 'a.pdf']]\"");
+        $this->assertStringContainsString('title="'.e(__('tedi::tedi.remove')).'"', $single);
         $this->assertSame(
             ['tedi-separator', 'tedi-separator--primary', 'tedi-separator--vertical', 'tedi-separator--thickness-1'],
             $this->classesOf($html, 'tedi-separator'),
@@ -289,7 +293,9 @@ class FileUploadComponentsTest extends TestCase
             ['tedi-button', 'no-print', 'tedi-button--neutral', 'tedi-button--default', 'tedi-button--pr', 'tedi-file-upload__clear'],
             $this->classesOf($html, 'tedi-file-upload__clear'),
         );
-        $this->assertMatchesRegularExpression('/>close<\/tedi-icon>\s*'.preg_quote(e(__('tedi::tedi.clear')), '/').'\s*<\/button>/', $html);
+        // Angular 11: the text is "Remove", the name "Remove all files" while files show as tags.
+        $this->assertMatchesRegularExpression('/>close<\/tedi-icon>\s*'.preg_quote(e(__('tedi::tedi.remove')), '/').'\s*<\/button>/', $html);
+        $this->assertStringContainsString('aria-label="'.e(__('tedi::tedi.file-upload.remove-all')).'"', $this->between($html, 'tedi-file-upload__clear', '</button>'));
         $this->assertStringNotContainsString('tedi-closing-button', $this->between($html, 'tedi-file-upload__actions', '</tedi-file-upload>'));
         $this->assertHasClass('tedi-button--default', $html, on: 'tedi-file-upload__add');
     }
@@ -367,16 +373,17 @@ class FileUploadComponentsTest extends TestCase
     public function test_format_file_size_in_the_hint(): void
     {
         $cases = [
-            0 => '0B', // a max size of 0 is a limit, not "unlimited" (Angular 10.0.0)
-            512 => '512B',
-            1023 => '1,023B',
+            0 => "0\u{00A0}B", // a max size of 0 is a limit, not "unlimited" (Angular 10.0.0)
+            512 => "512\u{00A0}B",
+            1023 => "1,023\u{00A0}B",
             1024 => '1 kB',
             1536 => '1.5 kB',
             1_000_000 => '976.6 kB',
             1024 ** 2 => '1 MB',
             (int) (2.5 * 1024 ** 2) => '2.5 MB',
             1024 ** 3 => '1 GB',
-            1024 ** 4 => '1,024 GB',
+            1024 ** 4 => '1 TB',
+            1024 ** 5 => '1,024 TB',
         ];
 
         foreach ($cases as $bytes => $expected) {
@@ -391,10 +398,20 @@ class FileUploadComponentsTest extends TestCase
     /** file.util.spec.ts, case for case. */
     public function test_format_file_size_follows_the_language(): void
     {
-        $this->assertSame('512B', Tedi::formatFileSize(512, 'en'));
+        $this->assertSame("512\u{00A0}B", Tedi::formatFileSize(512, 'en'));
         $this->assertSame('1 kB', Tedi::formatFileSize(1024, 'en'));
         $this->assertSame('1 MB', Tedi::formatFileSize(1024 ** 2, 'en'));
         $this->assertSame('1 GB', Tedi::formatFileSize(1024 ** 3, 'en'));
+        $this->assertSame('1 TB', Tedi::formatFileSize(1024 ** 4, 'en'));
+
+        // Terabytes in every language (Angular 11).
+        $this->assertSame('1,5 TB', Tedi::formatFileSize(1.5 * 1024 ** 4, 'et'));
+        $this->assertSame('1.5 TB', Tedi::formatFileSize(1.5 * 1024 ** 4, 'en'));
+        $this->assertSame('1,5 ТБ', Tedi::formatFileSize(1.5 * 1024 ** 4, 'ru'));
+
+        // A no-break space before the English byte unit, which Intl's narrow
+        // pattern leaves out (Angular 11).
+        $this->assertSame("1,023\u{00A0}B", Tedi::formatFileSize(1023, 'en'));
 
         $bytes = 1.5 * 1024 ** 2;
         $this->assertSame('1,5 MB', Tedi::formatFileSize($bytes, 'et'));
@@ -414,7 +431,7 @@ class FileUploadComponentsTest extends TestCase
         // Intl's grouping: Estonian from five digits, Russian with a no-break space.
         $this->assertSame('1023 B', Tedi::formatFileSize(1023, 'et'));
         $this->assertSame("1\u{00A0}023 Б", Tedi::formatFileSize(1023, 'ru'));
-        $this->assertSame("12\u{00A0}345 GB", Tedi::formatFileSize(12345 * 1024 ** 3, 'et'));
+        $this->assertSame("12\u{00A0}345 TB", Tedi::formatFileSize(12345 * 1024 ** 4, 'et'));
     }
 
     public function test_success_is_hidden_while_the_field_is_invalid(): void
@@ -534,6 +551,26 @@ class FileUploadComponentsTest extends TestCase
         $this->assertStringNotContainsString('x-ref="prototypes"', $this->withPrototypes('read-only'));
     }
 
+    /** Angular 11: the add button carries `aria-invalid` while the field is invalid. */
+    public function test_add_button_is_aria_invalid_while_invalid(): void
+    {
+        $this->assertMatchesRegularExpression('/<button[^>]*aria-invalid="true"[^>]*tedi-file-upload__add|<button[^>]*tedi-file-upload__add[^>]*aria-invalid="true"/s', $this->render('error="Viga"'));
+        $this->assertMatchesRegularExpression('/aria-invalid="true"/', $this->render('invalid'));
+        $this->assertStringNotContainsString('aria-invalid', $this->render(''));
+    }
+
+    /** upload-results.ts: the labels the client announces upload results with. */
+    public function test_upload_result_labels(): void
+    {
+        $html = $this->render();
+        $this->assertSame(1, preg_match('/x-data="tediFileUpload\(JSON\.parse\(\'(.*?)\'\)\)"/', $html, $m));
+        $config = json_decode(json_decode('"'.html_entity_decode($m[1], ENT_QUOTES).'"'), true);
+
+        $this->assertSame(trans_choice('tedi::tedi.file-upload.uploaded', 1, ['files' => ':files', 'count' => ':count']), $config['labels']['uploaded']);
+        $this->assertSame(trans_choice('tedi::tedi.file-upload.uploaded', 2, ['files' => ':files', 'count' => ':count']), $config['labels']['uploadedPlural']);
+        $this->assertSame(__('tedi::tedi.file-upload.upload-failed', ['file' => ':file']), $config['labels']['uploadFailed']);
+    }
+
     /** The server state `apply()` combines with, refreshed by every Livewire morph. */
     public function test_client_state_describes_the_server_render(): void
     {
@@ -545,6 +582,10 @@ class FileUploadComponentsTest extends TestCase
         $this->assertSame([
             'count' => 2,
             'invalidCount' => 1,
+            'files' => [
+                ['name' => 'a.pdf', 'isLoading' => false],
+                ['name' => 'b.pdf', 'isLoading' => false, 'isValid' => false],
+            ],
             'error' => 'Bad',
             'success' => false,
             'hint' => true,

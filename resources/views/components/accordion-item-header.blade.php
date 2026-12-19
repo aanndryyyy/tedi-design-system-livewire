@@ -15,6 +15,9 @@
     render time since `expandActionPosition` is single-valued) from
     buttons/collapse-button/collapse-button.component.{ts,html,scss} —
     documented per CONVENTIONS.md §3.
+
+    The title span and the expand indicator carry Angular's literal `tedi-text`
+    attribute, which the vendored `[tedi-text]` rules for coloured headers key on.
 --}}
 @aware([
     'itemId' => null,
@@ -39,8 +42,23 @@
     'expandActionArrowType' => 'default',
     /** default|small|null — derived from showExpandLabel when omitted. */
     'expandActionSize' => null,
-    'expandActionInverted' => false,
+    /**
+     * Inverted (light-on-dark) default expand action; only effective when
+     * `headerClickable` is false. When omitted (null) it is true on the
+     * brand-primary and brand-secondary backgrounds.
+     */
+    'expandActionInverted' => null,
     'expandActionUnderline' => false,
+    /**
+     * Background colour; the same values as tedi:card-header (CardBackground):
+     * primary|secondary|tertiary|accent|brand-primary|brand-secondary|
+     * brand-tertiary|brand-quaternary|info-primary|info-secondary|
+     * neutral-primary|neutral-secondary|success-primary|success-secondary|
+     * danger-primary|danger-secondary|warning-primary|warning-secondary.
+     * Brand primary/secondary turn the title and expand indicator white.
+     * Hover and active backgrounds are not applied while it is set.
+     */
+    'backgroundColor' => null,
 ])
 
 @php
@@ -53,13 +71,14 @@
     $showStartExpandAction = $showDefaultExpandAction && $expandActionPosition === 'start';
     $showEndExpandAction = $showDefaultExpandAction && $expandActionPosition === 'end';
     $resolvedExpandActionSize = $expandActionSize ?? ($showExpandLabel ? 'default' : 'small');
+    $resolvedExpandActionInverted = $expandActionInverted ?? in_array($backgroundColor, ['brand-primary', 'brand-secondary'], true);
 
     $headingLevelInt = is_numeric($headingLevel) ? (int) $headingLevel : null;
     $headingTag = in_array($headingLevelInt, [1, 2, 3, 4, 5, 6], true) ? 'h'.$headingLevelInt : null;
 
     // Inlined tedi-collapse-button classes (headerClickable=false branch).
     $ccClasses = ['tedi-collapse-button'];
-    if ($expandActionInverted && $expandActionArrowType !== 'secondary') {
+    if ($resolvedExpandActionInverted && $expandActionArrowType !== 'secondary') {
         $ccClasses[] = 'tedi-collapse-button--inverted';
     }
     if ($resolvedExpandActionSize === 'small') {
@@ -86,6 +105,8 @@
         'tedi-accordion-item-header',
         'tedi-accordion-item-header--with-icon-card' => (bool) $showIconCard,
         'tedi-accordion-item-header--disabled' => (bool) $disabled,
+        'tedi-accordion-item-header--colored' => (bool) $backgroundColor,
+        'tedi-accordion-item-header--background--'.$backgroundColor => (bool) $backgroundColor,
         $headerClass => (bool) $headerClass,
     ]) }}
 >
@@ -116,6 +137,7 @@
                 @if ($showStartExpandAction)
                     @if ($headerClickable)
                         <div
+                            tedi-text
                             class="tedi-text tedi-accordion-item-header__expand-indicator"
                             x-bind:class="{ 'tedi-accordion-item-header__expand-indicator--with-label': {{ $showExpandLabel ? 'true' : 'false' }} }"
                         >
@@ -155,7 +177,7 @@
                     @endif
                 @endif
 
-                <span class="tedi-text tedi-text--secondary text-normal">
+                <span tedi-text class="tedi-text tedi-text--secondary text-normal">
                     {{ $title ?? '' }}
                 </span>
             </span>
@@ -171,7 +193,8 @@
     @if ($showEndExpandAction)
         @if ($headerClickable)
             <div
-                class="tedi-text tedi-accordion-item-header__expand-indicator"
+                tedi-text
+                            class="tedi-text tedi-accordion-item-header__expand-indicator"
                 x-bind:class="{ 'tedi-accordion-item-header__expand-indicator--with-label': {{ $showExpandLabel ? 'true' : 'false' }} }"
             >
                 @if ($showExpandLabel)

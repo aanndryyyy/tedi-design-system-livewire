@@ -1,8 +1,8 @@
 @storybook([
-    'name' => 'With Reactive Forms',
-    'order' => 11,
+    'name' => 'With reactive forms',
+    'order' => 12,
     'status' => 'subset',
-    'design' => 'https://www.figma.com/design/jWiRIXhHRxwVdMSimKX2FF/TEDI-READY-2.75.90?node-id=11335-185781&m=dev',
+    'design' => 'https://www.figma.com/design/jWiRIXhHRxwVdMSimKX2FF/TEDI-Ready-2.114.107?node-id=12457-128384&m=dev',
 ])
 
 {{--

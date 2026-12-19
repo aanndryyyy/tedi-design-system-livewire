@@ -1,3 +1,2 @@
-The default. A rejected file is discarded, so only the files that passed
-remain and the failure is reported once under the dropzone, which turns its
-border red.
+By default a rejected file is left out, and the dropzone says why in its
+error. When the story opens, it adds a `.png`, which `accept` rejects.

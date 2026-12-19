@@ -53,6 +53,7 @@
 @use 'components/content/table-card/table-card-actions/table-card-actions.component';
 @use 'components/content/table-card/table-card-group/table-card-group.component';
 @use 'components/content/table-card/table-card-summary/table-card-summary.component';
+@use 'components/content/table-card/table-card-stack/table-card-stack.component';
 @use 'components/content/table-card/table-card.component';
 @use 'components/content/table/table-columns-menu/table-columns-menu.component';
 @use 'components/content/table/table-header-button/table-header-button.component';
@@ -70,7 +71,8 @@
 @use 'components/form/date-field/date-field.component';
 @use 'components/form/date-field/date-input/date-input.component';
 @use 'components/form/date-picker/date-picker.component';
-@use 'components/form/date-time-field/date-time-field.module';
+@use 'components/form/date-time-field/date-time-field-range-switch/date-time-field-range-switch.component';
+@use 'components/form/date-time-field/date-time-field.component';
 @use 'components/form/feedback-text/feedback-text.component';
 // The deprecated community dropzone: both of its sheets, loaded scoped under
 // its root so they cannot restyle the TEDI-Ready one (see the glue file).
@@ -120,6 +122,7 @@
 @use 'components/layout/dock-panel/dock-panel.module';
 @use 'components/layout/footer/footer-body/footer-body.component';
 @use 'components/layout/footer/footer-bottom/footer-bottom.component';
+@use 'components/layout/footer/footer-list/footer-list.component';
 @use 'components/layout/footer/footer-section/footer-section.component';
 @use 'components/layout/footer/footer-side/footer-side.component';
 @use 'components/layout/footer/footer.component';
@@ -136,16 +139,17 @@
 @use 'components/layout/header/header-search/header-search.component';
 @use 'components/layout/header/header-top/header-top.component';
 @use 'components/layout/header/header.component';
-@use 'components/layout/sidenav/sidenav-dropdown-group/sidenav-dropdown-group.component';
 @use 'components/layout/sidenav/sidenav-dropdown-item/sidenav-dropdown-item.component';
+@use 'components/layout/sidenav/sidenav-dropdown-item/sidenav-dropdown-item-children';
 @use 'components/layout/sidenav/sidenav-dropdown/sidenav-dropdown.component';
-@use 'components/layout/sidenav/sidenav-group-title/sidenav-group-title.component';
+@use 'components/layout/sidenav/sidenav-footer/sidenav-footer.component';
+@use 'components/layout/sidenav/sidenav-header/sidenav-header.component';
 @use 'components/layout/sidenav/sidenav-item/sidenav-item.component';
 @use 'components/layout/sidenav/sidenav-overlay/sidenav-overlay.component';
 @use 'components/layout/sidenav/sidenav-toggle/sidenav-toggle.component';
 @use 'components/layout/sidenav/sidenav.component';
 @use 'components/layout/skip-links/skip-links.component';
-@use 'components/layout/top-nav/top-nav.module';
+@use 'components/layout/top-nav/top-nav.component';
 // React community map components (CONVENTIONS.md §13, §13.8), vendored under
 // components/map-components/<React directory>. The tokens they read that core
 // does not define yet: map-component-tokens is the stand-in (see the file).
@@ -206,6 +210,7 @@
 @use 'components/navigation/horizontal-stepper/horizontal-stepper-item/horizontal-stepper-item.component';
 @use 'components/navigation/horizontal-stepper/horizontal-stepper.component';
 @use 'components/navigation/link/link.component';
+@use 'components/navigation/pagination/pagination-option-picker/pagination-option-picker.component';
 @use 'components/navigation/pagination/pagination.component';
 @use 'components/navigation/tabs/tabs-content/tabs-content.component';
 @use 'components/navigation/tabs/tabs-list/tabs-list.component';
@@ -227,16 +232,16 @@
 @use 'components/overlay/info-tooltip/info-tooltip.component';
 @use 'components/overlay/modal/modal.component';
 // Out of alphabetical order on purpose: `.tedi-date-field-modal`,
-// `.tedi-time-picker-modal` and `.tedi-pagination-option-picker-modal` reset
+// `.tedi-date-time-field-modal` and `.tedi-time-picker-modal` reset
 // `--_tedi-modal-body-padding` on the same element `.tedi-modal--small` /
-// `--default` sets it on, both one class, and the last overrides
+// `--default` sets it on, both one class, and the date-time-field modal overrides
 // `.tedi-modal .tedi-modal-content`'s overflow at the same specificity, so they
 // have to come later in the cascade. Upstream gets the same result from its
 // service-mode pane: the size class sits on an ancestor there, and the
 // component styles load after the modal's.
 @use 'components/form/date-field/date-field-modal/date-field-modal.component';
+@use 'components/form/date-time-field/date-time-field-modal/date-time-field-modal.component';
 @use 'components/form/time-field/time-picker-modal.component';
-@use 'components/navigation/pagination/pagination-option-picker-modal/pagination-option-picker-modal.component';
 @use 'components/overlay/popover/popover.component';
 @use 'components/overlay/sheet/sheet.component';
 @use 'components/overlay/tooltip/tooltip.component';

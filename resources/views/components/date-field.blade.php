@@ -364,6 +364,9 @@
         'positions' => ['bottom-'.$overlayAlign, 'top-'.$overlayAlign, 'bottom-'.$overlayOpposite, 'top-'.$overlayOpposite],
         'gap' => 4,
         'hideOnScroll' => (bool) $hideOnScroll,
+        // overlayMaxHeight() (Angular 11, #522): the panel scrolls instead of
+        // spilling past the viewport.
+        'maxHeight' => true,
         // Double quotes: an event name, not a class (IntegrityTest harvests
         // single-quoted 'tedi-…' literals as classes).
         'closeEvent' => "tedi-date-field-close",

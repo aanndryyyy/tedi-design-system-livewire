@@ -1,0 +1,1 @@
+<!-- Blade port: upstream switches the body to four columns from lg up with the breakpoint input [lg]="{ columns: 4 }". Breakpoint inputs are not ported (CONVENTIONS.md §7), so the body keeps its base two columns at every width. -->

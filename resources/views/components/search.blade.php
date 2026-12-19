@@ -107,7 +107,9 @@
       control at runtime instead.
     * `aria-describedby` is set on the input here. Angular 9 moved it into the
       form-field's control context (`describedByIds`); the result is the same
-      attribute pointing at the same feedback id.
+      attribute pointing at the same feedback id. An `aria-describedby` written
+      on this component (Angular 11, #984: a host attribute forwarded to the
+      inner form field) comes first, then the feedback id.
 --}}
 @props([
     /** Id for the <input>, also the label's `for`. Auto-generated (Tedi::id()) when omitted. */
@@ -209,6 +211,13 @@
     // aria-describedby when a feedback text is projected.
     $feedbackId = $feedbackText ? $inputId.'-feedback' : null;
 
+    // Angular 11 (#984): the host's aria-describedby ids, forwarded to the
+    // form field ahead of its own feedback text.
+    $describedBy = array_values(array_unique(array_filter(array_merge(
+        preg_split('/\s+/', (string) $attributes->get('aria-describedby', '')),
+        [$feedbackId],
+    ))));
+
     $feedbackType = $feedbackText['type'] ?? 'hint';
 
     // -- autocomplete (Angular 8.1) -------------------------------------
@@ -272,7 +281,7 @@
         'aria-expanded' => $autocomplete ? ($panelVisible ? 'true' : 'false') : null,
         'aria-controls' => $panelVisible && $hasSuggestions ? $listboxId : null,
         'aria-label' => $inputAriaLabel,
-        'aria-describedby' => $feedbackId,
+        'aria-describedby' => $describedBy !== [] ? implode(' ', $describedBy) : null,
     ];
 
     if ($autocomplete) {
@@ -335,7 +344,7 @@
                 :value="$value"
                 :placeholder="$placeholder"
                 :disabled="$disabled"
-                {{ $attributes->merge(array_filter($inputAttributes, fn ($v) => $v !== null)) }}
+                {{ $attributes->except('aria-describedby')->merge(array_filter($inputAttributes, fn ($v) => $v !== null)) }}
             />
 
             @if ($feedbackText)

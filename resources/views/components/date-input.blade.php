@@ -43,7 +43,10 @@
     * `useNativePicker` and `nativeIsoValue` are DROPPED. `useNativePicker` is a
       breakpoint prop on the parent date-field (CONVENTIONS.md §7 item 1) and the
       entire `type="date"` branch depends on it, so the input is always
-      `type="text"` and `inputValue()` reduces to `value`.
+      `type="text"` and `inputValue()` reduces to `value`. Angular 11's
+      native-only additions go with it (#522): `nativeInputType`
+      (`datetime-local` for the date-time field), `nativeMin`, `nativeMax`,
+      `nativeStep`, `resetInputValue()` and `hasPartialInput()`.
     * `visibleTagCount` is an explicit prop standing in for Angular's
       `visibleTagsCount` signal, which is a live width measurement of the rendered
       tags (CONVENTIONS.md §5). `null` means "not measured" — every tag renders and
