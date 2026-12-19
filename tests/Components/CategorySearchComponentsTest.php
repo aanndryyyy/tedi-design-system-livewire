@@ -174,8 +174,9 @@ class CategorySearchComponentsTest extends TestCase
 
         $this->assertMatchesRegularExpression('#<button[^>]*type="submit"[^>]*x-bind:aria-disabled="validatingFilters \? \'true\' : null"#s', $html);
         $this->assertStringNotContainsString('aria-busy', $html);
-        $this->assertSame(1, preg_match('#x-bind:aria-describedby="validatingFilters \? \'(tedi-category-search-loading-[0-9a-f]+)\' : null"#', $html, $m));
-        $this->assertStringContainsString('<template x-if="validatingFilters"><span id="'.$m[1].'" aria-hidden="true" class="sr-only">Loading</span></template>', $html);
+        $this->assertStringContainsString('x-id="[\'category-search-loading\']"', $html);
+        $this->assertStringContainsString('x-bind:aria-describedby="validatingFilters ? $id(\'category-search-loading\') : null"', $html);
+        $this->assertStringContainsString('<template x-if="validatingFilters"><span x-bind:id="$id(\'category-search-loading\')" aria-hidden="true" class="sr-only">Loading</span></template>', $html);
     }
 
     public function test_text_category_has_no_form(): void

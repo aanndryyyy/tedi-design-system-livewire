@@ -61,7 +61,6 @@
     $resolvedLabels = \Tedi\Livewire\Tedi::categorySearchLabels($labels);
     $buttonSize = $size === 'small' ? 'small' : 'default';
     $idJs = \Illuminate\Support\Js::from($categoryId);
-    $loadingDescriptionId = \Tedi\Livewire\Tedi::id('tedi-category-search-loading');
 @endphp
 
 <div
@@ -106,12 +105,13 @@
                     :size="$buttonSize"
                     :disabled="$disabled"
                     x-bind:aria-disabled="validatingFilters ? 'true' : null"
-                    x-bind:aria-describedby="validatingFilters ? '{{ $loadingDescriptionId }}' : null"
+                    x-id="['category-search-loading']"
+                    x-bind:aria-describedby="validatingFilters ? $id('category-search-loading') : null"
                     x-bind:style="validatingFilters ? 'position: relative; color: var(--button-main-disabled-general-text); background: var(--button-main-disabled-general-background); border-color: var(--button-main-disabled-general-border)' : ''"
                 >
                     <span x-bind:style="validatingFilters ? 'visibility: hidden' : ''">{{ $resolvedLabels['search'] }}</span>
                     <tedi:spinner :size="18" x-show="validatingFilters" style="display: none; position: absolute; inset: 0; margin: auto; stroke: currentcolor" />
-                    <template x-if="validatingFilters"><span id="{{ $loadingDescriptionId }}" aria-hidden="true" class="sr-only">{{ __('tedi::tedi.button.loading') }}</span></template>
+                    <template x-if="validatingFilters"><span x-bind:id="$id('category-search-loading')" aria-hidden="true" class="sr-only">{{ __('tedi::tedi.button.loading') }}</span></template>
                 </tedi:button>
             </div>
         </form>
