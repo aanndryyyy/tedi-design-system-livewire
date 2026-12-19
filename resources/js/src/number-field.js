@@ -8,14 +8,21 @@
 //     `onChange(nextValue)`, so `x-model` and `wire:model` (plain, `.live`,
 //     `.change`) follow the value. `.blur` does not: a step never blurs the
 //     input.
-//   - announceValue(): the new value, politely, through the root-level regions
-//     of `announcer.js` (`numberField.quantityUpdated`, or its `.suffix` form
-//     when the field has a suffix). Upstream uses CDK's LiveAnnouncer; this
-//     package has one announcer and it is that one.
+//   - announceValue(): the new value (`numberField.quantityUpdated`, or its
+//     `.suffix` form when the field has a suffix) through the component's own
+//     polite region (Angular 11, #1015): the region is emptied, and 100ms later
+//     a fresh child carries the message (JAWS + Firefox skip an atomic region
+//     and read both values on a text change); it is removed again after 5s so
+//     a stale value is not found when reading through the page.
 //   - decrementDisabled() / incrementDisabled() / isInvalid(): recomputed from
 //     the live input on every `input` / `change` and after a step, so the
 //     buttons, `tedi-number-field--invalid` and `aria-invalid` follow typing,
-//     not just the server render.
+//     not just the server render. Since Angular 11 (#1015) a button at its
+//     bound is `aria-disabled`, not `disabled` (it keeps focus), and its clicks
+//     are ignored; `disabled` follows the input's.
+//   - afterEveryRender()'s external label: without its own label the field's
+//     input's first `labels` entry gets `{inputId}-label` if it has no id, and
+//     describes the step buttons. Run on init and after a Livewire morph.
 //   - the input wrapper's `(click)="focus()"` is inline in the template.
 //
 // Everything is read off the input at the moment it is needed — value, `min`,
@@ -45,7 +52,8 @@
 //   labels  — { updated, updatedSuffix }: the translated strings with their
 //             `:count` / `:suffix` placeholders left in.
 
-import { announce, ensureRegions } from './announcer.js';
+const ANNOUNCE_DELAY = 100;
+const CLEAR_DELAY = 5000;
 
 /** Decimal places of a finite number, exponent notation included. */
 function decimals(number) {
@@ -79,6 +87,8 @@ export function numberField(config = {}) {
         _offMorph: null,
         _forcedInvalid: false,
         _morphQueued: false,
+        _announceTimer: null,
+        _clearTimer: null,
         // The input is found by class, not by an x-ref: a consumer's own
         // x-ref on it would collide with ours. Kept from init() because a
         // method called from a button's x-on sees that button as `$el`.
@@ -86,8 +96,8 @@ export function numberField(config = {}) {
 
         init() {
             this._root = this.$el;
-            ensureRegions();
             this._readServerInvalid();
+            this._describeButtonsByExternalLabel();
             // A child's wire:model / x-model writes its value after this scope
             // inits, so the first sync waits a tick.
             this.$nextTick(() => this.sync());
@@ -102,6 +112,7 @@ export function numberField(config = {}) {
                         queueMicrotask(() => {
                             this._morphQueued = false;
                             this._readServerInvalid();
+                            this._describeButtonsByExternalLabel();
                             this.sync();
                             // wire:model writes a server-changed value from an
                             // Alpine effect that lands after the morph.
@@ -116,6 +127,8 @@ export function numberField(config = {}) {
         destroy() {
             this._offMorph?.();
             this._offMorph = null;
+            clearTimeout(this._announceTimer);
+            clearTimeout(this._clearTimer);
         },
 
         _input() {
@@ -129,10 +142,16 @@ export function numberField(config = {}) {
 
             const step = bound(input, 'step') ?? 1;
             const value = current(input);
-            let next = Number((value + step * direction).toFixed(Math.max(decimals(step), decimals(value))));
-
             const min = bound(input, 'min');
             const max = bound(input, 'max');
+
+            // At the limit the button stays focusable (aria-disabled); its
+            // clicks are ignored.
+            if (direction > 0 && max !== null && value >= max) return;
+            if (direction < 0 && min !== null && value <= min) return;
+
+            let next = Number((value + step * direction).toFixed(Math.max(decimals(step), decimals(value))));
+
             if (direction > 0 && max !== null && next > max) next = max;
             if (direction < 0 && min !== null && next < min) next = min;
 
@@ -149,7 +168,39 @@ export function numberField(config = {}) {
                 .replace(':count', String(value))
                 .replace(':suffix', suffix || '');
 
-            announce(message, 'polite');
+            const region = this.$refs.liveRegion;
+            if (!region) return;
+
+            clearTimeout(this._announceTimer);
+            clearTimeout(this._clearTimer);
+            region.replaceChildren();
+            this._announceTimer = setTimeout(() => {
+                const entry = region.ownerDocument.createElement('span');
+                entry.textContent = message;
+                region.append(entry);
+                this._clearTimer = setTimeout(() => region.replaceChildren(), CLEAR_DELAY);
+            }, ANNOUNCE_DELAY);
+        },
+
+        /**
+         * labelId() for an external label: without the field's own label
+         * (which already has `{inputId}-label`), the input's first label gets
+         * that id if it has none, and describes both step buttons.
+         */
+        _describeButtonsByExternalLabel() {
+            const input = this._input();
+            if (!input) return;
+
+            const own = input.id ? this._root.querySelector(`#${CSS.escape(input.id)}-label`) : null;
+            if (own) return;
+
+            const label = input.labels?.[0];
+            if (!label) return;
+
+            if (!label.id) label.id = `${input.id}-label`;
+            for (const button of [this.$refs.decrement, this.$refs.increment]) {
+                button?.setAttribute('aria-describedby', label.id);
+            }
         },
 
         /** The computeds that depend on the value. */
@@ -165,11 +216,21 @@ export function numberField(config = {}) {
             const outOfRange = (min !== null && value < min) || (max !== null && value > max);
             const invalid = this._forcedInvalid || outOfRange;
 
-            if (this.$refs.decrement) this.$refs.decrement.disabled = disabled || (min !== null && value <= min);
-            if (this.$refs.increment) this.$refs.increment.disabled = disabled || (max !== null && value >= max);
+            const atLimit = {
+                decrement: disabled || (min !== null && value <= min),
+                increment: disabled || (max !== null && value >= max),
+            };
+            for (const name of ['decrement', 'increment']) {
+                const button = this.$refs[name];
+                if (!button) continue;
+                button.disabled = disabled;
+                if (atLimit[name]) button.setAttribute('aria-disabled', 'true');
+                else button.removeAttribute('aria-disabled');
+            }
 
             this.$refs.field?.classList.toggle('tedi-number-field--invalid', invalid);
-            input.setAttribute('aria-invalid', invalid ? 'true' : 'false');
+            if (invalid) input.setAttribute('aria-invalid', 'true');
+            else input.removeAttribute('aria-invalid');
         },
 
         /**
