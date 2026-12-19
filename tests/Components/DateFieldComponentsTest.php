@@ -946,6 +946,8 @@ class DateFieldComponentsTest extends TestCase
             'positions' => ['bottom-end', 'top-end', 'bottom-start', 'top-start'],
             'gap' => 4,
             'hideOnScroll' => false,
+            // overlayMaxHeight() (Angular 11, #522).
+            'maxHeight' => true,
             'closeEvent' => 'tedi-date-field-close',
             'host' => '.tedi-date-field',
             'returnFocus' => '.tedi-date-input__icon',
