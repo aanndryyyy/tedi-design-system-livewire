@@ -133,7 +133,7 @@
             :show-default-expand-action="(bool) $showDefaultExpandAction"
             :expand-action-position="$expandActionPosition"
             :expand-action-arrow-type="$expandActionArrowType"
-            :expand-action-inverted="$expandActionInverted === '' ? null : $expandActionInverted === 'true'"
+            :expand-action-inverted="($expandActionInverted ?? '') === '' ? null : filter_var($expandActionInverted, FILTER_VALIDATE_BOOLEAN)"
             :expand-action-underline="(bool) $expandActionUnderline"
             :background-color="$headerBackgroundColor ?: null"
         >
