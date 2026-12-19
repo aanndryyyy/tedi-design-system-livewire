@@ -1,8 +1,12 @@
+@use "@tedi-design-system/core/mixins";
+
 .tedi-feedback-text {
   display: block;
   font-size: var(--body-small-regular-size);
   line-height: var(--body-small-regular-line-height);
   color: var(--general-text-tertiary);
+
+  @include mixins.print-grayscale;
 
   &--valid {
     color: var(--form-general-feedback-success-text);
