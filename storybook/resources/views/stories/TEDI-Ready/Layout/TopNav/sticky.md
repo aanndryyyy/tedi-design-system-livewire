@@ -1,5 +1,2 @@
-Wrap the nav in a `position: sticky; top: 0` container to pin it.
-
-**Note:** upstream additionally collapses the bar into a mobile drawer below `mobileBreakpoint`.
-That branch is not ported (see the README's divergence table), so this is the desktop bar at every
-viewport.
+Sticking is left to the page, so the navigation can stick together with the header: put them in
+a `position: sticky` container.

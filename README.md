@@ -821,6 +821,7 @@ back in through `:columns` / `:rows` (see the divergences table above).
 | `<tedi:sheet>` | Open/close, backdrop and Escape dismissal, focus (`cdkFocusInitial`, Tab cycling, return), scroll lock, collapse, drag and snap points (`snapPointChange` as `tedi-sheet:snap-point-change`), the header and footer layouts, the visually hidden dismiss buttons, multi-sheet navigation in a `<tedi:sheet-group>` (arrows, position, docked layouts, the trigger's `toggle`) | The CDK overlay (the sheet is rendered in place, fixed); detaching while closed (always behaves as `keepMounted`); the breakpoint form of `radius`; the `openChange` / `collapsedChange` outputs (use the Alpine `open` / `collapsed`). Header and footer projection is by named slot (`start`, `end`, `actions`, `content`) and by the `tedi-sheet-footer-end` attribute; the trigger is a wrapper whose first child gets the ARIA; a group's header layouts are rearranged client-side, so a Livewire morph of an open grouped header resets it to the plain layout until the group next changes |
 | `<tedi:table-card>` | Every input of the card and its parts: both layouts, alignment, columns and `col-span`, label size and width, padding, row gap; the header (title, subtitle, heading level, title modifiers, end slot), selection with the title as the checkbox label, collapse (Alpine, with upstream's click guard), groups with their own layout and actions, the summary and the footer. `<tedi:table-card-stack>` joins direct child cards into one outlined block (Angular 11). React's `rows`, `summary` array, `default-open` and `default-selected` still work, deprecated | Breakpoint props (`[md]="{ columns: 2 }"`); `open` / `selected` set only the initial state (no two-way binding); the dev-mode warning for an unnamed collapsible card. The parts read the card's layout through `@aware`, so a part also finds a `padding` / `columns` / `label-size` written on an unrelated outer component when the card does not set one (an outer `<tedi:card :padding="0">`) — set it on the table card then; and inside another Blade component's own view, that component's same-named data wins even over the card's. `tedi-table-card-rows--vertical` is dropped (no rule) |
 | `<tedi:date-time-field>` | Every layout of Angular 11's component: single side-by-side, range stacked (one or two months) or behind start / end tabs (`range-time-layout="button-group"`, with the empty state until both dates are picked), the multi-step date and time steps, and the modal (side by side or stepped, Next / Back / Confirm, a breakpoint `modal` resolved in the browser); the wheel (bordered in range, the end's `min-time` on a shared day) or the slot grid (`button` / `radio`, `slot-columns`); range end summaries and labels with `--:--` for a time still to pick; the day constraints; the panel placed by `tediFieldOverlay` (end-aligned, flip, push, height bounded by the room around the field); focus moved into each new step; DOM events for every intent (see the component's header) | Controlled: `value`, `draft`, `borrowed-dates`, `open`, `step`, `active-range-end`, the calendar's month / view / year page are props the owner sets from the events, and upstream's draft handling (date-time-field.util.ts) is the owner's — Storybook's `date-time-field-state` is a complete PHP port. The native pickers (`use-native-picker`, `use-native-time-picker`, Angular's default native time input below `md`), breakpoint values of `layout` / `number-of-months`, `localeCode` / `formatDate`, JS-callable matchers, `fullscreen`, focus trapping and the live-region announcements are not ported |
+| `<tedi:top-nav>` | The whole desktop bar: items (link, button and submenu branches, `icon-left` / `icon-right`, `start` / `end` slots, new-tab note), separator, both submenu fits, both text sizes, and `tediTopNav`: opening the selected submenu, dismissal (outside press, Escape, bar links, subitems), the Tab order through a full-width submenu, closing a content-width submenu on focus out and keeping it in the viewport | The mobile menu below `mobileBreakpoint`, which Angular builds from its items as a `nav[tedi-sidenav]` on the restructured Angular 11 sidenav — pair `<tedi:sidenav>` with `<tedi:hide-at>` / `<tedi:show-at>` instead. A full-width submenu's groups are written in the nav's `submenu` slot (`<tedi:top-nav-submenu for="…">`), not in the item; `route` and the `clicked` outputs |
 | `<tedi:table-of-contents>`, `<tedi:table-of-contents-collapsible>` | Every input, both variants, sticky geometry, numbering, the active trail, `scroll-active-into-view`, the bottom bar + `<tedi:sheet>` with its swipe-to-open and grow-from-the-bar animation, link close and `hide-on-scroll` | The CDK overlay container (the sheet is rendered in place, fixed) |
 
 ### From Angular's `community/` entry point
@@ -872,7 +873,7 @@ components are still **not ported**: `input` (superseded by
 ### Promoted to Angular `tedi/`
 
 These components used to come from Angular's `community/` entry point or from
-React. Angular 9 ships them in `tedi/` (`form/file-upload` and `content/table-card`: Angular 10; `form/date-time-field`: Angular 11), so they are now ported from there, and
+React. Angular 9 ships them in `tedi/` (`form/file-upload` and `content/table-card`: Angular 10; `form/date-time-field` and `layout/top-nav`: Angular 11), so they are now ported from there, and
 each changed API in the process (see
 [Breaking changes in this sync](#breaking-changes-in-this-sync)):
 
@@ -887,6 +888,7 @@ each changed API in the process (see
 | `form/file-upload` | `<tedi:file-upload>` | React |
 | `content/table-card` | `<tedi:table-card>`, `<tedi:table-card-row>`, `<tedi:table-card-group>`, `<tedi:table-card-summary>`, `<tedi:table-card-actions>`, `<tedi:table-card-stack>` ⁷ ¹¹ | React |
 | `form/date-time-field` | `<tedi:date-time-field>`, `<tedi:date-time-field-range-switch>` ⁷ | React |
+| `layout/top-nav` | `<tedi:top-nav>`, `<tedi:top-nav-item>`, `<tedi:top-nav-submenu>`, `<tedi:top-nav-group>`, `<tedi:top-nav-subitem>`, `<tedi:top-nav-separator>` ⁷ | React |
 
 ⁹ Emits core's own print utilities (`no-print`, `show-print`, `break-before-*`,
 `break-after-*`, `break-inside-*`), which are not `tedi-`-prefixed. That is
@@ -919,7 +921,6 @@ Thirty-four React-only components are ported:
 | `misc/affix` | `<tedi:affix>` ⁸ |
 | `misc/scroll-visibility` | `<tedi:scroll-visibility>` |
 | `navigation/hash-trigger` | `<tedi:hash-trigger>` |
-| `layout/top-nav` | `<tedi:top-nav>`, `<tedi:top-nav-item>`, `<tedi:top-nav-submenu>`, `<tedi:top-nav-group>`, `<tedi:top-nav-subitem>`, `<tedi:top-nav-separator>` ⁸ |
 | `form/multi-value-field` | `<tedi:multi-value-field>` ⁸ ¹⁰ |
 | `navigation/card-stepper` | `<tedi:card-stepper>` ⁸ |
 | `community/dock-panel` | `<tedi:dock-panel>`, `<tedi:dock-panel-layout>` ⁸ |
@@ -1010,7 +1011,6 @@ vendored verbatim and loaded only under the item's
 | Component | What you get | What's missing |
 |---|---|---|
 | `<tedi:affix>` | Both positions, the full offset scale, and `position: sticky` written inline | `react-sticky-box`'s container measurement, and the `relative` prop that adds the rendered header height to the offset |
-| `<tedi:top-nav>` | The whole desktop bar: items, separator, both submenu fits, the open/close and dismissal behaviour | The mobile drawer. Upstream rebuilds it by walking its children with `Children.map` and re-emitting them as sidenav data — pair `<tedi:sidenav>` with `<tedi:hide-at>` / `<tedi:show-at>` instead |
 | `<tedi:multi-value-field>` | Tags, overflow counter, clear control, icon trigger, and the JSON hidden input | The ResizeObserver that measures how many tags fit — pass `:visible-count` |
 | `<tedi:card-stepper>` | The card, counter, progress, navigation and the step list (in `<tedi:sheet>`) | The `CardStepper.Step` children API (pass `:steps`); uncontrolled navigation — the active step is server state, changes arrive as `tedi:step-change` |
 | `<tedi:dock-panel>` | Docked panel, layout, collapse/restore, close, short title, dimensions (`max-width` / `max-height` included), resizing (`resizable`, `min-width` / `min-height`, the 8–92% default limits, clamping on workspace resize), the mobile Sheet presentation with content preserved, `minimize-counter`, and the three callbacks as `tedi:collapsed-change` / `tedi:close` / `tedi:presentation-change` DOM events | With `resizable`, the consumer's `style` stays on the panel (upstream moves `zIndex` / `--dock-panel-gap|rail-size|layer` to the resize layout), and without JS a resizable panel stays in its measurement state. Renders sibling elements rather than one root (upstream returns a fragment and its layout CSS selects the parts as direct children); the sheet is not portalled to `body`; `defaultCollapsed` is folded into the server-rendered `collapsed`; `labels` is a required array, as upstream |
@@ -1204,6 +1204,7 @@ divergences table above). Those are deliberately absent rather than faked:
 | `Card`: BreakpointProps · `Footer`: WithResponsivePlacement · `TextGroup`, `ProgressBar`: Responsive · `Pagination`: ResponsiveAlign, ResponsiveVisibility · `TableCard`: WithResponsiveLayout | Breakpoint props |
 | `Skeleton`: Responsive, Accessibility · `Truncate`: ResponsiveMaxLength | Breakpoint props; Accessibility is a playground that mounts/unmounts skeletons on a timer |
 | `ProgressBar`: Animated, Announced · `InputGroup`: StartDynamic, EndDynamic, AllControls · `Attachment`: LabeledActions | Runtime state / `output()` events |
+| `TopNav`: Responsiveness, Responsiveness frame | The mobile menu, which is not ported (see the subset table) |
 | `Header`: LoggedInWithSidenav | Composes `header` and `sidenav`, which are ported separately; the combined story is not |
 | `Card`: WithDottedSeparator, PrescriptionExample | A style this port doesn't emit |
 | `DatePicker`, `TimePicker`, `TimeField`, `DateField`, `Filter`: WithReactiveForms · `TextField`, `Textarea`: WithTemplateDrivenForms, WithReactiveForms | Angular reactive / template-driven forms — use `wire:model` instead |
@@ -1237,7 +1238,6 @@ These React stories have no Blade equivalent:
 | Story | Why |
 |---|---|
 | `HashTrigger`: TabsWithHashTrigger | Demonstrates the Tabs component selecting a tab from the URL hash, which this port's tabs do not do — `<tedi:hash-trigger>` emits a `tedi:hash-match` event to wire yourself |
-| `TopNav`: ControlledMobile | Forces the unported mobile drawer |
 | `CardStepper`: Interactive | The `CardStepper.Step` children API driven by React state |
 | Community `Card`: every story but With Notification (Default, DefaultHeader, WhiteHeader, MultipleContent, SplitCardBody, Borderless, WithoutBorderRadius, BorderColor, BorderLeftImportantActive, BorderTopPrimaryHighlight, Padding, BreakpointProps, EqualHeight, TimelineCard, TwoTonedCard) | They exercise the community card itself, a duplicate of `<tedi:card>`, whose own stories are under `TEDI-Ready/Content/Card` |
 

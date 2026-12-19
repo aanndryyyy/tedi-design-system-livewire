@@ -1,28 +1,25 @@
 @storybook([
     'name' => 'Sticky',
-    'order' => 12,
+    'order' => 17,
     'status' => 'subset',
-    'design' => 'https://www.figma.com/design/jWiRIXhHRxwVdMSimKX2FF/TEDI-READY-2.46.70?node-id=31693-133265&m=dev',
+    'design' => 'https://www.figma.com/design/jWiRIXhHRxwVdMSimKX2FF/TEDI-Ready-2.115.107?node-id=33421-141352&m=dev',
     'args' => [],
     'argTypes' => [],
 ])
 
-<div style="height: 600px; overflow-y: auto; border: 1px dashed var(--general-border-primary)">
-    <div style="position: sticky; top: 0; z-index: 10">
-        <tedi:top-nav aria-label="Primary navigation">
-            <tedi:top-nav-item href="#" is-active>Avaleht</tedi:top-nav-item>
-            <tedi:top-nav-item href="#">Perekond</tedi:top-nav-item>
-            <tedi:top-nav-item href="#">Hüvitised ja toetused</tedi:top-nav-item>
-            <tedi:top-nav-item href="#">Töö ja töösuhted</tedi:top-nav-item>
-            <tedi:top-nav-item href="#">Minu andmed</tedi:top-nav-item>
-        </tedi:top-nav>
-    </div>
+<style>
+    .story-top-nav-content { padding: var(--layout-grid-gutters-16); }
+    .story-top-nav-sticky { position: sticky; top: 0; z-index: var(--z-index-sticky); }
+</style>
 
-    <div style="padding: 1.5rem">
-        <tedi:vertical-spacing :size="1">
-            @for ($i = 1; $i <= 30; $i++)
-                <tedi:text>Scroll content row {{ $i }}. Scroll the page to see how the nav above behaves with the chosen stickiness strategy.</tedi:text>
-            @endfor
-        </tedi:vertical-spacing>
-    </div>
+<div class="story-top-nav-sticky">
+    @include('story-partials.top-nav.page-header')
+    <tedi:top-nav aria-label="Peamenüü">
+        @include('story-partials.top-nav.family-items')
+    </tedi:top-nav>
+</div>
+<div class="story-top-nav-content">
+    @for ($row = 1; $row <= 80; $row++)
+        <tedi:text>Sisu rida {{ $row }}</tedi:text>
+    @endfor
 </div>
