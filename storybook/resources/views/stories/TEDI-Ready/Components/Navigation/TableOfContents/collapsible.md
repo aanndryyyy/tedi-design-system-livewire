@@ -1,7 +1,7 @@
 Responsive page usage. On desktop (`lg` and up) the table of contents is a
 sticky sidebar card next to the content; below `lg` it collapses into
 `tedi-table-of-contents-collapsible` — a bottom bar that opens the list in a
-bottom-sheet overlay. Resize the canvas to switch between the two.
+`tedi:sheet`. Resize the canvas to switch between the two.
 
 `tedi-table-of-contents-collapsible` shares the list-level inputs with the root
 component — `heading`, `activeId`, `defaultOpen`, `numbered`, `divided`,
