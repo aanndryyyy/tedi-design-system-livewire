@@ -206,7 +206,7 @@ summary:
 | `calendar`, `date-field` | Matcher callables become flat `Y-m-d` lists plus `min-date` / `max-date` (port-only on `calendar`; `date-field`'s own inputs), which stand in for `{ before }` / `{ after }` |
 | `calendar`, `date-picker`, `date-field` | Month/weekday names come from the `date-picker.*` translation keys, not `Intl` (`ext-intl` is not a declared dependency), so `localeCode` is dropped. No narrow weekday key exists, so narrow names fall back to `-short` |
 | `date-field`, `time-field` | The panel renders under an explicit `open` prop. `tediFieldOverlay` places it with upstream's CDK position lists — `date-field`: the opener's alignment below the date input, above it, then the other alignment below and above, 4px; `time-field`: the `<tedi-popover>`'s `bottom-end`/`-start` list with `preventOverflow`, 8px and the horizontal push — keeping the first that fits the viewport, else the one showing the most, re-chosen on scroll and resize. The panel is `fixed` (CDK re-parents to `<body>`); without JS it falls back to `absolute` at the first position. `date-field` aligns by `calendar-trigger`, not by which control opened it. The icon (and the input, with an `input` trigger) dispatches `tedi-date-field-open` / `tedi-time-field-open` while closed and `…-close` while open; the clear button `…-clear`; `date-field`'s tags `tedi-date-field-tag-remove` and its typed text `tedi-date-field-input`; the time picker `tedi-time-picker-select`. The owner sets `open` and `value`. Escape, an outside press and `date-field`'s `hideOnScroll` hide the panel on the client and dispatch `…-close` (`detail.reason`: `escape`, `outside`, `scroll`) for the owner to close it. Focus moves into the panel on open and back to the icon (date) or the input (time) after Escape or a pick. `useNativePicker` is not ported |
-| `date-field`, `time-field` | The modal branch is composed from the standalone `<tedi:modal>` (not `ModalService`), under the same `open` prop. `modal` takes `true`/`false`/`sm`/`md`/`lg`/`xl`; a breakpoint name is resolved in the browser by `tediDateField` (both branches render; without JS the popover shows). The selection is an explicit `draft` prop; Confirm dispatches `tedi-date-field-confirm`, every other close `tedi-modal-close`. `fullscreen` is declared but inert: Angular 10.1.0-rc.4 still styles fullscreen only on the `ModalService` pane (`.tedi-modal-dialog--fullscreen` / `--fullscreen-<bp>`, around `cdk-dialog-container`), and the standalone `.tedi-modal` / `.tedi-modal__dialog` has no fullscreen rule. `time-field`: `modal` defaults to `md` as upstream (resolved by `tediTimeField`); Confirm dispatches `tedi-time-field-confirm` and focuses the input, Enter outside the picker confirms (upstream's `<form>` submit, not rendered because it would nest in a consumer form); the events do not pass through the `<input>` that carries `$attributes`, so listen around the field. The width cap is `tedi:modal`'s custom `width`, not a pane `maxWidth`. Single-mode "confirm on select" (`closeOnSelect`) is left to the consumer's `tedi-calendar-select` handler. The modal renders inside the field, so the surface's `:focus-within` shows while it is open; a breakpoint flip while open swaps branches instead of closing |
+| `date-field`, `time-field` | The modal branch is composed from the standalone `<tedi:modal>` (not `ModalService`), under the same `open` prop. `modal` takes `true`/`false`/`sm`/`md`/`lg`/`xl`; a breakpoint name is resolved in the browser by `tediDateField` (both branches render; without JS the popover shows). The selection is an explicit `draft` prop; Confirm dispatches `tedi-date-field-confirm`, every other close `tedi-modal-close`. `fullscreen` is declared but inert: Angular 11.0.0 still styles fullscreen only on the `ModalService` pane (`.tedi-modal-dialog--fullscreen` / `--fullscreen-<bp>`, around `cdk-dialog-container`), and the standalone `.tedi-modal` / `.tedi-modal__dialog` has no fullscreen rule. `time-field`: `modal` defaults to `md` as upstream (resolved by `tediTimeField`); Confirm dispatches `tedi-time-field-confirm` and focuses the input, Enter outside the picker confirms (upstream's `<form>` submit, not rendered because it would nest in a consumer form); the events do not pass through the `<input>` that carries `$attributes`, so listen around the field. The width cap is `tedi:modal`'s custom `width`, not a pane `maxWidth`. Single-mode "confirm on select" (`closeOnSelect`) is left to the consumer's `tedi-calendar-select` handler. The modal renders inside the field, so the surface's `:focus-within` shows while it is open; a breakpoint flip while open swaps branches instead of closing |
 | `date-field` | Matcher machinery (`disabledMatchers`, `minDate`/`maxDate`, `disablePast`/`disableFuture`, …) collapses to a flat `disabledDays` array; `formatDate`/`parseDate` become the explicit `display` and `tags` props. `size`, `clearable`, `invalid`/`valid`/`disabled` fall back to the nearest `<tedi:form-field>`'s explicitly written props (`Tedi::fieldContext()`), not to Angular's injected field context. A feedback text's id is not added to `aria-describedby` automatically |
 | `date-input` | Port-only `size` (the date field's resolved size, handed to the inner text-field) and `iconAttributes` (extra attributes for the calendar icon button) |
 | `date-picker` | Deprecated upstream (9.0) in favour of `date-field`; still rendered. Controlled like the rest of the family: `open`, `selected`, `month`, `current-view` and `year-page-index` are props. The toggle (and the input with `allow-manual-input` off) dispatches `tedi-date-picker-open` / `-close`, a day `tedi-date-picker-select` (`detail.date`), the clear button `-clear`, the typed text `-input`, and the chevrons, grid labels, year pages and month / year cells `tedi-date-picker-navigate` with the state upstream moves to (`month`, `view`, `yearPageIndex`, computed on the server, so its disabled-month skipping holds); the header dropdowns' events carry it as `detail.navigate`. The calendar is placed by `tediFieldOverlay` against the toggle (tedi-popover's `bottom-end` list) and closed by Escape or an outside press; Escape inside the month / year grid goes back to the day grid. `$attributes` land on the `<input>`, which most of the events do not pass through, so listen on an element around the picker. Keyboard navigation inside the grid and the focus trap are not ported |
@@ -264,6 +264,151 @@ class on both group components, and `tedi-tag--primary` (the base `.tedi-tag`
 block already *is* the primary appearance).
 
 ## Upgrading
+
+### Breaking changes in the Angular 11.0.0 / React 22.0.0 sync
+
+The date-time field has its own section below.
+
+**SideNav** (Angular #564)
+
+- Wrap items in `<tedi:sidenav.list>`: the nav no longer renders its own
+  `<ul class="tedi-sidenav__list">`. Items and dropdown items render as
+  `<li tedi-sidenav-item>` / `<li tedi-sidenav-dropdown-item>`, and the
+  dropdown renders as `<ul tedi-sidenav-dropdown>`. The group title is
+  `<li tedi-sidenav-group-title>`, or a `<div>` with `as="div"`. The
+  `<tedi-sidenav-*>` host elements are gone, and consumer attributes land on
+  the `<li>`.
+- `tedi:sidenav.dropdown-group` is removed, with its
+  `tedi-sidenav-dropdown-group*` classes. Instead, put a
+  `tedi:sidenav.dropdown-list` in the dropdown item's `children` slot. The
+  3rd level opens as a secondary sidenav:
+
+  ```blade
+  <tedi:sidenav.dropdown-item href="/t">Treatments
+      <x-slot:children><tedi:sidenav.dropdown-list>
+          <tedi:sidenav.dropdown-item href="/t/1">Active</tedi:sidenav.dropdown-item>
+      </tedi:sidenav.dropdown-list></x-slot:children>
+  </tedi:sidenav.dropdown-item>
+  ```
+
+- `tedi:sidenav`:
+  - `size` → `density`: `large` → `default`, `medium` stays, `small` →
+    `compact`. The old `medium` / `small` also set 14px text; add
+    `text-size="small"` to keep it.
+  - `dividers` → `divided`, and `collapsed` → `default-collapsed` (applies
+    only with `collapsible`). `mobile-item-open` is removed: an open drawer
+    drills down to the selected subitem on its own.
+  - Classes: `tedi-sidenav--large` / `--small` / `--dividers` →
+    `--default` / `--compact` / `--divided`.
+- `tedi:sidenav.item`:
+  - `has-dropdown` is removed; giving the `dropdown` slot makes the item a
+    dropdown.
+  - `open` is the initial state. By default an item starts open when it or a
+    subitem is `selected`.
+- `tedi:sidenav.dropdown`: `parent-label` is removed (the item's text is
+  used).
+- `tedi:sidenav.toggle`:
+  - It is labelled "Menu" / "Menüü" (`sidenav.toggle`, overridable with
+    `label`), and `aria-expanded` carries the state. The
+    `sidenav.toggle.true` / `.false` keys are gone.
+  - The collapse button uses `sidenav.collapse.true` / `.false`.
+- Events: the nav no longer listens to `tedi-sidenav:close-all`. The overlay
+  listens to `tedi-sidenav:state` and dispatches `tedi-sidenav:overlay-click`.
+  `tedi-sidenav:toggle { open, top }` is unchanged. Alpine state names
+  changed: `tediSidenavOpenCount` and `tediSidenavItemToggled` are gone, and
+  an item's state is `sidenavItemOpen`.
+
+**Footer and Collapse** (Angular #841, #961)
+
+- `tedi:footer`:
+  - The `tedi-footer__center` wrapper is gone. The body and sides go in the
+    default slot, and a side's `placement` sets its CSS `order`. The
+    `start` / `end` slots still work but are deprecated.
+  - The footer needs the bundled JS (`tediFooter`) for its mobile layout.
+    The parts render as `<tedi-footer-body>`, `<tedi-footer-section>`,
+    `<tedi-footer-side>`, `<tedi-footer-bottom>` and `<tedi-footer-list>`
+    instead of `<div>`s.
+- `tedi:footer.section`:
+  - `collapse` is deprecated in favour of `collapsible`, which makes the
+    section an accordion only below `mobile-breakpoint`.
+  - The heading is an `<h2 class="tedi-text--white tedi-footer-section__heading">`
+    (set `heading-level`), not a `<strong>`.
+  - The classes `--collapse`, `__button` and `__content-wrapper(--collapsed)`
+    are gone.
+- `tedi:footer.bottom` wraps its children in `div.tedi-footer-bottom__inner`.
+  `tedi:footer.side` puts `--{placement}` before `--vertical-{position}`.
+- `tedi:collapse-button`: the default-size icon is 18px (was 16px). The
+  collapse extender's `padding-top` applies only while open.
+
+**Sheet, pagination and table of contents** (Angular #974, #977)
+
+- `pagination`:
+  - The mobile pickers are `tedi:sheet`s instead of `tedi:modal`s.
+  - `tedi-pagination-option-picker-modal*` → `tedi-pagination-option-picker*`,
+    inside `<tedi-pagination-option-picker>`.
+  - The titles are `<h3>`, and the Alpine `picker` state is gone.
+- `table-of-contents-collapsible`:
+  - The list is a `<nav class="tedi-table-of-contents tedi-table-of-contents__sheet">`
+    inside a `tedi:sheet`. The `__sheet-panel`, `__sheet-header`,
+    `__sheet-nav` and `__backdrop` elements are gone.
+  - The dialog is named by the sheet title, and the bar title is an h6.
+  - `--hidden` keeps the bar in layout. `hide-on-scroll` applies only to a
+    sticky bar. The TOC scope's own `open` / `close()` are gone; use the
+    sheet's.
+- `sheet-header`: the layout sits in `tedi-sheet-header__center`
+  (`display: contents`), and the `end` slot is wrapped. The collapse toggle
+  loses `tedi-sheet-header__collapse-toggle` and shows `expand_less` when
+  collapsed.
+- `sheet`: Escape on a collapsed sheet closes it only when focus is inside.
+  The drag offset is `--tedi-sheet-drag-offset`, not an inline `transform`.
+  The trigger calls `activateFromTrigger(toggle)` instead of `toggle()`.
+
+**Top nav** (Angular #1022, React #1266)
+
+- The stylesheet is Angular's `top-nav.component.scss`, replacing React's
+  module. The root is `<tedi-top-nav class="tedi-top-nav">` with an inner
+  `<nav class="tedi-top-nav__nav">` that takes `aria-label`.
+- `tedi:top-nav-item`:
+  - `icon` → `icon-left`; no alias is kept.
+  - `is-active` → `selected` (the old name still works). The classes
+    `tedi-top-nav__link--active` / `__subitem-link--active` are now
+    `--selected`.
+  - An item with a `key` or a submenu is always a `<button>`, and `href` is
+    ignored. `aria-controls` is set only while the submenu is open.
+- Text is 16px by default. Set `text-size="small"` and
+  `submenu-text-size="small"` to keep 14px.
+- `tedi:top-nav-group`:
+  - The root is a `<div>` (was `<section>`), and the title is a labelling
+    `<p>`; `heading-level` is opt-in.
+  - The icon is 18px.
+- `tedi:top-nav-separator`: the `<li>` is `aria-hidden`, and the span loses
+  `role="separator"`.
+- `tedi-top-nav__submenu-inner--inline` is removed.
+
+**Form controls and smaller components**
+
+- `number-field`:
+  - At min/max the step buttons get `aria-disabled="true"` and stay
+    focusable; they are no longer `disabled`.
+  - `aria-invalid="false"` is no longer rendered.
+  - Announcements go to the field's own live region, not
+    `#tedi-toast-announcer-polite`.
+- `spinner`: an unknown `size` renders as 16 (`tedi-spinner--size-16`). The
+  tag's loading spinner is size 12.
+- `accordion-item-header`: `expand-action-inverted` defaults to null, which
+  means true on `brand-primary` / `brand-secondary` backgrounds. Pass
+  `:expand-action-inverted="false"` to keep the old look there.
+- `tooltip-trigger` / `info-tooltip`: `aria-describedby` points at the
+  tooltip only while it is open, and is not server-rendered.
+- `map-button` / `category-search`: no `aria-busy` while loading.
+- File upload (Angular #970):
+  - `Tedi::formatFileSize()` writes English bytes as `512 B` (no-break
+    space) and prints values from 1024 GB up in TB.
+  - The clear button reads "Remove" and is named "Remove all files" when the
+    files show as tags.
+  - The selection announcements are polite.
+- `file-dropzone`: an entry with only an `error` is listed as rejected, and
+  `duplicates="rename"` acts as `skip` in a single-file zone.
 
 ### Breaking changes in the Angular 11.0.0 date-time-field port
 
@@ -1048,7 +1193,7 @@ where a primitive has not been wired up yet:
 
 | Component | Would gain |
 |---|---|
-| `date-field`, `time-field` | `fullscreen`, once upstream styles the standalone modal fullscreen. Angular 10.1.0-rc.4 has the rules only on the `ModalService` pane (`.tedi-modal-dialog--fullscreen` / `--fullscreen-<bp>`), whose structure (`cdk-dialog-container` > `.tedi-modal`) the standalone `.tedi-modal` > `.tedi-modal__dialog` does not have |
+| `date-field`, `time-field` | `fullscreen`, once upstream styles the standalone modal fullscreen. Angular 11.0.0 has the rules only on the `ModalService` pane (`.tedi-modal-dialog--fullscreen` / `--fullscreen-<bp>`), whose structure (`cdk-dialog-container` > `.tedi-modal`) the standalone `.tedi-modal` > `.tedi-modal__dialog` does not have |
 
 ## Storybook
 
@@ -1267,9 +1412,9 @@ here (`git -C .reference/angular diff <sha> origin/rc -- src/tedi src/community`
 
 | Repo | Version | Commit |
 |---|---|---|
-| `TEDI-Design-System/angular` (`rc`) | 10.1.0-rc.4 | `eb4b18ba` |
-| `TEDI-Design-System/react` (`rc`) | 22.0.0-rc.1 | `bbd93565` |
-| `TEDI-Design-System/core` (`rc`) | 6.14.0 | `cc1c9324` |
+| `TEDI-Design-System/angular` (`rc`) | 11.0.0 | `489eecac` |
+| `TEDI-Design-System/react` (`rc`) | 22.0.0 | `61f3065d` |
+| `TEDI-Design-System/core` (`rc`) | 6.14.0 | `cd9cff3d` |
 
 `.reference/` holds plain clones of the three repos and is git-ignored. The
 Angular block of `lang/*/tedi.php` is regenerated from

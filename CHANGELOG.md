@@ -2,6 +2,131 @@
 
 ## Unreleased
 
+### Angular 11.0.0 / React 22.0.0 sync
+
+Syncs Angular 10.1.0-rc.4 → 11.0.0 and React 22.0.0-rc.1 → 22.0.0; core
+stays on 6.14.0 (its two upstream commits are dev-dependency bumps). Angular
+11 is a major release and **this sync has breaking changes**: the sidenav
+API is restructured, the footer, top nav, date-time field, pagination
+pickers and collapsible table of contents get new markup, and the number
+field, spinner, tooltip and file upload change behaviour. README →
+"Upgrading" → "Breaking changes in the Angular 11.0.0 / React 22.0.0 sync"
+has the full list. `lang/*/tedi.php`'s Angular block is regenerated from
+Angular 11's `translations.ts`.
+
+Dependencies
+
+- Storybook app: `livewire/livewire` 4.4.12 → 4.4.13 (security fixes),
+  `phpunit/phpunit` 11.5.58 → 13.5.4 (no removed APIs in use; the lock
+  already needed PHP 8.4), and transitive patch releases (Guzzle, PSR-7,
+  CommonMark, Monolog, Carbon, Symfony). Laravel stays on 12.77: Blast 1.11
+  caps it.
+- Root lock file: transitive npm patch releases only.
+- Held back: **`sass` stays on 1.109**. Sass 2.2 compiles everything, but the
+  vendored spinner SCSS divides with `/`, which Sass 2 reads as a list
+  separator, so `--tedi-spinner-stroke-width` would compile to `44 / 10`.
+  The vendored file is not edited (CONVENTIONS.md); upgrade once upstream uses
+  `math.div`. Root `phpunit/phpunit` stays on 13.4: `orchestra/testbench-core`
+  11.7.1 still conflicts with 13.5.
+
+SideNav, restructured as Angular 11 (Angular #564, #1022) — **breaking**
+
+- Items go in a new `tedi:sidenav.list`; items, dropdowns, dropdown items and
+  group titles render Angular's `<li>` / `<ul>` attribute forms.
+  `tedi:sidenav.dropdown-group` is removed: nest a `tedi:sidenav.dropdown-list`
+  in a dropdown item's `children` slot. The 3rd level opens as a secondary
+  sidenav.
+- `size` → `density` (`large` → `default`, `small` → `compact`), `dividers` →
+  `divided`, `collapsed` → `default-collapsed`; new `text-size`,
+  `collapsed-icons-only`, `tooltip-delay`, `show-secondary-overlay` and more.
+- New parts: `tedi:sidenav.header` (+ logo), `tedi:sidenav.footer`,
+  `tedi:sidenav.footer-collapsed`, `tedi:sidenav.dropdown-list`.
+- Behaviour moved into `tediSidenav`, `tediSidenavItem` and
+  `tediSidenavDropdownItem`: collapse with focus handling, the collapsed rail
+  with tooltips, the secondary sidenav, and the mobile drawer's two-level
+  drill-down with back buttons, focus trap and inert page.
+- The toggle is labelled "Menu" (`sidenav.toggle`); the collapse button uses
+  `sidenav.collapse`.
+- All 23 Angular 11 SideNav stories are ported.
+
+Footer and Collapse (Angular #841, #959, #961)
+
+- Responsive footer: `mobile-breakpoint`, `max-width`, body `columns`, bottom
+  `separator`, collapsible sections (`collapsible`, `default-open`,
+  `heading-level`, `icon-breakpoint`) that turn into accordions on mobile via
+  the new `tediFooter` behaviour. New `tedi:footer.list` and
+  `tedi:footer.list-item`.
+- `tedi:collapse` gains `heading-level` and `underline`; the collapse-button
+  icon is 18px.
+
+Sheet and the mobile overlays (Angular #974, #977, #979; React #1057, #1233)
+
+- New `tedi:sheet-group` for multi-sheet navigation (previous / next arrows,
+  position indicator, docked layouts); `tedi:sheet-trigger` gains `toggle`;
+  sheet headers gain `docked-close-button`.
+- Fix: a sheet reopened by its external button while closing slides back
+  instead of restarting.
+- Pagination's mobile option pickers and the collapsible table of contents
+  open in a `tedi:sheet`; the TOC bar has swipe-up-to-open.
+
+Date-time field and table card (Angular #522, #980; React #1239)
+
+- `tedi:date-time-field` is re-ported from Angular 11's new TEDI-Ready
+  component (it was React's): every layout, the range switch
+  (`tedi:date-time-field-range-switch`), multi-step and the modal. The
+  Storybook state owner follows Angular's draft / pending handling.
+- `tedi:time-picker` gains `min-time` / `max-time` and the empty state;
+  `tedi:button-group` gains `behavior="tabs"` with per-item `controls`; the
+  date-field panel's height is capped by the room around the field.
+- New `tedi:table-card-stack` joins table cards into one block.
+
+Top nav, file upload and community (Angular #970, #1022, #1033; React #1225, #1266, #1274, #1275)
+
+- `tedi:top-nav` is now ported from Angular 11's TEDI-Ready top nav (it was
+  React's), with `icon-left` / `icon-right`, 16px text by default and
+  `text-size` / `submenu-text-size`. New `tediTopNav` behaviour. The mobile
+  menu is not ported (see below).
+- File upload and dropzone close Angular 11's parity gaps: upload results
+  announced ("uploaded" / "failed"), polite announcements, sizes up to TB,
+  retrying the same file, "Remove all files", dropzone `zone-class`.
+- The `Community/Card` story is removed with React's December community
+  stories. Angular's community Tag / StatusBadge / Accordion and React's
+  community Dropdown removals do not apply: this package never shipped them.
+
+Smaller changes
+
+- `spinner`: all Figma sizes (8, 10, 12, 16, 18, 24, 36, 48; Angular #989);
+  the tag's loading spinner is size 12.
+- `accordion-item-header` / `-content`: `background-color` (Angular #952).
+- `filter`: `max-height` (Angular #982).
+- `number-field`: step buttons stay focusable (`aria-disabled`) at a bound,
+  are described by the label, and announce through the field's own live
+  region (Angular #1015).
+- `number-field`, `slider`, `search`: a consumer `aria-describedby` is merged
+  with the component's feedback id (Angular #984).
+- `tooltip`: the trigger is described by the tooltip only while it is open.
+- `feedback-text`: grayscale in print (Angular #983). `scroll-fade`: 1px
+  edge tolerance (Angular #978).
+- Overlays: a Safari tap that focuses an ancestor no longer closes the panel.
+- `map-button`, `category-search`: loading buttons keep a stable name and
+  drop `aria-busy` (React #1110).
+
+Not ported
+
+- The top nav's mobile menu (Angular builds it from the restructured
+  sidenav): pair `tedi:top-nav` with a `tedi:sidenav` behind
+  `tedi:hide-at` / `tedi:show-at`. The TopNav Responsiveness stories are
+  skipped.
+- Viewport-driven switching: the sidenav's `desktop-breakpoint`, the footer
+  `xs`…`xxl` inputs and the date-time field's breakpoint `layout` /
+  `numberOfMonths` and native pickers (CONVENTIONS §7).
+- `scroll-fade`'s edge-only `scrolledToTop` / `scrolledToBottom` outputs
+  (outputs are not re-emitted, CONVENTIONS §7).
+- Tooltip #1008 (router links in the trigger): consumers write `role`
+  themselves here, nothing is synthesized.
+- React-only button / overlay / ellipsis / label changes (#1213, #1235,
+  #1236, #1241): no ported component uses those React parts.
+
 ### Storybook: CategorySearch with live Estonian register data
 
 - New story `Community/Form/CategorySearch` · Live Data (Estonian registers)
