@@ -80,6 +80,7 @@ export function overlay(config) {
         /** True while `hide(true)` hands focus back to the trigger. */
         _restoringFocus: false,
         _lockedScroll: false,
+        _pressingTrigger: false,
         _frame: null,
         /** requestAnimationFrame id of the `trackPosition` loop. */
         _trackFrame: null,
@@ -395,8 +396,28 @@ export function overlay(config) {
                 // Upstream dismisses on focus leaving the trigger/panel too,
                 // not only on an outside pointer press — otherwise tabbing
                 // past an open panel leaves it stranded on screen.
+                //
+                // Angular 11 (dropdown.component.ts, #522): Safari does not
+                // focus a tapped button; focus goes to its nearest focusable
+                // ancestor (a dialog container) before the click. Closing
+                // there would let that click reopen the panel, so a toggling
+                // tap could never close it. Only a press on the trigger
+                // counts: Shift+Tab onto a focusable wrapper still closes.
+                this._pressingTrigger = false;
+                this._listen(document, 'pointerdown', function (event) {
+                    var trigger = self.$refs.trigger;
+                    self._pressingTrigger = !!(trigger && trigger.contains(event.target));
+                }, true);
+                var released = function () { self._pressingTrigger = false; };
+                this._listen(document, 'click', released, true);
+                this._listen(document, 'pointercancel', released, true);
                 this._listen(document, 'focusin', function (event) {
-                    if (!self._contains(event.target)) self.hide(false);
+                    var pressed = self._pressingTrigger;
+                    self._pressingTrigger = false;
+                    var trigger = self.$refs.trigger;
+                    var target = event.target;
+                    var wrapsTrigger = pressed && trigger && target && target.contains && target.contains(trigger);
+                    if (!self._contains(target) && !wrapsTrigger) self.hide(false);
                 });
             }
 
