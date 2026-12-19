@@ -9,7 +9,7 @@
   /* Override CardContent's display without depending on stylesheet order. */
   & &__header {
     display: flex;
-    gap: var(--layout-grid-gutters-12);
+    gap: var(--layout-grid-gutters-08);
     align-items: center;
   }
 

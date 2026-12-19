@@ -14,27 +14,6 @@
     ];
 @endphp
 
-{{-- The story's own joining styles for the selectable cards, as upstream's `styles`. --}}
-<style>
-    .tedi-table-card-selection-example {
-        overflow: hidden;
-    }
-
-    .tedi-table-card-selection-example > .tedi-table-card + .tedi-table-card {
-        border-top: 1px solid var(--card-border-primary);
-    }
-
-    .tedi-table-card-selection-example > .tedi-table-card > .tedi-table-card__card {
-        border: 0;
-        border-radius: 0;
-
-        --tedi-card-inner-radius-tl: 0;
-        --tedi-card-inner-radius-tr: 0;
-        --tedi-card-inner-radius-br: 0;
-        --tedi-card-inner-radius-bl: 0;
-    }
-</style>
-
 <div style="max-width: 360px">
     <tedi:vertical-spacing :size="1">
         {{--
@@ -96,7 +75,7 @@
             </x-slot:actions>
         </tedi:table-card>
 
-        <tedi:card class="tedi-table-card-selection-example" :padding="0">
+        <tedi:table-card-stack>
             @foreach ($people as $person)
                 <tedi:table-card
                     :title="$person['name']"
@@ -112,7 +91,7 @@
                     </tedi:table-card-row>
                 </tedi:table-card>
             @endforeach
-        </tedi:card>
+        </tedi:table-card-stack>
 
         <tedi:table-card layout="vertical">
             <tedi:table-card-row label="Periood" value="01.02 - 14.01.2024" />

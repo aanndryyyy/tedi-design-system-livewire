@@ -636,4 +636,17 @@ class TableCardComponentsTest extends TestCase
     {
         $this->assertStringNotContainsString('tedi-table-card-summary', $this->card());
     }
+
+    public function test_stack_host_projects_cards_as_direct_children(): void
+    {
+        // table-card-stack.component.spec.ts: block class on the host, cards projected as direct children.
+        $html = Blade::render(
+            '<tedi:table-card-stack class="extra"><tedi:table-card title="Meelis Mägi" selectable>'.self::ROWS.'</tedi:table-card>'
+            .'<tedi:table-card title="Madis Tamm" selectable>'.self::ROWS.'</tedi:table-card></tedi:table-card-stack>'
+        );
+
+        $this->assertMatchesRegularExpression('/^<tedi-table-card-stack class="tedi-table-card-stack extra"><tedi-table-card\b/', trim($html));
+        $this->assertMatchesRegularExpression('/<\/tedi-table-card>\s*<tedi-table-card\b.*<\/tedi-table-card>\s*<\/tedi-table-card-stack>$/s', trim($html));
+        $this->assertSame(2, substr_count($html, '<tedi-table-card '));
+    }
 }
