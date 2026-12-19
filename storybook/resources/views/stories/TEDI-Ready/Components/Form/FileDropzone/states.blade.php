@@ -1,8 +1,8 @@
 @storybook([
     'name' => 'States',
-    'order' => 10,
+    'order' => 4,
     'status' => 'subset',
-    'design' => 'https://www.figma.com/design/jWiRIXhHRxwVdMSimKX2FF/TEDI-READY-2.75.90?node-id=11335-185781&m=dev',
+    'design' => 'https://www.figma.com/design/jWiRIXhHRxwVdMSimKX2FF/TEDI-Ready-2.114.107?node-id=12457-128384&m=dev',
     'args' => ['pseudoStates' => [
         'hover' => ['#Hover .tedi-file-dropzone__zone'],
         'active' => ['#Active .tedi-file-dropzone__zone'],
@@ -25,36 +25,25 @@
         ['id' => 'Default', 'label' => 'Default'],
         ['id' => 'Hover', 'label' => 'Hover'],
         ['id' => 'Active', 'label' => 'Active'],
-        ['id' => 'Error', 'label' => 'Error', 'error' => 'Fail on liiga suur. Valige mõni teine fail või vähendage suurust.'],
-        ['id' => 'DropOver', 'label' => 'Drop over', 'dropOver' => true],
-        ['id' => 'Disabled', 'label' => 'Disabled', 'disabled' => true],
         ['id' => 'Focus', 'label' => 'Focus'],
+        ['id' => 'DropOver', 'label' => 'Drop over', 'dropOver' => true],
+        ['id' => 'Error', 'label' => 'Error', 'error' => 'Fail on liiga suur. Valige mõni teine fail või vähendage suurust.'],
+        ['id' => 'Disabled', 'label' => 'Disabled', 'disabled' => true],
     ];
 @endphp
 
-<tedi:row :cols="1" :gap-y="4">
+@component('story-partials.property-table', ['property' => 'State'])
     @foreach ($states as $state)
-        <tedi:row :cols="6" align-items="center">
-            <tedi:col :width="1">
-                <tedi:text as="p" modifiers="bold">{{ $state['label'] }}</tedi:text>
-            </tedi:col>
-            <tedi:col :width="5">
-                <div
-                    style="max-width: 420px"
-                    id="{{ $state['id'] }}"
-                    @if (! empty($state['dropOver']))
-                    x-data
-                    x-init="setTimeout(() => { const transfer = new DataTransfer(); transfer.items.add(new File([''], 'example.pdf')); $el.querySelector('.tedi-file-dropzone__zone').dispatchEvent(new DragEvent('dragenter', { dataTransfer: transfer, bubbles: true, cancelable: true })); })"
-                    @endif
-                >
-                    <tedi:file-dropzone
-                        :input-id="$state['id'].'-input'"
-                        :max-size="30 * 1024 ** 2"
-                        :disabled="! empty($state['disabled'])"
-                        :error="$state['error'] ?? null"
-                    />
-                </div>
-            </tedi:col>
-        </tedi:row>
+        <div class="story-property-table__value"><tedi:tag type="secondary">{{ $state['label'] }}</tedi:tag></div>
+        <div>
+            <div class="story-property-table__field" id="{{ $state['id'] }}" @if (! empty($state['dropOver'])) x-data x-init="setTimeout(() => { const transfer = new DataTransfer(); transfer.items.add(new File([''], 'example.pdf')); $el.querySelector('.tedi-file-dropzone__zone').dispatchEvent(new DragEvent('dragenter', { dataTransfer: transfer, bubbles: true, cancelable: true })); })" @endif>
+                <tedi:file-dropzone
+                    :input-id="$state['id'].'-input'"
+                    :max-size="30 * 1024 ** 2"
+                    :disabled="! empty($state['disabled'])"
+                    :error="$state['error'] ?? null"
+                />
+            </div>
+        </div>
     @endforeach
-</tedi:row>
+@endcomponent

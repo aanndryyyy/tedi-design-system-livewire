@@ -1,11 +1,11 @@
 @storybook([
     'name' => 'Validation: keeping rejected files',
-    'order' => 7,
+    'order' => 8,
     'status' => 'subset',
-    'design' => 'https://www.figma.com/design/jWiRIXhHRxwVdMSimKX2FF/TEDI-READY-2.75.90?node-id=11335-185781&m=dev',
+    'design' => 'https://www.figma.com/design/jWiRIXhHRxwVdMSimKX2FF/TEDI-Ready-2.114.107?node-id=12457-128384&m=dev',
 ])
 
-<div style="max-width: 420px">
+<div style="max-width: 400px">
     <tedi:file-dropzone
         name="file-dropzone"
         multiple

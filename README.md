@@ -1076,8 +1076,8 @@ and runs `php artisan blast:launch`. Both processes are needed — Storybook Ser
 renders each story by making an HTTP request back to the Laravel app.
 
 Some stories mount real Livewire components from
-`storybook/resources/views/livewire/`: `FileUpload` (Controlled Clearing, With
-Reactive Forms), `FileDropzone` (With Reactive Forms), `Directions` (Default,
+`storybook/resources/views/livewire/`: `FileUpload` (Controlled clearing, With
+reactive forms), `FileDropzone` (Controlled clearing, With reactive forms), `Directions` (Default,
 With Initial Items, Empty), `CategorySearch` (Live Data (Estonian registers)),
 `VerticalProgress`, and every `DateField`, `TimeField`, `TimePicker`,
 `Calendar`, `DateTimeField` and `DatePicker` story.
@@ -1199,14 +1199,15 @@ divergences table above). Those are deliberately absent rather than faked:
 | `Checkbox`: States — the Indeterminate row | `indeterminate` has no HTML attribute; it is set only from JS |
 | `Select`: ValueType, EllipsisTags, Examples, Tooltip, ReactiveForms, CustomSearchFunction, Outputs, VirtualScroll, OpenForVisualTest, ClearButtonOnInteraction | The searchable/multi-select combobox; the port is the native-`<select>` subset |
 | `Ellipsis`: NoTooltip | Needs the `ResizeObserver` overflow measurement the CSS-clamp subset does not do |
-| `FileUpload` Docs page: the "With Reactive Forms" description | Documents Angular reactive forms (`FormControl`, `Validators.required`, the `rejectedFiles` error). Replaced by a note describing the Livewire equivalent (`wire:model` plus server validation) |
-| `FileDropzone` Docs page: the "Validation: keeping rejected files" and "With Reactive Forms" descriptions | Document the Angular form value and reactive forms. Replaced by notes describing the server-state equivalent |
+| `FileUpload` Docs page: the "With reactive forms" description | Documents Angular reactive forms (`FormControl`, `Validators.required`, the `rejectedFiles` error). Replaced by a note describing the Livewire equivalent (`wire:model` plus server validation) |
+| `FileDropzone` Docs page: the "With reactive forms" and "Controlled clearing" descriptions | Document Angular reactive forms and the two-way `[(files)]` binding. Replaced by notes describing the Livewire equivalent |
 | Community `TextEditor` Docs page: the install paragraph and the "Error" description | The install paragraph tells Angular apps to install `ngx-quill` / `quill` and forward Quill's stylesheets; here Quill ships with the package and loads on demand. The Error description says the state follows a touched control; here it is explicit (`invalid`). Both replaced by notes |
-| `FileUpload` Docs page: the "Controlled Clearing" description | Documents Angular's two-way `[(files)]` binding, and says a one-way binding never reaches the field again — untrue for `:files`, which re-renders on every request. Replaced by a note |
+| `FileUpload` Docs page: the "Controlled clearing" description | Documents Angular's two-way `[(files)]` binding, and says a one-way binding never reaches the field again — untrue for `:files`, which re-renders on every request. Replaced by a note |
 | `Card`: BreakpointProps · `Footer`: WithResponsivePlacement · `TextGroup`, `ProgressBar`: Responsive · `Pagination`: ResponsiveAlign, ResponsiveVisibility · `TableCard`: WithResponsiveLayout | Breakpoint props |
 | `Skeleton`: Responsive, Accessibility · `Truncate`: ResponsiveMaxLength | Breakpoint props; Accessibility is a playground that mounts/unmounts skeletons on a timer |
 | `ProgressBar`: Animated, Announced · `InputGroup`: StartDynamic, EndDynamic, AllControls · `Attachment`: LabeledActions | Runtime state / `output()` events |
 | `TopNav`: Responsiveness, Responsiveness frame | The mobile menu, which is not ported (see the subset table) |
+| `FileUpload`: Responsiveness – mobile | Upstream's phone-frame page (hidden, `!dev`); Responsiveness shows the stacked field in a 360px box instead |
 | `Header`: LoggedInWithSidenav | Composes `header` and `sidenav`, which are ported separately; the combined story is not |
 | `Card`: WithDottedSeparator, PrescriptionExample | A style this port doesn't emit |
 | `DatePicker`, `TimePicker`, `TimeField`, `DateField`, `Filter`: WithReactiveForms · `TextField`, `Textarea`: WithTemplateDrivenForms, WithReactiveForms | Angular reactive / template-driven forms — use `wire:model` instead |
