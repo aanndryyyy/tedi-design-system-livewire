@@ -154,9 +154,13 @@ class CollapseComponentsTest extends TestCase
     /** iconSize()/iconVariant(): 24/filled in icon-only mode, 16/outlined otherwise. */
     public function test_collapse_button_icon_size_and_variant(): void
     {
+        // Angular 11 (#961): 18px beside a default-size label, 16px beside a small one.
         $html = Blade::render('<tedi:collapse-button />');
         $this->assertHasClass('tedi-icon', $html, 'tedi-collapse-button__icon');
         $this->assertMissingClass('tedi-icon--filled', $html, 'tedi-collapse-button__icon');
+        $this->assertStringContainsString('--_tedi-icon-size: var(--icon-03)', $html);
+
+        $html = Blade::render('<tedi:collapse-button size="small" />');
         $this->assertStringContainsString('--_tedi-icon-size: var(--icon-02)', $html);
 
         $html = Blade::render('<tedi:collapse-button :hide-text="true" />');
@@ -307,6 +311,35 @@ class CollapseComponentsTest extends TestCase
 
         $this->assertHasClass('my-own', $html, 'tedi-collapse');
         $this->assertHasClass('tedi-collapse', $html, 'tedi-collapse');
+    }
+
+    public function test_collapse_forwards_underline_to_the_button(): void
+    {
+        $html = Blade::render('<tedi:collapse open-text="Ava">Sisu</tedi:collapse>');
+        $this->assertMissingClass('tedi-collapse-button--no-underline', $html, 'tedi-collapse-button');
+
+        $html = Blade::render('<tedi:collapse open-text="Ava" :underline="false">Sisu</tedi:collapse>');
+        $this->assertHasClass('tedi-collapse-button--no-underline', $html, 'tedi-collapse-button');
+    }
+
+    public function test_collapse_heading_level_wraps_the_button_in_a_heading(): void
+    {
+        $html = Blade::render('<tedi:collapse open-text="Ava">Sisu</tedi:collapse>');
+        $this->assertStringNotContainsString('tedi-collapse__heading', $html);
+
+        foreach (['h2', 'h3', 'h4', 'h5', 'h6'] as $level) {
+            $html = Blade::render('<tedi:collapse open-text="Ava" heading-level="'.$level.'">Sisu</tedi:collapse>');
+
+            $this->assertMatchesRegularExpression(
+                '/<'.$level.' class="tedi-collapse__heading">\s*<button\s+tedi-collapse-button/',
+                $html,
+            );
+            $this->assertStringContainsString('</'.$level.'>', $html);
+        }
+
+        // h1 is reserved for the page title: not a level, so no heading.
+        $html = Blade::render('<tedi:collapse open-text="Ava" heading-level="h1">Sisu</tedi:collapse>');
+        $this->assertStringNotContainsString('tedi-collapse__heading', $html);
     }
 
     // -- variant matrix smoke test ------------------------------------------

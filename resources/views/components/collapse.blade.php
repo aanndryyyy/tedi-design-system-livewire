@@ -22,6 +22,10 @@
     list, and TEDI's own CSS does the collapsing (`.tedi-collapse__content` is a
     `grid-template-rows: 0fr` grid that becomes `1fr` under `--open`).
 
+    `headingLevel` (Angular #961) wraps the button in `<hN class="tedi-collapse__heading">`;
+    the button is written out in both branches rather than opened in one
+    `@if` branch (CONVENTIONS.md §2's third trap).
+
     `defaultOpen` is applied on first render. Angular defers it to
     `ngAfterViewInit` purely so the CSS transition plays on mount; the resolved
     state is identical.
@@ -41,10 +45,19 @@
     'size' => 'default',
     /** Light text/icon for a dark background. Ignored when arrowType is "secondary". */
     'inverted' => false,
+    /** Underlines the toggle text. Has no effect with hideCollapseText. */
+    'underline' => true,
+    /**
+     * h2|h3|h4|h5|h6 — wraps the toggle button in a heading (the WAI-ARIA
+     * accordion pattern); use openText / closeText for its label. Null
+     * renders the standalone button. There is no h1: that is the page title.
+     */
+    'headingLevel' => null,
 ])
 
 @php
     $contentId = \Tedi\Livewire\Tedi::id('collapse-content');
+    $headingTag = in_array($headingLevel, ['h2', 'h3', 'h4', 'h5', 'h6'], true) ? $headingLevel : null;
 @endphp
 
 <tedi-collapse
@@ -56,17 +69,35 @@
     ]) }}
     x-bind:class="{ 'tedi-collapse--open': tediCollapseOpen }"
 >
-    <tedi:collapse-button
-        state="tediCollapseOpen"
-        :open="(bool) $defaultOpen"
-        :open-text="$openText"
-        :close-text="$closeText"
-        :hide-text="(bool) $hideCollapseText"
-        :arrow-type="$arrowType"
-        :size="$size"
-        :inverted="(bool) $inverted"
-        :aria-controls="$contentId"
-    />
+    @if ($headingTag)
+        <{{ $headingTag }} class="tedi-collapse__heading">
+            <tedi:collapse-button
+                state="tediCollapseOpen"
+                :open="(bool) $defaultOpen"
+                :open-text="$openText"
+                :close-text="$closeText"
+                :hide-text="(bool) $hideCollapseText"
+                :arrow-type="$arrowType"
+                :size="$size"
+                :inverted="(bool) $inverted"
+                :underline="(bool) $underline"
+                :aria-controls="$contentId"
+            />
+        </{{ $headingTag }}>
+    @else
+        <tedi:collapse-button
+            state="tediCollapseOpen"
+            :open="(bool) $defaultOpen"
+            :open-text="$openText"
+            :close-text="$closeText"
+            :hide-text="(bool) $hideCollapseText"
+            :arrow-type="$arrowType"
+            :size="$size"
+            :inverted="(bool) $inverted"
+            :underline="(bool) $underline"
+            :aria-controls="$contentId"
+        />
+    @endif
 
     <div class="tedi-collapse__content" id="{{ $contentId }}">
         <div class="tedi-collapse__extender">
