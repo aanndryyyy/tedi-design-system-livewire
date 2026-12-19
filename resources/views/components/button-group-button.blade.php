@@ -76,6 +76,7 @@
 @aware([
     'variant' => 'primary-button-group',
     'size' => 'default',
+    'behavior' => 'toggle',
 ])
 @props([
     /** Identity contributing to the group's selected value. Required. */
@@ -96,6 +97,8 @@
     'variant' => 'primary-button-group',
     /** Inherited from the parent button-group; set here to override for one item. */
     'size' => 'default',
+    /** Id of the element this item shows, such as the role=tabpanel of a tabs group (Angular 11). */
+    'controls' => null,
 ])
 
 @php
@@ -109,6 +112,8 @@
 
     // A disabled <button> never fires click, so only the binding is conditional.
     $valueJs = json_encode((string) ($value ?? ''));
+    // isTab(): the group's `behavior="tabs"`, read through `@aware`.
+    $isTab = $behavior === 'tabs';
 @endphp
 
 <button
@@ -119,7 +124,13 @@
          turns into &quot; so it cannot terminate the attribute. --}}
     x-on:click="tediToggle({{ $valueJs }})"
     @if ($selected) x-init="tediSeed({{ $valueJs }})" @endif
+    @if ($isTab)
+    x-bind:aria-selected="tediIsSelected({{ $valueJs }}).toString()"
+    x-bind:tabindex="tediIsTabStop({{ $valueJs }}) ? 0 : -1"
+    x-on:keydown="tediTabKeydown($event)"
+    @else
     x-bind:aria-pressed="tediIsSelected({{ $valueJs }}).toString()"
+    @endif
     {{ $attributes->class([
         'tedi-button',
         'tedi-button-group-button',
@@ -131,10 +142,18 @@
         'tedi-button--pr' => ! $iconLast,
     ])->merge(array_filter([
         // Load-bearing: `.tedi-button-group .tedi-button[aria-pressed="true"]`
-        // carries the entire selected appearance, so this is always emitted.
-        'aria-pressed' => $selected ? 'true' : 'false',
+        // (`[aria-selected="true"]` as a tab) carries the entire selected
+        // appearance, so it is always emitted.
+        'role' => $isTab ? 'tab' : null,
+        'data-value' => $isTab ? (string) ($value ?? '') : null,
+        'aria-pressed' => $isTab ? null : ($selected ? 'true' : 'false'),
+        'aria-selected' => $isTab ? ($selected ? 'true' : 'false') : null,
+        'aria-controls' => filled($controls) ? $controls : null,
+        // tabIndex(): the server's guess is the selected tab; Alpine settles
+        // the first-enabled fallback.
+        'tabindex' => $isTab ? ($selected ? '0' : '-1') : null,
         'aria-label' => $isIconOnly ? $label : null,
-    ])) }}
+    ], fn ($attribute) => $attribute !== null)) }}
 >
     @if ($isIconOnly)
         <tedi:icon :name="$icon" color="inherit" :size="18" />

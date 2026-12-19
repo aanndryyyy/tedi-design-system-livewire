@@ -484,4 +484,29 @@ class ButtonGroupComponentsTest extends TestCase
         $withValue = Blade::render('<tedi:button-group value="2"><tedi:button-group-button value="1" label="A" :selected="true" /></tedi:button-group>');
         $this->assertStringContainsString('tediSeedable: false', $withValue);
     }
+
+    /** behavior="tabs" (Angular 11, #522): tablist, tabs with aria-selected, a single Tab stop, aria-controls. */
+    public function test_tabs_behavior_renders_a_tablist(): void
+    {
+        $html = Blade::render('<tedi:button-group behavior="tabs" value="b" :multiple="true" aria-label="Aeg" :items="[[\'value\' => \'a\', \'label\' => \'Algus\', \'controls\' => \'panel\'], [\'value\' => \'b\', \'label\' => \'Lõpp\', \'controls\' => \'panel\']]" />');
+
+        $this->assertStringContainsString('role="tablist"', $html);
+        $this->assertStringContainsString('tediTabs: true', $html);
+        // isMultiple() is false in tabs behaviour.
+        $this->assertStringContainsString('tediMultiple: false', $html);
+        $this->assertSame(2, substr_count($html, 'role="tab"'));
+        $this->assertStringNotContainsString('aria-pressed=', $html);
+        $this->assertMatchesRegularExpression('/data-value="a" aria-selected="false" aria-controls="panel" tabindex="-1"/', $html);
+        $this->assertMatchesRegularExpression('/data-value="b" aria-selected="true" aria-controls="panel" tabindex="0"/', $html);
+    }
+
+    public function test_toggle_behavior_keeps_aria_pressed(): void
+    {
+        $html = Blade::render('<tedi:button-group value="a" :items="[[\'value\' => \'a\', \'label\' => \'A\']]" />');
+
+        $this->assertStringContainsString('role="group"', $html);
+        $this->assertStringContainsString('aria-pressed="true"', $html);
+        $this->assertStringNotContainsString('role="tab"', $html);
+        $this->assertStringNotContainsString('aria-selected=', $html);
+    }
 }
