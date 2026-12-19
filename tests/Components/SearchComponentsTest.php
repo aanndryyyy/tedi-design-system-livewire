@@ -553,4 +553,13 @@ class SearchComponentsTest extends TestCase
 
         $this->assertMatchesRegularExpression('/^<tedi-search-footer-actions class="tedi-search-footer-actions x">/', trim($html));
     }
+
+    /** Angular 11 (#984): the host's ids reach the input ahead of the feedback text id. */
+    public function test_search_merges_external_aria_describedby_with_its_feedback(): void
+    {
+        $html = Blade::render('<tedi:search input-id="q" label="Otsi" aria-describedby="app-hint" :feedback-text="[\'text\' => \'Vihje\']" />');
+
+        $this->assertSame(1, substr_count($html, 'aria-describedby='));
+        $this->assertMatchesRegularExpression('/<input[^>]*aria-describedby="app-hint q-feedback"/s', $html);
+    }
 }

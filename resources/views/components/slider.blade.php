@@ -181,6 +181,13 @@
     // feedbackId()
     $feedbackId = $feedbackText ? $inputId.'-feedback' : null;
 
+    // describedBy.attribute() (Angular 11, #984): the host's ids, then the
+    // feedback text id.
+    $describedBy = array_values(array_unique(array_filter(array_merge(
+        preg_split('/\s+/', (string) $attributes->get('aria-describedby', '')),
+        [$feedbackId],
+    ))));
+
     // labelVisuallyHidden(): 'keep-space' becomes the label's 'reserve-space'.
     $labelVisuallyHidden = $hideLabel === 'keep-space' ? 'reserve-space' : ($hideLabel === true);
 @endphp
@@ -210,7 +217,7 @@
                     type="range"
                     @disabled($disabled)
                     @if ($required) required @endif
-                    {{ $attributes->class(['tedi-slider__input'])->merge([
+                    {{ $attributes->except('aria-describedby')->class(['tedi-slider__input'])->merge([
                         // Always present, so merged unfiltered — array_filter()
                         // would drop value="0", min="0" and step="0".
                         'id' => $inputId,
@@ -221,7 +228,7 @@
                     ])->merge(array_filter([
                         'name' => $name,
                         'aria-invalid' => $isInvalid ? 'true' : null,
-                        'aria-describedby' => $feedbackId,
+                        'aria-describedby' => $describedBy !== [] ? implode(' ', $describedBy) : null,
                         'aria-label' => $ariaLabel,
                         'aria-labelledby' => $ariaLabelledby,
                         'aria-valuetext' => $ariaValuetext,

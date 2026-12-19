@@ -303,4 +303,15 @@ class FormGroupComponentsTest extends TestCase
         $this->assertStringContainsString('aria-label="Mine"', $html);
         $this->assertSame(1, substr_count($this->rootTag($html), 'aria-label='));
     }
+
+    /** Angular 11 (#984): a group's host aria-describedby stays on the group. */
+    public function test_groups_keep_external_aria_describedby_on_the_host(): void
+    {
+        foreach (['checkbox-group' => 'tedi-checkbox-group', 'radio-group' => 'tedi-radio-group'] as $tag => $class) {
+            $html = Blade::render('<tedi:'.$tag.' label="Valik" aria-describedby="app-error">x</tedi:'.$tag.'>');
+
+            $this->assertMatchesRegularExpression('/<div\b[^>]*class="'.$class.'[^"]*"[^>]*aria-describedby="app-error"|<div\b[^>]*aria-describedby="app-error"[^>]*class="'.$class.'/s', $html, $tag);
+            $this->assertSame(1, substr_count($html, 'aria-describedby='), $tag);
+        }
+    }
 }
