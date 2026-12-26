@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Dependency updates, 26.12.2026
+
+Angular, React and core have not moved on `rc` since the last sync, so the
+"Upstream baseline" in the README is unchanged and no component changes. The
+shipped `dist/` files are unchanged too.
+
+- Storybook app: `league/commonmark` 2.10.15 → 2.11.5 (fixes
+  GHSA-3jp3-hwvj-8g9p, a memory-exhaustion advisory), `laravel/framework`
+  12.77.0 → 12.78.0, `phpunit/phpunit` 13.5.4 → 13.5.6, and transitive patch
+  and minor releases. Laravel 12.78 escapes the values of `@class` and
+  `@style`; every story renders the same markup as on 12.77.
+- Root lock file: `lru-cache` 11.6.3 → 11.6.8 (transitive, build only).
+- Still held back: `sass` on 1.109 (the vendored spinner SCSS divides with
+  `/`), Laravel 12 in the storybook app (Blast 1.11), and root
+  `phpunit/phpunit` on 13.4 (`orchestra/testbench-core` 11.8.1 conflicts with
+  13.5).
+
 ### Angular 11.0.0 / React 22.0.0 sync
 
 Syncs Angular 10.1.0-rc.4 → 11.0.0 and React 22.0.0-rc.1 → 22.0.0; core
