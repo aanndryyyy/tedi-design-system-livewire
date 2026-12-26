@@ -12,10 +12,12 @@ shipped `dist/` files are unchanged too.
   GHSA-3jp3-hwvj-8g9p, a memory-exhaustion advisory), `laravel/framework`
   12.77.0 → 12.78.0, `phpunit/phpunit` 13.5.4 → 13.5.6, and transitive patch
   and minor releases. Laravel 12.78 escapes the values of `@class` and
-  `@style`; every story renders the same markup as on 12.77.
+  `@style`; every story that renders gives the same markup as on 12.77 (three
+  MapButton stories fail on both).
+- Build: `sass` 1.109 → 2.3. The division that held it back left the vendored
+  spinner SCSS with the Angular 11 sync, and the compiled CSS is identical.
 - Root lock file: `lru-cache` 11.6.3 → 11.6.8 (transitive, build only).
-- Still held back: `sass` on 1.109 (the vendored spinner SCSS divides with
-  `/`), Laravel 12 in the storybook app (Blast 1.11), and root
+- Still held back: Laravel 12 in the storybook app (Blast 1.11), and root
   `phpunit/phpunit` on 13.4 (`orchestra/testbench-core` 11.8.1 conflicts with
   13.5).
 
