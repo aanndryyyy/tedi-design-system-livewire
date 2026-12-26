@@ -41,11 +41,8 @@ Dependencies
   CommonMark, Monolog, Carbon, Symfony). Laravel stays on 12.77: Blast 1.11
   caps it.
 - Root lock file: transitive npm patch releases only.
-- Held back: **`sass` stays on 1.109**. Sass 2.2 compiles everything, but the
-  vendored spinner SCSS divides with `/`, which Sass 2 reads as a list
-  separator, so `--tedi-spinner-stroke-width` would compile to `44 / 10`.
-  The vendored file is not edited (CONVENTIONS.md); upgrade once upstream uses
-  `math.div`. Root `phpunit/phpunit` stays on 13.4: `orchestra/testbench-core`
+- Held back: `sass` stays on 1.109 in this sync (upgraded in the 26.12.2026
+  update above). Root `phpunit/phpunit` stays on 13.4: `orchestra/testbench-core`
   11.7.1 still conflicts with 13.5.
 
 SideNav, restructured as Angular 11 (Angular #564, #1022) — **breaking**
