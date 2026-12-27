@@ -9288,6 +9288,7 @@
       },
       _sync(value) {
         if (!s.root) return;
+        value = clampTransparency(value);
         const range = s.root.querySelector('[data-tedi-base-map-selection="range"]');
         const field = s.root.querySelector('[data-tedi-base-map-selection="field"]');
         if (range) {

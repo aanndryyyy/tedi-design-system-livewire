@@ -75,6 +75,8 @@ export function baseMapSelection(config) {
 
         _sync(value) {
             if (!s.root) return;
+            // A bound model can hold null or an out-of-range number.
+            value = clampTransparency(value);
             const range = s.root.querySelector('[data-tedi-base-map-selection="range"]');
             const field = s.root.querySelector('[data-tedi-base-map-selection="field"]');
             if (range) {
