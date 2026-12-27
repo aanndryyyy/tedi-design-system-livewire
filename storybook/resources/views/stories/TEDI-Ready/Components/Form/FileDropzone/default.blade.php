@@ -133,7 +133,7 @@
         :required="(bool) $required"
         :accept="$accept ?: null"
         :max-size="is_numeric($maxSize) ? (int) $maxSize : null"
-        :multiple="$multiple === '' ? null : (bool) $multiple"
+        :multiple="blank($multiple) ? null : (bool) $multiple"
         :duplicates="$duplicates ?: 'skip'"
         :upload-folder="(bool) $uploadFolder"
         :keep-rejected-files="(bool) $keepRejectedFiles"

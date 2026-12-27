@@ -134,7 +134,7 @@
         :error="$error ?: null"
         :success="$success ?: null"
         :hint="$hint ?: null"
-        :clearable="$clearable === '' ? null : (bool) $clearable"
+        :clearable="blank($clearable) ? null : (bool) $clearable"
         :read-only="(bool) $readOnly"
         :disabled="(bool) $disabled"
         :invalid="(bool) $invalid"
