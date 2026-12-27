@@ -11,8 +11,8 @@
  *   field's value, `x-modelable` on the root so `x-model` / `wire:model` make
  *   it controlled. `setTransparency()` clamps as upstream's
  *   `clampTransparency` does (NaN → 0), writes the value, and dispatches
- *   `tedi:transparency-change` (`detail.value`) from the root; an `x-effect`
- *   keeps both controls and the slider's progress custom properties in step.
+ *   `tedi:transparency-change` (`detail.value`) from the root; an Alpine
+ *   effect keeps both controls and the slider's progress custom properties in step.
  * - **Focus.** Opening moves focus to the first focusable element of the
  *   panel, as upstream's FloatingFocusManager does.
  */
@@ -40,7 +40,7 @@ export function baseMapSelection(config) {
             };
             s.query.addEventListener('change', s.onQuery);
             s.onQuery();
-            this.$effect(() => this._sync(this.transparency));
+            s.effect = window.Alpine.effect(() => this._sync(this.transparency));
 
             // A morph of an ancestor puts the slider track's progress back
             // to the server's value; re-apply the live one.
@@ -55,6 +55,7 @@ export function baseMapSelection(config) {
 
         destroy() {
             s.query?.removeEventListener('change', s.onQuery);
+            if (s.effect) window.Alpine.release(s.effect);
             s.offMorph?.();
             s.root = null;
         },

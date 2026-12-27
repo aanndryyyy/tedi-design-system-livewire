@@ -9257,7 +9257,7 @@
         };
         s.query.addEventListener("change", s.onQuery);
         s.onQuery();
-        this.$effect(() => this._sync(this.transparency));
+        s.effect = window.Alpine.effect(() => this._sync(this.transparency));
         const livewire = window.Livewire;
         if (livewire && typeof livewire.hook === "function") {
           const off = livewire.hook("morphed", ({ el }) => {
@@ -9269,6 +9269,7 @@
       destroy() {
         var _a3, _b;
         (_a3 = s.query) == null ? void 0 : _a3.removeEventListener("change", s.onQuery);
+        if (s.effect) window.Alpine.release(s.effect);
         (_b = s.offMorph) == null ? void 0 : _b.call(s);
         s.root = null;
       },
