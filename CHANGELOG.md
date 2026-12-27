@@ -5,21 +5,35 @@
 ### Dependency updates, 26.12.2026
 
 Angular, React and core have not moved on `rc` since the last sync, so the
-"Upstream baseline" in the README is unchanged and no component changes. The
-shipped `dist/` files are unchanged too.
+"Upstream baseline" in the README is unchanged. The updates leave the shipped
+`dist/` files as they were; only the fixes below change them.
 
 - Storybook app: `league/commonmark` 2.10.15 → 2.11.5 (fixes
   GHSA-3jp3-hwvj-8g9p, a memory-exhaustion advisory), `laravel/framework`
   12.77.0 → 12.78.0, `phpunit/phpunit` 13.5.4 → 13.5.6, and transitive patch
   and minor releases. Laravel 12.78 escapes the values of `@class` and
-  `@style`; every story that renders gives the same markup as on 12.77 (three
-  MapButton stories fail on both).
+  `@style`; every story that renders gives the same markup as on 12.77.
 - Build: `sass` 1.109 → 2.3. The division that held it back left the vendored
   spinner SCSS with the Angular 11 sync, and the compiled CSS is identical.
-- Root lock file: `lru-cache` 11.6.3 → 11.6.8 (transitive, build only).
+- Root lock file: `lru-cache` 11.6.3 → 11.6.8 (transitive, build only), and an npm
+  override moves `glob` to 14.0.9 and `minimatch` to 11.0.28 under
+  `replace-in-file`, which fixes their advisories.
 - Still held back: Laravel 12 in the storybook app (Blast 1.11), and root
   `phpunit/phpunit` on 13.4 (`orchestra/testbench-core` 11.8.1 conflicts with
   13.5).
+
+Fixes
+
+- `tedi:text-editor`: formula and video values and a code block's language are
+  escaped in the exported HTML. Quill 2.0.3 writes them raw
+  (GHSA-v3m3-f69x-jf25) and has no patched release, so `npm audit` still lists
+  it. Keep sanitising the HTML on the server before rendering it.
+- `tedi:base-map-selection`: starting it no longer throws
+  `this.$effect is not a function`, so the transparency controls follow
+  `wire:model` / `x-model` again.
+- Storybook: the MapButton stories Disabled, Hide Label and With Dropdown no
+  longer answer 500, and FileUpload and FileDropzone treat an unset `clearable`
+  / `multiple` as unset. A test now renders every story with its default args.
 
 ### Angular 11.0.0 / React 22.0.0 sync
 
