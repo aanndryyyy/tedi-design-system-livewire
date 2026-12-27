@@ -118,6 +118,8 @@ binds directly:
 root, which hands the value (Quill HTML) to the editor through `x-modelable`.
 Use plain `wire:model` or `wire:model.live.debounce.500ms`: the root fires no
 `change` or `blur`, so `.blur` / `.change` never commit early.
+The value comes from the browser, so sanitise it on the server before rendering
+it unescaped (`{!! !!}`).
 
 Pass `:value` alongside `wire:model` on the text-like controls. Blade renders
 once on the server, so the control's initial paint comes from the `value` you

@@ -32,6 +32,33 @@
  * from outside replaces the contents without echoing back.
  */
 import Quill from 'quill';
+import { escapeText } from 'quill/blots/text.js';
+
+/**
+ * Quill 2.0.3 puts these three values into `getSemanticHTML()` unescaped, so
+ * a crafted value adds markup to the exported HTML (GHSA-v3m3-f69x-jf25; no
+ * patched release). Same output as Quill's own `html()`, escaped. Remove once
+ * Quill escapes them itself.
+ */
+const escapeValue = (value) => escapeText(String(value ?? ''));
+
+Quill.import('formats/formula').prototype.html = function () {
+    return `<span>${escapeValue(this.value().formula)}</span>`;
+};
+
+Quill.import('formats/video').prototype.html = function () {
+    const video = escapeValue(this.value().video);
+
+    return `<a href="${video}">${video}</a>`;
+};
+
+// The syntax module's code block; the plain one has no language.
+Quill.import('formats/code-block-container').prototype.html = function (index, length) {
+    const [codeBlock] = this.children.find(index);
+    const language = codeBlock?.domNode.getAttribute('data-language') || 'plain';
+
+    return `<pre data-language="${escapeValue(language)}">\n${escapeText(this.code(index, length))}\n</pre>`;
+};
 
 /** TEXT_EDITOR_DEFAULT_MODULES */
 const DEFAULT_MODULES = {
