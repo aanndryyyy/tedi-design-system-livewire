@@ -15,5 +15,10 @@
     "quill": "^2.0.3",
     "replace-in-file": "^9.0.0",
     "sass": "^2.3.0"
+  },
+  "overrides": {
+    "replace-in-file": {
+      "glob": "^14.0.9"
+    }
   }
 }
