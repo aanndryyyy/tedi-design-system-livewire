@@ -42,7 +42,7 @@
 <tedi:map-button
     :size="$size"
     :icon="$icon ?: null"
-    :icon-size="$iconSize === '' ? null : (int) $iconSize"
+    :icon-size="blank($iconSize) ? null : (int) $iconSize"
     :selected="(bool) $selected"
     :hide-label="(bool) $hideLabel"
     :tooltip-content="$tooltipContentSet ? $tooltipContent : null"
