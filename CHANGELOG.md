@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Dependency updates, 02.01.2027
+
+Angular, React and core have not moved on `rc` since the last sync, so the
+"Upstream baseline" in the README is unchanged, and so are the shipped `dist/`
+files. No breaking changes.
+
+- Storybook app: `livewire/livewire` 4.4.13 → 4.4.14, which fixes a critical
+  remote code execution through paginated components (GHSA-cj62-77f8-5j8p).
+  The package does not require Livewire itself, so **apps on 4.3.2–4.4.13
+  should update their own copy**.
+- Storybook app: `egulias/email-validator` 4.0.5 → 4.0.7, `league/commonmark`
+  2.11.5 → 2.13.3, `nesbot/carbon` 3.16.1 → 3.17.0 and `nette/utils` 4.1.6 →
+  4.1.7 (all transitive) fix their open advisories. `phpunit/phpunit` 13.5.6 →
+  13.5.7, and transitive Guzzle, Symfony and other patch releases.
+- Build: the npm override under `replace-in-file` moves `glob` 14.0.9 → 15.0.21,
+  which fixes GHSA-ph72-6qx5-m2gq and GHSA-w4g8-mp59-hhc3.
+- Still held back: Laravel 12 in the storybook app (Blast 1.11), and root
+  `phpunit/phpunit` on 13.4 (`orchestra/testbench-core` 11.8.1 conflicts with
+  13.5). `npm audit` still lists Quill 2.0.3, which has no patched release; the
+  text editor escapes the affected values itself.
+
 ### Dependency updates, 26.12.2026
 
 Angular, React and core have not moved on `rc` since the last sync, so the
